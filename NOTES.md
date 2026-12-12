@@ -46,7 +46,7 @@ v0.3, dated today, and commits nothing. -->
 - Three upgrades at the bottom of the build list: fast hoists for the cranes, long trains of ten wagons, and a warehouse that holds twice as much.
 - Big ships turn with smooth edges, not jagged steps.
 - A framed port board with a marker on the picked row, a thin bar under the clock that fills as the day goes, and toasts with a shadow.
-- Weather: on a windy day heaving lines blow wide and wraps are harder, gusts swing the cranes' spreaders and the tide sets big ships harder; on a foggy day big ships go slowly and you see only what is near you. The evening summary says when tomorrow will be windy or foggy.
+- Weather: on a windy day heaving lines blow wide, wraps and lashing are harder, gusts swing the cranes' spreaders and the tide sets big ships harder; on a foggy day ships and coasters come in slowly and you see only what is near you. The evening summary says when tomorrow will be windy or foggy.
 - Evening: the light goes late in the day and the port's lamps come on. Floodlights on the Build tab light the berths and give you twice as long to finish after closing.
 - Shipping-line contracts on the Ships tab, once the east berth is open: take one and send every ship in on time for the next few days for a bonus. A late ship costs you.
 

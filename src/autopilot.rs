@@ -249,7 +249,7 @@ fn quay_work(
                 return Some(walk_to(worker.pos, at));
             }
             let light = quay::light(world.frame, c.berthed_at, tuning);
-            let on = (light - at.x).abs() <= tuning.coaster.lash_band - 1.5;
+            let on = (light - at.x).abs() <= quay::lash_band(world.terminal.weather, tuning) - 1.5;
             return Some(if on && !prev_a { Input { a: true, ..Input::NONE } } else { Input::NONE });
         }
     }

@@ -189,6 +189,12 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Checks: `tests/dusk.rs`, 5 tests: the light going and its colors, the lamps on at dusk and off in the day, the water darker at night and the top bar the same, floodlights after the quay and last on the Build tab, the masts and only the floodlights in view lit, a moored boat still worked past the day's own overtime under floodlights.
 - Starts: `dusk` (a moored boat just before closing), `night_pier` (the same in overtime under floodlights) and `night_yard` (the crane late in overtime under floodlights).
 
+### M21, weather at the quay: done
+
+- Wind at the small quay: the lashing light counts as on a lock over 70% of the calm width, as the wrap band does, so a lasher has to time each press closer. The hands' autopilot times to the narrower band.
+- Fog at the quay: coasters come in and go out at 60% of their speed, as big ships do in the channel.
+- Checks: `tests/weather.rs` adds a press just inside the calm band that frees a lock on a calm day and misses on a windy one, and a coaster's speed in fog.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

@@ -1074,6 +1074,7 @@ impl World {
                 self.frame,
                 closing,
                 overtime,
+                self.terminal.weather,
                 &self.tuning,
                 events,
             );
@@ -1301,7 +1302,7 @@ impl World {
             used = fuel::press(worker, newly.a, newly.b, events);
         }
         if !used && self.port.quay_open() {
-            used = quay::lash(worker, &mut self.quay, newly.a, self.frame, &mut self.mastery, &self.tuning, events);
+            used = quay::lash(worker, &mut self.quay, newly.a, self.frame, self.terminal.weather, &mut self.mastery, &self.tuning, events);
             if !used {
                 used = forklift::mount(worker, &self.quay.forklift, forklift_taken, newly.a, &self.tuning, events);
             }

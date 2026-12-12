@@ -17,6 +17,7 @@ use crate::forklift::{self, Forklift, Pallet, Spot};
 use crate::layout::{BERTHS, LASH_FROM, LASH_TO, LOCKS, QUAY_END};
 use crate::mastery::{Job, Mastery};
 use crate::port::Port;
+use crate::weather::Weather;
 use crate::worker::{Hands, Worker};
 use crate::{Event, Tuning, seconds};
 
@@ -192,10 +193,18 @@ pub fn light(frame: u64, since: u64, tuning: &Tuning) -> f32 {
     LASH_FROM + (LASH_TO - LASH_FROM) * there
 }
 
-/// The lock the light is over now, if any.
-pub fn lit(frame: u64, since: u64, tuning: &Tuning) -> Option<usize> {
+/// Pixels either side of a lock that count as the light on it: fewer in the
+/// wind, when the deck cargo shifts (M21).
+pub fn lash_band(weather: Weather, tuning: &Tuning) -> f32 {
+    let wind = if weather == Weather::Wind { tuning.weather.wind_wrap } else { 1.0 };
+    tuning.coaster.lash_band * wind
+}
+
+/// The lock the light is over now, if any, for the day's `weather`.
+pub fn lit(frame: u64, since: u64, weather: Weather, tuning: &Tuning) -> Option<usize> {
     let x = light(frame, since, tuning);
-    LOCKS.iter().position(|lock| (lock.x - x).abs() <= tuning.coaster.lash_band)
+    let band = lash_band(weather, tuning);
+    LOCKS.iter().position(|lock| (lock.x - x).abs() <= band)
 }
 
 /// A coaster due now comes in: to the berth if free, or to anchor.
@@ -252,6 +261,7 @@ pub fn step(
     frame: u64,
     closing: bool,
     overtime: bool,
+    weather: Weather,
     tuning: &Tuning,
     events: &mut Vec<Event>,
 ) {
@@ -260,7 +270,9 @@ pub fn step(
         arrive(quay, ids, tuning, events);
     }
     let berth = &BERTHS[BERTH];
-    let top = tuning.coaster.speed;
+    // Coasters feel their way in slowly in fog (M21).
+    let fog = if weather == Weather::Fog { tuning.weather.fog_speed } else { 1.0 };
+    let top = tuning.coaster.speed * fog;
     let apron_free = forklift::on_apron(&quay.pallets).is_none();
     let mut landed = None;
     let mut slot = 0.0;
@@ -395,6 +407,7 @@ pub fn lash(
     quay: &mut Quay,
     newly_a: bool,
     frame: u64,
+    weather: Weather,
     mastery: &mut Mastery,
     tuning: &Tuning,
     events: &mut Vec<Event>,
@@ -413,7 +426,7 @@ pub fn lash(
         return false;
     }
     let x = light(frame, c.berthed_at, tuning);
-    if (LOCKS[i].x - x).abs() <= tuning.coaster.lash_band {
+    if (LOCKS[i].x - x).abs() <= lash_band(weather, tuning) {
         c.locks[i].free = true;
         let clean = c.locks[i].misses == 0;
         if clean {

@@ -144,7 +144,7 @@ fn coaster(world: &World, c: &Coaster, d: &mut DrawList) {
     }
     if c.phase == Phase::Unlashing {
         let x = quay::light(world.frame, c.berthed_at, &world.tuning);
-        let lit = quay::lit(world.frame, c.berthed_at, &world.tuning).is_some();
+        let lit = quay::lit(world.frame, c.berthed_at, world.terminal.weather, &world.tuning).is_some();
         let color = if lit { pal::HULL_LIT } else { pal::YELLOW };
         d.rect(Rect::centered(vec2(x, p.y - 12.0), 3.0, 3.0), color).tag("lash_light", 0);
         d.line(vec2(x, p.y - 10.0), vec2(x, p.y - 7.0), color).tag("lash_light", 0);

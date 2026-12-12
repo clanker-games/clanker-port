@@ -193,3 +193,44 @@ fn weather_shows_on_the_pier_too() {
     world.terminal.weather = Weather::Wind;
     assert!(drawn(&world).tagged("wind").count() > 10);
 }
+
+#[test]
+fn wind_at_the_quay_narrows_the_lashing_light() {
+    let tuning = Tuning::default();
+    let calm = port::quay::lash_band(Weather::Clear, &tuning);
+    let windy = port::quay::lash_band(Weather::Wind, &tuning);
+    assert_eq!(calm, tuning.coaster.lash_band);
+    assert!((windy / calm - tuning.weather.wind_wrap).abs() < 1e-5);
+    // A press with the light just inside the calm band frees the lock on a
+    // calm day and misses it on a windy one.
+    for weather in [Weather::Clear, Weather::Wind] {
+        let mut world = at("coaster_lashing");
+        world.terminal.weather = weather;
+        let c = world.quay.coaster().unwrap().clone();
+        let lock = port::layout::LOCKS[0].x;
+        common::play_until(&mut world, 600, |_| Input::NONE, |w| {
+            let off = (port::quay::light(w.frame, c.berthed_at, &tuning) - lock).abs();
+            off > windy + 0.1 && off <= calm
+        });
+        let events = common::press(&mut world, common::A);
+        let freed = events.contains(&Event::LockFreed { coaster: c.id, lock: 0, clean: true });
+        assert_eq!(freed, weather == Weather::Clear, "{weather:?}: {events:?}");
+    }
+}
+
+#[test]
+fn fog_at_the_quay_brings_coasters_in_slowly() {
+    let travelled = |weather: Weather| {
+        let mut world = at("quay");
+        world.terminal.weather = weather;
+        world.quay.due = vec![world.day.clock + 1];
+        play(&mut world, 2, |_| Input::NONE);
+        let start = world.quay.coasters.last().expect("a coaster came").pos;
+        play(&mut world, port::seconds(3.0), |_| Input::NONE);
+        world.quay.coasters.last().unwrap().pos.distance(start)
+    };
+    let (clear, fog) = (travelled(Weather::Clear), travelled(Weather::Fog));
+    let tuning = Tuning::default();
+    assert!(clear > 0.0);
+    assert!((fog / clear - tuning.weather.fog_speed).abs() < 0.05, "{fog} against {clear}");
+}
