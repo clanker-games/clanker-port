@@ -819,7 +819,10 @@ pub fn hint(world: &World) -> String {
         }
         return match world.ledger.last() {
             Some(bill) => format!("Paid ${}. The next boat is due.", bill.total),
-            None => "A boat is due soon.".to_string(),
+            None => match crate::goals::current(world) {
+                Some(goal) => format!("Next goal: {}.", goal.name()),
+                None => "A boat is due soon.".to_string(),
+            },
         };
     };
     let w = &world.worker;

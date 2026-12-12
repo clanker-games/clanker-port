@@ -82,6 +82,9 @@ fn tabs_turn_with_the_keys_or_a_click_and_close_shuts_it() {
     assert_eq!(tab(&world), Tab::Day);
     press(&mut world, Input::NONE);
     press(&mut world, RIGHT);
+    assert_eq!(tab(&world), Tab::Goals);
+    press(&mut world, Input::NONE);
+    press(&mut world, RIGHT);
     assert_eq!(tab(&world), Tab::Ships);
     click(&mut world, Target::Tab(Tab::Build));
     assert_eq!(tab(&world), Tab::Build);
@@ -212,10 +215,11 @@ fn a_long_list_scrolls_to_keep_the_pick_in_view() {
 #[test]
 fn the_day_keeps_a_log_of_every_ship_gone() {
     let mut world = World::new(1, Tuning::default());
-    play_until(&mut world, 60 * 60 * 8, port::autopilot::next_input, |w| !w.day.working());
+    let events = play_until(&mut world, 60 * 60 * 8, port::autopilot::next_input, |w| !w.day.working());
     let s = &world.day.stats;
     assert_eq!(s.log.len() as u32, s.served + s.lost);
-    assert_eq!(s.log.iter().filter_map(|l| l.paid).sum::<i64>(), s.earned);
+    let goals: i64 = events.iter().filter_map(|e| if let Event::GoalMet { reward, .. } = e { Some(*reward) } else { None }).sum();
+    assert_eq!(s.log.iter().filter_map(|l| l.paid).sum::<i64>() + goals, s.earned);
 }
 
 #[test]

@@ -28,12 +28,15 @@ fn a_day_worked_well_ends_with_a_summary_that_adds_up() {
     let paid: i64 = events.iter().filter_map(|e| match e { Event::Paid { amount, .. } => Some(*amount), _ => None }).sum();
     assert_eq!(stats.served, count(&events, |e| matches!(e, Event::Paid { .. })));
     assert_eq!(stats.lost, count(&events, |e| matches!(e, Event::GaveUp { .. })));
-    assert_eq!(stats.earned, paid);
-    assert_eq!(world.ledger.money, paid);
+    // Pay for the boats, and the bonuses for the first goals (M35).
+    let goals: i64 = events.iter().filter_map(|e| match e { Event::GoalMet { reward, .. } => Some(*reward), _ => None }).sum();
+    assert!(goals > 0);
+    assert_eq!(stats.earned, paid + goals);
+    assert_eq!(world.ledger.money, paid + goals);
     assert!(stats.served >= 3, "a good hand serves most of the day's boats: {stats:?}");
     assert_eq!(stats.spilled, 0, "{stats:?}");
     let ended: Vec<&Event> = events.iter().filter(|e| matches!(e, Event::DayEnded { .. })).collect();
-    assert_eq!(ended, [&Event::DayEnded { day: 1, earned: paid }]);
+    assert_eq!(ended, [&Event::DayEnded { day: 1, earned: paid + goals }]);
     assert!(world.boats.is_empty());
     assert!(world.day.closing(&world.tuning), "the day ends at closing, not before");
 }

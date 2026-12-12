@@ -29,10 +29,13 @@ pub enum Tab {
     /// The day's figures in full (M27), which the evening summary has no
     /// room for once the port has many jobs.
     Day,
+    /// The ladder of goals (M35): those met, the one being worked towards,
+    /// and those to come.
+    Goals,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 4] = [Tab::Ships, Tab::Crew, Tab::Build, Tab::Day];
+    pub const ALL: [Tab; 5] = [Tab::Ships, Tab::Crew, Tab::Build, Tab::Day, Tab::Goals];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -40,6 +43,7 @@ impl Tab {
             Tab::Crew => "Crew",
             Tab::Build => "Build",
             Tab::Day => "Day",
+            Tab::Goals => "Goals",
         }
     }
 
@@ -115,7 +119,7 @@ pub enum Target {
 
 pub const PANEL: Rect = Rect { x: 2.0, y: 12.0, w: 316.0, h: 157.0 };
 const TAB_Y: f32 = 26.0;
-const TAB_W: f32 = 58.0;
+const TAB_W: f32 = 46.0;
 const CLOSE: Rect = Rect { x: 258.0, y: TAB_Y, w: 54.0, h: 12.0 };
 const ROW_Y: f32 = 44.0;
 const ROW_H: f32 = 10.0;
@@ -132,7 +136,7 @@ pub const SUMMARY_BOARD: Rect = Rect { x: 52.0, y: 159.0, w: 110.0, h: 13.0 };
 pub const SUMMARY_NEXT: Rect = Rect { x: 170.0, y: 159.0, w: 98.0, h: 13.0 };
 
 fn tab_rect(tab: Tab) -> Rect {
-    Rect::new(8.0 + tab.index() as f32 * (TAB_W + 4.0), TAB_Y, TAB_W, 12.0)
+    Rect::new(8.0 + tab.index() as f32 * (TAB_W + 3.0), TAB_Y, TAB_W, 12.0)
 }
 
 fn row_rect(slot: usize) -> Rect {
@@ -190,6 +194,7 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Row> {
         Tab::Crew => crew_rows(world),
         Tab::Build => build_rows(world),
         Tab::Day => day_rows(world),
+        Tab::Goals => goal_rows(world),
     }
 }
 
@@ -570,6 +575,34 @@ fn day_rows(world: &World) -> Vec<Row> {
     out
 }
 
+/// The goals in order: those met ticked, the one being worked towards with
+/// how far along it is, those to come dim. Nothing to press.
+fn goal_rows(world: &World) -> Vec<Row> {
+    let met = world.port.goals as usize;
+    crate::goals::Goal::ALL
+        .iter()
+        .enumerate()
+        .map(|(k, goal)| {
+            let (have, need) = goal.progress(world);
+            let (mark, color, state) = if k < met {
+                ("+", pal::GREEN, "Done".to_string())
+            } else if k == met {
+                (">", pal::YELLOW, if need > 1 { format!("{}/{need}", have.min(need)) } else { "Now".to_string() })
+            } else {
+                (" ", pal::YARD_DARK, String::new())
+            };
+            let name_color = if k <= met { pal::HULL_LIT } else { pal::YARD_LIT };
+            let cells = vec![
+                (8.0, mark.to_string(), color),
+                (20.0, goal.name().to_string(), name_color),
+                (172.0, format!("${}", goal.reward()), name_color),
+                (248.0, state, color),
+            ];
+            Row { cells, label: String::new(), act: None, detail: goal.how().to_string() }
+        })
+        .collect()
+}
+
 /// Each project: its cost, how long it takes, and the build button.
 fn build_rows(world: &World) -> Vec<Row> {
     let tuning = &world.tuning;
@@ -607,6 +640,7 @@ pub fn hint(board: &Board) -> String {
         Tab::Crew => "Z: hire or let go. X: close.",
         Tab::Build => "Z: build. Left/right: tab. X: close.",
         Tab::Day => "The day so far. Left/right: tab.",
+        Tab::Goals => "One goal at a time. Left/right: tab.",
     }
     .to_string()
 }

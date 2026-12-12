@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 64] = [
+pub const NAMES: [&str; 65] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -91,6 +91,7 @@ pub const NAMES: [&str; 64] = [
     "clerk_crew",
     "yard_fire",
     "fire_crew",
+    "goals",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -396,6 +397,17 @@ pub fn build(world: &mut World, name: &str) {
             world.day.number =
                 (from..from + 100).find(|&d| crate::fire::starts_at(d, false, length, &world.tuning).is_some()).unwrap_or(from);
             build(world, "berth_crew");
+        }
+        // Fifteen goals met with the truck gate built, two trucks loaded of
+        // the six the next goal asks; the board open on the Goals tab.
+        "goals" => {
+            build(world, "gate");
+            world.port.goals = 15;
+            world.mastery.done[Job::Stacker.index()] = 2;
+            let mut board = Board::open(Tab::Goals);
+            board.pick = 15;
+            crate::board::settle(&mut board, crate::goals::Goal::ALL.len());
+            world.board = Some(board);
         }
         "fitter_crew" => {
             let length = Day::length(&world.tuning);
@@ -847,6 +859,7 @@ pub fn build(world: &mut World, name: &str) {
             | "clerk_crew"
             | "yard_fire"
             | "fire_crew"
+            | "goals"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

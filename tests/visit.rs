@@ -12,6 +12,11 @@ fn paid(events: &[Event]) -> Vec<i64> {
     events.iter().filter_map(|e| match e { Event::Paid { amount, .. } => Some(*amount), _ => None }).collect()
 }
 
+/// The goals' bonuses paid among `events`.
+fn goal_rewards(events: &[Event]) -> i64 {
+    events.iter().filter_map(|e| if let Event::GoalMet { reward, .. } = e { Some(*reward) } else { None }).sum()
+}
+
 #[test]
 fn a_whole_visit_done_well_pays_berth_fuel_tips_and_the_quick_bonus() {
     let mut world = World::new(1, Tuning::default());
@@ -24,7 +29,8 @@ fn a_whole_visit_done_well_pays_berth_fuel_tips_and_the_quick_bonus() {
     assert_eq!(bill.spill, 0);
     assert!(bill.litres > 40, "{bill:?}");
     assert_eq!(bill.fuel, i64::from(bill.litres) * pay.fuel_price);
-    assert_eq!(world.ledger.money, bill.total);
+    // Tying off, fuelling and handing up stores each meet a goal (M35).
+    assert_eq!(world.ledger.money, bill.total + goal_rewards(&events));
     assert_eq!(paid(&events), [bill.total]);
 
     // The order the jobs went in.
@@ -48,7 +54,7 @@ fn boats_keep_coming_and_three_visits_add_up() {
     let events = play_until(&mut world, 60 * 400, next_input, |w| w.ledger.bills.len() >= 3);
     let amounts = paid(&events);
     assert_eq!(amounts.len(), 3);
-    assert_eq!(world.ledger.money, amounts.iter().sum::<i64>());
+    assert_eq!(world.ledger.money, amounts.iter().sum::<i64>() + goal_rewards(&events));
     let ids: Vec<u32> = world.ledger.bills.iter().map(|b| b.boat).collect();
     assert_eq!(ids, [0, 1, 2]);
 }

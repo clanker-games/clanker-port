@@ -239,6 +239,9 @@ pub struct Port {
     /// Pass checks at the truck gate (M33).
     #[serde(default)]
     pub checks: Build,
+    /// Goals met so far, in order (M35).
+    #[serde(default)]
+    pub goals: u32,
     /// The port's name among skippers and lines (M22).
     #[serde(default)]
     pub reputation: crate::reputation::Reputation,

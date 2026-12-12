@@ -62,6 +62,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::PassChecked { right: false, .. } | Event::BoxStolen { .. } => "wrong",
         Event::FireStarted { .. } => "parted",
         Event::FireOut { .. } => "built",
+        Event::GoalMet { .. } => "coin",
         Event::BoxBurnt { .. } => "wrong",
         Event::ExtinguisherTaken | Event::ExtinguisherBack => "clank",
         Event::BargeBumped { .. } => "scrape",

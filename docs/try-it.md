@@ -81,6 +81,11 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 - `yard_fire`: a box alight in the yard; you by the red cabinet with the extinguisher.
 - `fire_crew`: a whole day with the box berth and a hired fire warden, on a day a fire breaks out.
 
+### Goals (M35)
+
+- `goals`: fifteen goals met, the truck gate built, and the board open on the Goals tab.
+- `pier` names the first goal in the hint line.
+
 ### Weather, night and reputation (M17 to M23)
 
 - `windy`, `foggy`, `pier_wind`, `pier_fog`.

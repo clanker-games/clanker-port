@@ -2,7 +2,7 @@
 
 ## Status (2026-12-12)
 
-M1 to M34 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 264 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M34 are on `main` in msholmesdev/clanker-port.
+M1 to M35 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 273 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M35 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -292,6 +292,15 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Tuning: `[fire]`, `[mastery] fire`.
 - Checks: `tests/fire.rs`, 9 tests: which days and when, the cabinet, spraying it out with credit, too far to reach, burning out and the charge, no truck takes it, one fire a day, the autopilot, and a day with a hired warden.
 - Pictures: `shots-m34/yard_fire.png`, `shots-m34/spraying.png`.
+
+### M35, goals: done
+
+- A ladder of 21 goals from the first rope to the whole port built, worked one at a time: tie off a boat, fuel one, hand up stores, hire a hand, build the quay, free a coaster's locks, yard pallets, build the box berth, crane and row boxes, earn 4 stars, open the basin, pilot and tug a Panamax, build the gate, load trucks, build the east berth, hire 10 hands, dredge for the ULCV, earn 5 stars, build it all.
+- Each is a check on the port as it stands (its mastery counts, what is built, the crew, the stars), so a goal already met when it comes up is ticked off at once. Meeting one pays a bonus, $50 at the start up to $10,000 for the last, with a toast; one goal a step, and none while the board is open or the day is over.
+- The port board has a fifth tab, Goals: those met ticked, the current one with how far along it is, the rest dim, and a line on how to meet the picked one. The tabs are narrower to fit. While the pier is quiet the hint line names the next goal.
+- Goals met are kept in the port, so a save keeps them.
+- Checks: `tests/goals.rs`, 9 tests: names and lines fit, the first goal and the pier's hint, the first visits meeting the first three, a goal already met ticked at once, none while the board is open, progress from the port's records, the Goals tab's rows, the tab order, and a save.
+- Pictures: `shots-m35/goals_tab.png`, `shots-m35/pier_goal.png`.
 
 ## Open questions
 

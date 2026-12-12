@@ -15,6 +15,7 @@ pub mod boat;
 pub mod bunker;
 pub mod checks;
 pub mod fire;
+pub mod goals;
 pub mod repair;
 pub mod crew;
 pub mod day;
@@ -828,6 +829,8 @@ pub enum Event {
     BoxBurnt { east: bool, cost: i64 },
     ExtinguisherTaken,
     ExtinguisherBack,
+    /// A goal on the ladder met (M35), its bonus paid.
+    GoalMet { goal: u32, reward: i64 },
     BoardOpened,
     BoardClosed,
     /// A ship waiting at anchor moved to the head of the queue.
@@ -1990,6 +1993,9 @@ impl World {
                 Event::FireStarted { east: false } => Some("Fire in the yard!".to_string()),
                 Event::FireStarted { east: true } => Some("Fire in the east yard!".to_string()),
                 Event::FireOut { .. } => Some("The fire is out.".to_string()),
+                Event::GoalMet { goal, reward } => goals::Goal::ALL
+                    .get(*goal as usize)
+                    .map(|g| format!("Goal met: {}! +${reward}", g.name())),
                 Event::BoxBurnt { cost, .. } => Some(format!("A box burnt out. -${cost}")),
                 Event::DockTruckLeft { pallets: 1.., paid, .. } => Some(format!("Pallets off to town. +${paid}")),
                 Event::TrainLeft { boxes, paid, .. } => Some(format!("The train left with {boxes}. +${paid}")),
@@ -2065,6 +2071,9 @@ impl Game for World {
                     }
                 }
             }
+        }
+        if self.board.is_none() && matches!(self.day.stage, Stage::Working) {
+            goals::check(self, events);
         }
         self.toast_for(events);
         self.prev_input = *input;
