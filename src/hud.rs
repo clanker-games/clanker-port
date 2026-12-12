@@ -17,6 +17,7 @@ use crate::mastery::TOP;
 use crate::mooring::{self, in_band, meter};
 use crate::scene::pal;
 use crate::stores::{BIN_REACH, Item};
+use crate::weather::Weather;
 use crate::worker::Hands;
 
 const W: f32 = CANVAS_W as f32;
@@ -108,6 +109,8 @@ fn top_bar(world: &World, d: &mut DrawList) {
         && let Some(bill) = world.ledger.last()
     {
         right(d, 2.0, &format!("+${}", bill.total), pal::GREEN, 0);
+    } else if world.port.terminal_open() && world.terminal.weather != Weather::Clear {
+        right(d, 2.0, world.terminal.weather.name(), pal::FOAM, 0);
     }
 }
 
@@ -525,6 +528,12 @@ fn summary(world: &World, d: &mut DrawList) {
     let edge = panel.right() - 12.0;
     let mut y = panel.y + 8.0;
     d.text(vec2(x, y), format!("END OF DAY {}", world.day.number), pal::YELLOW).tag("hud", 6);
+    // Tomorrow's weather, when it is anything but clear.
+    let next = Weather::of_day(world.day.number + 1, &world.tuning);
+    if world.port.terminal_open() && next != Weather::Clear {
+        let text = format!("NEXT {}", next.name());
+        d.text(vec2(edge - 8.0 * text.len() as f32, y), text, pal::FOAM).tag("hud", 6);
+    }
     // Nine jobs, with the deep basin, leave less room under the title.
     let nine = world.port.jobs().len() > 7;
     y += if nine { 11.0 } else { 14.0 };

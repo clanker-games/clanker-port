@@ -36,8 +36,10 @@ pub mod deep;
 pub mod deep_scene;
 pub mod terminal;
 pub mod terminal_scene;
+pub mod weather;
 pub mod worker;
 
+use crate::weather::Weather;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -360,6 +362,27 @@ pub struct WarehouseTuning {
     pub big_capacity: usize,
 }
 
+/// The weather: how often windy and foggy days come, and what they do.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WeatherTuning {
+    /// The first days are always clear.
+    pub calm_days: u32,
+    /// The share of later days that are windy, and foggy.
+    pub wind_chance: f32,
+    pub fog_chance: f32,
+    /// Pixels a second a second the wind pushes a spreader at its strongest,
+    /// and the seconds it takes to gust one way and back.
+    pub wind_crane: f32,
+    pub wind_gust: f32,
+    /// How much harder a windy day sets a ship north in the channel.
+    pub wind_set: f32,
+    /// The share of its top speed a ship keeps to in fog.
+    pub fog_speed: f32,
+    /// Pixels round you that fog leaves clear.
+    pub fog_clear: f32,
+}
+
 /// What the upgrades on the board change.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -523,6 +546,7 @@ pub struct Tuning {
     pub rail: RailTuning,
     pub warehouse: WarehouseTuning,
     pub upgrade: UpgradeTuning,
+    pub weather: WeatherTuning,
 }
 
 impl Default for Tuning {
@@ -571,6 +595,8 @@ pub enum Event {
     WrongItem { boat: u32, item: Item },
     MasteryUp { job: Job, level: u8 },
     DayStarted { day: u32 },
+    /// The day broke foggy: a horn sounds out in the channel.
+    Fog,
     DayEnded { day: u32, earned: i64 },
     Hired { job: Job },
     Fired { job: Job },
@@ -825,13 +851,19 @@ impl World {
         if !self.port.quay_open() {
             return 0.0;
         }
+        (self.focus().x - layout::SCREEN_W / 2.0).clamp(0.0, self.width() - layout::SCREEN_W)
+    }
+
+    /// Where you are, or what you drive, in world coordinates: what the view
+    /// follows, and what you can see in fog.
+    pub fn focus(&self) -> Vec2 {
         let (t, dx) = self.berth_of(&self.worker);
-        let x = match self.worker.hands {
-            Hands::Crane => t.crane.x + dx,
-            Hands::Pilot => deep::underway(t).map_or(self.worker.pos.x, |ship| ship.pos.x + dx),
-            _ => self.worker.pos.x,
-        };
-        (x - layout::SCREEN_W / 2.0).clamp(0.0, self.width() - layout::SCREEN_W)
+        match self.worker.hands {
+            Hands::Crane => vec2(t.crane.x + dx, t.crane.trolley),
+            Hands::Pilot => deep::underway(t).map_or(self.worker.pos, |ship| ship.pos + vec2(dx, 0.0)),
+            // On a tug, a stacker or a tractor you move with it.
+            _ => self.worker.pos,
+        }
     }
 
     /// How far down the view is scrolled: once the gate is built, it follows
@@ -1345,7 +1377,13 @@ impl World {
         self.terminal = Terminal::for_day(number, &self.port, &self.tuning);
         self.east = Terminal::east_for_day(number, &self.port);
         self.harbor = Harbor::for_day(number, &self.port, &self.tuning);
+        let weather = Weather::of_day(number, &self.tuning);
+        self.terminal.weather = weather;
+        self.east.weather = weather;
         events.push(Event::DayStarted { day: number });
+        if weather == Weather::Fog && self.port.terminal_open() {
+            events.push(Event::Fog);
+        }
     }
 
     fn open_board(&mut self, tab: Tab, events: &mut Vec<Event>) {
@@ -1455,7 +1493,11 @@ impl World {
                 }
                 Event::WrongItem { .. } => Some("They didn't order that.".to_string()),
                 Event::MasteryUp { job, level } => Some(format!("{} mastery {level}!", job.name())),
-                Event::DayStarted { day } => Some(format!("Day {day}. Boats are due.")),
+                Event::DayStarted { day } => Some(match self.terminal.weather {
+                    Weather::Wind if self.port.terminal_open() => format!("Day {day}. Windy: steady the cranes."),
+                    Weather::Fog if self.port.terminal_open() => format!("Day {day}. Fog: ships come in slow."),
+                    _ => format!("Day {day}. Boats are due."),
+                }),
                 Event::Hired { job } => Some(format!("Hired a {}.", job.hand_name().to_lowercase())),
                 Event::Fired { job } => Some(format!("Let the {} go.", job.hand_name().to_lowercase())),
                 Event::BuildStarted { project } => Some(format!("{} started.", project.name())),

@@ -22,10 +22,11 @@ use crate::layout::deep::{MOUTH, PILOT_STATION, TURN};
 use crate::layout::terminal::LANE_Y;
 use crate::stores::Item;
 use crate::terminal::{Boxed, Class, Feeder, Phase as FeederPhase, Spot as BoxSpot, Terminal};
+use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 44] = [
+pub const NAMES: [&str; 46] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -70,12 +71,24 @@ pub const NAMES: [&str; 44] = [
     "rail_crew",
     "warehouse",
     "warehouse_crew",
+    "windy",
+    "foggy",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
 pub fn build(world: &mut World, name: &str) {
     world.day.schedule.clear();
     match name {
+        // The crane with a box on its spreader, on a windy day.
+        "windy" => {
+            build(world, "crane_load");
+            world.terminal.weather = Weather::Wind;
+        }
+        // Piloting a Panamax up the channel, on a foggy day.
+        "foggy" => {
+            build(world, "channel");
+            world.terminal.weather = Weather::Fog;
+        }
         "lines_waiting" => {
             let boat = berthed(world);
             world.worker.pos = quay_below(boat.line_origin(0));
@@ -626,6 +639,8 @@ pub fn build(world: &mut World, name: &str) {
             | "rail_crew"
             | "warehouse"
             | "warehouse_crew"
+            | "windy"
+            | "foggy"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

@@ -434,7 +434,7 @@ fn pilot_work(world: &World) -> Input {
     let d = (aim - ship.pos).normalized();
     let mut want_heading = trig::atan2(-d.y, -d.x);
     // Lean into the tide: it sets the ship north as fast as `current`.
-    let set = deep::current_from(ship.pos.x, t.channel_x0(), &world.tuning);
+    let set = deep::current_from(ship.pos.x, t.channel_x0(), &world.tuning) * t.weather.set(&world.tuning);
     want_heading -= trig::atan((set / fore.abs().max(10.0)).clamp(-0.12, 0.12));
     // A longer hull swings its ends wider: hold it flatter, and flatter
     // still as it comes up to the mark.

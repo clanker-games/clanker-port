@@ -322,3 +322,15 @@ modes = [[1.0, 1.0, 0.7], [1.19, 0.8, 0.7], [2.0, 0.3, 0.4]]
 attack = 0.04
 hold = 0.5
 release = 0.25
+
+# A foghorn far out in the channel on a foggy morning: low and long.
+[foghorn]
+energy = -32.0
+
+[[foghorn.layer]]
+kind = "modes"
+hz = 98
+modes = [[1.0, 1.0, 1.6], [2.0, 0.35, 1.2], [3.0, 0.12, 0.8]]
+attack = 0.15
+hold = 1.4
+release = 0.8

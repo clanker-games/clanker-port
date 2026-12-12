@@ -7,6 +7,7 @@ use engine::prelude::*;
 use crate::boat::{Boat, LineState, Phase};
 use crate::layout::{BINS, BOLLARDS, FUEL_POINT, FUEL_SPOT, HANDOFF, PUMP, QUAY_BOTTOM, QUAY_EDGE, SHED, TIDE_BOARD};
 use crate::stores::Item;
+use crate::weather::Weather;
 use crate::worker::{Hands, Worker};
 use crate::{World, deep_scene, gate_scene, quay_scene, seconds, terminal_scene};
 
@@ -152,6 +153,66 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
     if quay {
         quay_scene::load_on_forks(world, d);
+    }
+    if berth {
+        weather(world, d);
+    }
+}
+
+/// The day's weather over everything: streaks blowing across the water on a
+/// windy day, and fog that leaves only the ground near you clear.
+fn weather(world: &World, d: &mut DrawList) {
+    let view = Rect::new(world.camera_x(), world.camera_y(), W, crate::layout::SCREEN_H);
+    match world.terminal.weather {
+        Weather::Clear => {}
+        Weather::Wind => {
+            // Streaks over open water, blowing in from the west.
+            let t = world.frame as f32;
+            for k in 0..24u32 {
+                let row = (k * 37 % 23) as f32;
+                let y = 4.0 + row * 4.0;
+                let speed = 0.9 + (k % 5) as f32 * 0.25;
+                let span = view.w + 40.0;
+                let x = view.x + (k as f32 * 53.0 + t * speed).rem_euclid(span) - 20.0;
+                let len = 10.0 + (k % 3) as f32 * 5.0;
+                d.line(vec2(x, y), vec2(x + len, y), pal::FOAM.with_alpha(170)).tag("wind", k);
+            }
+        }
+        Weather::Fog => {
+            // A pale veil over every row, but for a circle round you, and
+            // half as thick in a ring at its edge so it fades in.
+            let here = world.focus();
+            let r = world.tuning.weather.fog_clear;
+            let rim = 10.0;
+            let thick = pal::FOAM.with_alpha(150);
+            let thin = pal::FOAM.with_alpha(70);
+            let (left, right) = (view.x, view.right());
+            let span = |d: &mut DrawList, a: f32, b: f32, y: f32, color: Color, id: u32| {
+                let (a, b) = (a.max(left), b.min(right));
+                if b > a {
+                    d.rect(Rect::new(a, y, b - a, 1.0), color).tag("fog", id);
+                }
+            };
+            for i in 0..view.h as u32 {
+                let y = view.y + i as f32;
+                let dy = (y + 0.5 - here.y).abs();
+                let half = |radius: f32| if dy < radius { (radius * radius - dy * dy).sqrt().round() } else { 0.0 };
+                let (outer, inner) = (half(r + rim), half(r));
+                if outer == 0.0 {
+                    span(d, left, right, y, thick, 0);
+                    continue;
+                }
+                let (x0, x1) = (here.x.round() - outer, here.x.round() + outer);
+                span(d, left, x0, y, thick, 0);
+                span(d, x1, right, y, thick, 0);
+                if inner == 0.0 {
+                    span(d, x0, x1, y, thin, 1);
+                } else {
+                    span(d, x0, here.x.round() - inner, y, thin, 1);
+                    span(d, here.x.round() + inner, x1, y, thin, 1);
+                }
+            }
+        }
     }
 }
 

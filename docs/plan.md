@@ -156,6 +156,15 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Not changed: the crane, which reads well enough from above in the new pictures, and the summary.
 - Checks: `tests/look.rs` (the drawn angle is a step and the nearest one; a turning ship's bridge sits on its drawn hull).
 
+### M17, weather: done
+
+- Each day has weather, the same for the same day: clear most days, windy about one in five, foggy about one in seven. The first three days are always clear. The top bar names a windy or foggy day once the box berth is open, the morning's toast says what it means, and the evening summary says "NEXT WIND" or "NEXT FOG" when tomorrow is not clear.
+- Wind: gusts push the cranes' spreaders to and fro, one way then the other every 7 s, by up to about 2 px, under the 3 px a box can be picked or set down at, so it is harder but never stuck. The tide sets a big ship 1.6 times as hard in the channel. Streaks blow across the water.
+- Fog: big ships keep to 60% of their top speed under the pilot (and so turn more slowly), a horn sounds out in the channel at daybreak, and a pale veil covers all but a circle 64 px round you, or round what you drive.
+- The 44-day run sees its weather days too and still pays every day.
+- Checks: `tests/weather.rs` (calm first days, each day's weather the same and about the shares above; the morning sets both berths' weather, horn and toast; wind swings a still spreader but not past the set-down limit; wind sets a ship harder; fog caps the speed; fog covers the view but for you; streaks and the top bar's word; the summary's forecast). `tests/world.rs` draws the new starts.
+- Starts: `windy` (the crane with a box on a windy day) and `foggy` (piloting a Panamax up the channel in fog).
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

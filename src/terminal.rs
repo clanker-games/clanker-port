@@ -466,6 +466,9 @@ pub struct Terminal {
     pub fast_hoist: bool,
     #[serde(default)]
     pub long_trains: bool,
+    /// Today's weather.
+    #[serde(default)]
+    pub weather: crate::weather::Weather,
     #[serde(default)]
     pub train: Option<crate::gate::Train>,
     /// The clock the next train is due, once set.
@@ -498,6 +501,7 @@ impl Default for Terminal {
             next_train: 0,
             fast_hoist: false,
             long_trains: false,
+            weather: crate::weather::Weather::Clear,
         }
     }
 }
@@ -693,7 +697,12 @@ pub fn step(
         }
     }
     let speed = tuning.feeder.speed * DT;
-    let water = Water { x0: terminal.channel_x0(), beside: terminal.beside.clone() };
+    let water = Water {
+        x0: terminal.channel_x0(),
+        beside: terminal.beside.clone(),
+        set: terminal.weather.set(tuning),
+        top: terminal.weather.top(tuning),
+    };
     let (outer, mouth) = (terminal.outer, terminal.mouth());
     for feeder in terminal.feeders.iter_mut() {
         match feeder.phase {
@@ -725,7 +734,8 @@ pub fn step(
         }
     }
     terminal.feeders.retain(|f| !(f.phase == Phase::Departing && f.pos == away(f.class, mouth)));
-    swing(&mut terminal.crane, tuning);
+    let gust = terminal.weather.gust(clock, tuning);
+    swing(&mut terminal.crane, gust, tuning);
     warm(&mut terminal.boxes, ledger, stats, tuning, events);
     if terminal.gate {
         crate::gate::step(terminal, clock, ids, overtime, ledger, stats, tuning, events);
@@ -840,10 +850,13 @@ fn out_by(ship: &Feeder, outer: bool, mouth: Vec2) -> Vec2 {
 
 /// The water a big ship sails: where the channel starts, and the hulls at
 /// the east berth it passes north of.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Water {
     pub x0: f32,
     pub beside: Vec<[f32; 3]>,
+    /// The day's weather: how hard it sets a ship, and how fast it may go.
+    pub set: f32,
+    pub top: f32,
 }
 
 /// A ship that waited all day at the outer anchorage and was never sent
@@ -962,12 +975,13 @@ pub fn place(terminal: &mut Terminal, mut ship: Feeder, events: &mut Vec<Event>)
 
 /// The spreader hangs from the trolley like a pendulum: pushing the crane or
 /// the trolley leaves it behind, and it swings on, dying away slowly.
-fn swing(crane: &mut Crane, tuning: &Tuning) {
+fn swing(crane: &mut Crane, gust: f32, tuning: &Tuning) {
     let c = &tuning.crane;
     let w = std::f32::consts::TAU / c.period.max(0.1);
     // The push of the crane's own acceleration, worked out in `drive`, is
-    // already in `sv`; here the cables pull it back and the air damps it.
-    let pull = -crane.swing * (w * w) - crane.sv * c.damp;
+    // already in `sv`; here the cables pull it back, the air damps it, and
+    // on a windy day the wind pushes it along the quay.
+    let pull = -crane.swing * (w * w) - crane.sv * c.damp + vec2(gust, 0.0);
     crane.sv += pull * DT;
     crane.swing += crane.sv * DT;
 }

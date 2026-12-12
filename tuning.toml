@@ -312,3 +312,13 @@ big_capacity = 24      # pallets it holds once made bigger
 [upgrade]
 hoist_factor = 0.6     # with fast hoists, a crane's hoist takes this share of its time
 long_wagons = 10       # wagons a long train brings
+
+[weather]
+calm_days = 3          # the first days are always clear
+wind_chance = 0.2      # the share of later days that are windy
+fog_chance = 0.15      # and foggy
+wind_crane = 14.0      # pixels a second a second the wind pushes a crane's spreader at its strongest
+wind_gust = 7.0        # seconds for the wind to gust one way and back
+wind_set = 1.6         # how much harder a windy day sets a ship north in the channel
+fog_speed = 0.6        # the share of its top speed a ship keeps to in fog
+fog_clear = 64.0       # pixels round you that the fog leaves clear

@@ -196,7 +196,7 @@ pub fn sail(
     events: &mut Vec<Event>,
 ) {
     match ship.phase {
-        Phase::Channel => helm(ship, water.x0, tuning),
+        Phase::Channel => helm(ship, water, tuning),
         Phase::Turning => pushed(ship, tuning),
         _ => return,
     }
@@ -259,7 +259,7 @@ pub fn sail(
 /// The pilot's orders move the ship: it makes way along its length, slides
 /// little sideways, turns with the helm only as fast as it moves, and the
 /// tide sets it north in the channel. With no pilot aboard it lies at anchor.
-fn helm(ship: &mut Feeder, x0: f32, tuning: &Tuning) {
+fn helm(ship: &mut Feeder, water: &Water, tuning: &Tuning) {
     let p = &tuning.pilot;
     if !ship.aboard {
         // At anchor, waiting for the pilot: the tide does not move it.
@@ -275,12 +275,14 @@ fn helm(ship: &mut Feeder, x0: f32, tuning: &Tuning) {
     let mut side = ship.vel.dot(across);
     fore *= (1.0 - p.drag * DT).max(0.0);
     side *= (1.0 - p.side_drag * DT).max(0.0);
-    fore = fore.clamp(-p.top / 2.0, p.top);
+    // In fog it keeps to a slow speed.
+    let top = p.top * water.top;
+    fore = fore.clamp(-top / 2.0, top);
     ship.vel = -along * fore + across * side;
     // Up on the helm turns the bow north. The bow is at -along, so its y
     // falls as the heading rises.
     ship.spin = -ship.helm.y.clamp(-1.0, 1.0) * p.turn * handling * (fore.abs() / p.top);
-    ship.pos.y -= current_from(ship.pos.x, x0, tuning) * DT;
+    ship.pos.y -= current_from(ship.pos.x, water.x0, tuning) * water.set * DT;
 }
 
 /// How fast the tide sets a ship north at `x`: strong and uneven in the
