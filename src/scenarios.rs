@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 54] = [
+pub const NAMES: [&str; 55] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -81,6 +81,7 @@ pub const NAMES: [&str; 54] = [
     "night_pier",
     "freight",
     "line_ships",
+    "full_port",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -124,6 +125,23 @@ pub fn build(world: &mut World, name: &str) {
                 run.ships.push(id);
                 run.seen = (day, 1);
             }
+        }
+        // A clear morning from day 31 on with everything on the Build tab
+        // built, every job mastered but nobody hired, five stars, $40000 in
+        // hand, and the day's contract and haulage deal on offer: the whole
+        // port to try.
+        "full_port" => {
+            for project in crate::port::Project::ALL {
+                *world.port.build_mut(project) = Build::Done;
+            }
+            for job in world.port.jobs() {
+                world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
+            }
+            world.port.reputation.0 = 95;
+            world.ledger.money = 40_000;
+            let clear = (31..).find(|day| Weather::of_day(*day, &world.tuning) == Weather::Clear).unwrap_or(31);
+            let mut events = Vec::new();
+            world.start_day(clear, &mut events);
         }
         // The boat's lines waiting on a windy day: a thrown line blows east.
         "pier_wind" => {
@@ -708,6 +726,7 @@ pub fn build(world: &mut World, name: &str) {
             | "night_yard"
             | "freight"
             | "line_ships"
+            | "full_port"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

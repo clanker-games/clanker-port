@@ -1,11 +1,8 @@
 # The numbers a person tunes while watching. Pixels, seconds and dollars.
 
-# Where the game starts: "pier" (the morning of day 1), or a scenario of
-# src/scenarios.rs: "lines_waiting", "moored", "fueled", "stores_order",
-# "taut", "two_waiting", "closing", "summary", "hiring", "hired", "careless",
-# "building", "quay", "coaster_lashing", "coaster_unloading", "forklift",
-# "port_crew", "board", "berth", "feeder", "crane_load", "berth_crew",
-# "basin", "channel", "turning", "deep_crew".
+# Where the game starts: "pier" (the morning of day 1), or any start named
+# in NAMES in src/scenarios.rs. "full_port" is the grown port on a fresh
+# morning; docs/try-it.md lists the rest by milestone. Save, then R.
 start = "pier"
 bg_color = "#202838"
 

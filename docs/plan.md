@@ -223,6 +223,13 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Checks: `tests/contracts.rs` now has 8 tests: which ships are the line's, their longer window and marked row, and calling the line's ship in ahead of a late one of another line's. The 44-day run calls the line's ships in first and keeps 4 contracts to 1 lost.
 - Start: `line_ships`. Picture: `shots-m25/line-ships.png`.
 
+### M26, the whole port to try: done
+
+- Matthew can't play every milestone from day 1 before Monday, so `full_port` starts a fresh, clear morning (the first from day 31) with every project built, every job mastered and ready to hire but nobody hired, five stars, $40000, and the day's line contract and haulage deal on offer.
+- `docs/try-it.md`: how to run the window, the keys, and how to start at any moment by setting `start` in `tuning.toml` and pressing R, with the useful starts grouped by milestone. The comment over `start` in `tuning.toml` now points there instead of listing only the early starts.
+- Checks: `tests/full_port.rs`, 2 tests: the start is a working morning with everything built, offers made and ships due, and a whole day there played alone still pays.
+- Picture: `shots-m26/full_port.png`.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

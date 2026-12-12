@@ -251,7 +251,7 @@ impl Port {
         }
     }
 
-    fn build_mut(&mut self, project: Project) -> &mut Build {
+    pub(crate) fn build_mut(&mut self, project: Project) -> &mut Build {
         match project {
             Project::Quay => &mut self.quay,
             Project::Dredge => &mut self.dredge,

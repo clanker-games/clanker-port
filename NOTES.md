@@ -51,6 +51,7 @@ v0.3, dated today, and commits nothing. -->
 - Evening: the light goes late in the day and the port's lamps come on. Floodlights on the Build tab light the berths and give you twice as long to finish after closing.
 - Shipping-line contracts on the Ships tab, once the east berth is open: take one and send the line's ships (named in yellow) in on time for the next few days for a bonus. They give you longer at anchor, but one of them late costs you.
 - Rail haulage deals on the Ships tab, once the railhead is built: take one and put enough boxes on the trains each day for a few days for a bonus. A day short costs you.
+- A "full port" start: set `start = "full_port"` in tuning.toml to begin on a morning with everything built, to try the later parts of the game straight away.
 - At night every boat, coaster and ship shows its lights, so you can pick them out away from the floodlights.
 
 ## Interface
