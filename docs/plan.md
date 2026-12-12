@@ -2,7 +2,7 @@
 
 ## Status (2026-12-12)
 
-M1 to M37 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 297 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M37 are on `main` in msholmesdev/clanker-port.
+M1 to M38 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 302 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M38 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -321,6 +321,12 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - The long run buys the market after the ferry, so it now runs 48 days to finish the board.
 - Checks: `tests/market.rs`, 11 tests: what the stall brings, taking a crate, a fresh sale and a slow one, putting one back, Z in the wrong place, the boat waiting on its hold, no fish without the market, a hired porter's day, the drawing, and a crate dropped at day's end.
 - Pictures: `shots-m37/hatch.png`, `shots-m37/carrying.png`, `shots-m37/porter.png`.
+
+### M38, a welcome card: done
+
+- A new game opens with a card over the pier: the game's name, the four keys, and what the game is about. It goes as soon as you walk, after 20 seconds standing still, or when the board opens; no scenario start shows it, and the game runs on underneath it.
+- Checks: `tests/welcome.rs`, 5 tests.
+- Picture: `shots-m38/welcome.png`.
 
 ## Open questions
 

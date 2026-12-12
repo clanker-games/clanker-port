@@ -67,7 +67,53 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if let Some(board) = &world.board {
         crate::board::draw(world, board, d);
     }
+    if welcome_shown(world) {
+        welcome(d);
+    }
     hint_bar(here, d);
+}
+
+/// The lines of the welcome card (M38), the first after the title.
+pub const WELCOME: [&str; 6] = [
+    "Arrows: walk or steer",
+    "Z: use what you stand by",
+    "X: put down or step off",
+    "Enter: the port board",
+    "Work the pier, earn, build,",
+    "and hire hands as you learn.",
+];
+
+/// Whether the welcome card shows: on the first morning of a new game,
+/// until you first walk or the boat is near, or the board opens.
+pub fn welcome_shown(world: &World) -> bool {
+    world.tuning.start == "pier"
+        && world.day.number == 1
+        && world.ledger.money == 0
+        && world.worker.pos == crate::layout::WORKER_START
+        && world.board.is_none()
+        && world.worker.hands == Hands::Empty
+        && world.day.clock < crate::seconds(20.0)
+        && matches!(world.day.stage, Stage::Working)
+}
+
+/// A card in the middle of the first morning's screen: the game's name and
+/// the keys.
+fn welcome(d: &mut DrawList) {
+    let w = 8.0 * 30.0;
+    let h = 14.0 + 10.0 * WELCOME.len() as f32 + 18.0;
+    let at = vec2((W - w) / 2.0, 34.0);
+    d.rect(Rect::new(at.x + 3.0, at.y + 3.0, w, h), pal::INK).blend(Blend::Darker).tag("welcome", 0);
+    d.rect(Rect::new(at.x, at.y, w, h), pal::NIGHT).tag("welcome", 0);
+    d.rect_outline(Rect::new(at.x, at.y, w, h), pal::PLANK_LIT).tag("welcome", 0);
+    let title = "CLANKER PORT";
+    d.text(vec2((W - 8.0 * title.len() as f32) / 2.0, at.y + 4.0), title, pal::YELLOW).tag("welcome", 1);
+    d.line(vec2(at.x + 8.0, at.y + 15.0), vec2(at.x + w - 9.0, at.y + 15.0), pal::PLANK).tag("welcome", 0);
+    for (k, line) in WELCOME.iter().enumerate() {
+        let colour = if k < 4 { pal::HULL_LIT } else { pal::FOAM };
+        d.text(vec2(at.x + 8.0, at.y + 19.0 + 10.0 * k as f32), *line, colour).tag("welcome", 2);
+    }
+    let go = "Walk to start.";
+    d.text(vec2((W - 8.0 * go.len() as f32) / 2.0, at.y + h - 12.0), go, pal::GREEN_LIT).tag("welcome", 3);
 }
 
 /// You are at the east berth, or on its crane, tractor, ship or tug.
