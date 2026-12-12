@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 62] = [
+pub const NAMES: [&str; 64] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -89,6 +89,8 @@ pub const NAMES: [&str; 62] = [
     "fitter_crew",
     "gate_checks",
     "clerk_crew",
+    "yard_fire",
+    "fire_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -375,6 +377,26 @@ pub fn build(world: &mut World, name: &str) {
         }
         // "berth_crew" on the first day the crane breaks down, a fitter
         // among the hands.
+        // A box alight in the yard, smoke pouring off it, and you by the
+        // red cabinet with the extinguisher.
+        "yard_fire" => {
+            build(world, "gate");
+            world.terminal.trucks.clear();
+            let id = world.terminal.boxes[2].id;
+            world.terminal.boxes[2].burning = true;
+            world.terminal.fire = Some(crate::fire::Fire { id, burnt: seconds(8.0), doused: 0 });
+            world.terminal.burned_today = true;
+            world.worker.pos = crate::fire::CABINET + vec2(4.0, 10.0);
+        }
+        // A whole day with the box berth on a day a fire breaks out in the
+        // yard, a hand at every job, the fire warden among them.
+        "fire_crew" => {
+            let length = Day::length(&world.tuning);
+            let from = world.tuning.fire.from_day;
+            world.day.number =
+                (from..from + 100).find(|&d| crate::fire::starts_at(d, false, length, &world.tuning).is_some()).unwrap_or(from);
+            build(world, "berth_crew");
+        }
         "fitter_crew" => {
             let length = Day::length(&world.tuning);
             let from = world.tuning.repair.from_day;
@@ -823,6 +845,8 @@ pub fn build(world: &mut World, name: &str) {
             | "fitter_crew"
             | "gate_checks"
             | "clerk_crew"
+            | "yard_fire"
+            | "fire_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

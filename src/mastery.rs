@@ -38,10 +38,12 @@ pub enum Job {
     Fitter,
     /// The gate clerk: passes checked at the truck gate (M33).
     Clerk,
+    /// The fire warden: yard fires (M34).
+    Fire,
 }
 
 impl Job {
-    pub const ALL: [Job; 15] = [
+    pub const ALL: [Job; 16] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -57,10 +59,11 @@ impl Job {
         Job::Bunker,
         Job::Fitter,
         Job::Clerk,
+        Job::Fire,
     ];
 
     /// With the deep basin and no reefer points.
-    pub const DEEP: [Job; 11] = [
+    pub const DEEP: [Job; 12] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -72,10 +75,11 @@ impl Job {
         Job::Tug,
         Job::Customs,
         Job::Fitter,
+        Job::Fire,
     ];
 
     /// The container berth's, with reefer points and no deep basin.
-    pub const TERMINAL_REEFER: [Job; 9] = [
+    pub const TERMINAL_REEFER: [Job; 10] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -85,10 +89,20 @@ impl Job {
         Job::Tractor,
         Job::Reefer,
         Job::Fitter,
+        Job::Fire,
     ];
     /// Every job up to the container berth, before the deep basin.
-    pub const TERMINAL: [Job; 8] =
-        [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift, Job::Crane, Job::Tractor, Job::Fitter];
+    pub const TERMINAL: [Job; 9] = [
+        Job::Lines,
+        Job::Fuel,
+        Job::Stores,
+        Job::Lashing,
+        Job::Forklift,
+        Job::Crane,
+        Job::Tractor,
+        Job::Fitter,
+        Job::Fire,
+    ];
     /// The pier's and the small quay's jobs, before the container berth.
     pub const QUAY: [Job; 5] = [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift];
     /// The pier's jobs, the only ones until the small quay is built.
@@ -111,6 +125,7 @@ impl Job {
             Job::Bunker => 12,
             Job::Fitter => 13,
             Job::Clerk => 14,
+            Job::Fire => 15,
         }
     }
 
@@ -147,6 +162,7 @@ impl Job {
             Job::Bunker => "Bunker",
             Job::Fitter => "Fitter",
             Job::Clerk => "Gate",
+            Job::Fire => "Fire",
         }
     }
 
@@ -168,6 +184,7 @@ impl Job {
             Job::Bunker => "Barge hand",
             Job::Fitter => "Fitter",
             Job::Clerk => "Gate clerk",
+            Job::Fire => "Fire warden",
         }
     }
 
@@ -189,6 +206,7 @@ impl Job {
             Job::Bunker => tuning.mastery.bunker,
             Job::Fitter => tuning.mastery.fitter,
             Job::Clerk => tuning.mastery.clerk,
+            Job::Fire => tuning.mastery.fire,
         }
     }
 }

@@ -88,6 +88,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
             terminal_scene::feeders(v, d);
             terminal_scene::boxes(v, d);
         });
+        terminal_scene::fire(world, d);
+        at_east(d, &terminal_scene::fire);
         if gate {
             gate_scene::trucks(world, d);
             at_east(d, &gate_scene::trucks);
@@ -527,6 +529,12 @@ fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut 
     d.sprite(sprite, w.pos).frame(frame).flip_x(w.facing_left).tag(tag, id);
     if let Hands::Item { item } = w.hands {
         draw_item(item, w.pos - vec2(0.0, 14.0), d);
+    }
+    if w.hands == Hands::Extinguisher {
+        let side = if w.facing_left { -6.0 } else { 3.0 };
+        let at = w.pos + vec2(side, -9.0);
+        d.rect(Rect::new(at.x, at.y, 3.0, 6.0), pal::RED).tag("extinguisher", id);
+        d.rect(Rect::new(at.x, at.y - 1.0, 3.0, 1.0), pal::INK).tag("extinguisher", id);
     }
 }
 

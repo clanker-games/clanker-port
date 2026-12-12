@@ -742,6 +742,31 @@ pub fn stars(level: u8) -> String {
 }
 
 /// The next thing to do, in a line of at most 39 characters.
+/// A fire in either yard, or the extinguisher in hand (M34).
+fn fire_hint(world: &World) -> Option<String> {
+    let w = &world.worker;
+    let tuning = &world.tuning;
+    let dx = crate::layout::east::DX;
+    let fires: Vec<Vec2> = [(0.0, &world.terminal), (dx, &world.east)]
+        .into_iter()
+        .filter_map(|(dx, t)| crate::fire::burning_at(t).map(|at| at + vec2(dx, 0.0)))
+        .collect();
+    match w.hands {
+        Hands::Extinguisher => Some(if fires.iter().any(|&at| w.near(at, tuning.fire.spray_reach)) {
+            "Hold Z to spray the fire.".to_string()
+        } else if fires.is_empty() {
+            "The fire is out. X puts it back.".to_string()
+        } else {
+            "Take it to the burning box.".to_string()
+        }),
+        Hands::Empty if !fires.is_empty() => {
+            let near = [0.0, dx].iter().any(|&dx| w.near(crate::fire::CABINET + vec2(dx, 0.0), tuning.fire.reach));
+            Some(if near { "Z: take the extinguisher.".to_string() } else { "Fire in the yard! Get the extinguisher.".to_string() })
+        }
+        _ => None,
+    }
+}
+
 /// At either gate house with a truck at its barrier: the pass and the
 /// plate to read against each other (M33).
 fn pass_hint(world: &World) -> Option<String> {
@@ -768,6 +793,9 @@ pub fn hint(world: &World) -> String {
         return hint;
     }
     if let Some(hint) = pass_hint(world) {
+        return hint;
+    }
+    if let Some(hint) = fire_hint(world) {
         return hint;
     }
     if on_terminal(world) {
@@ -827,7 +855,7 @@ pub fn hint(world: &World) -> String {
             }
             return format!("Take the {name} to the crew.");
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher => {}
     }
     for (i, line) in boat.lines.iter().enumerate() {
         match line.state {

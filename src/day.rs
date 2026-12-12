@@ -54,6 +54,11 @@ pub struct DayStats {
     pub caught: u32,
     #[serde(default)]
     pub stolen: u32,
+    /// Yard fires put out, and boxes burnt (M34).
+    #[serde(default)]
+    pub fires: u32,
+    #[serde(default)]
+    pub burnt: u32,
     /// Paid for building.
     pub built: i64,
     /// The mastery levels reached today.

@@ -139,7 +139,7 @@ pub fn drive_rect(terminal: &Terminal) -> Rect {
 
 /// A box in the yard someone could take now, not held by customs.
 fn in_yard(b: &Boxed) -> bool {
-    matches!(b.spot, Spot::Yard { .. }) && !b.held()
+    matches!(b.spot, Spot::Yard { .. }) && !b.held() && !b.burning
 }
 
 /// Boxes in the yard, or on the stacker, a truck could take now.
@@ -395,7 +395,7 @@ pub fn handle(
                 .iter()
                 .enumerate()
                 .filter_map(|(k, b)| match b.spot {
-                    Spot::Yard { row, slot: s, .. } if !b.held() => Some((k, slot(row, s).distance(at))),
+                    Spot::Yard { row, slot: s, .. } if !b.held() && !b.burning => Some((k, slot(row, s).distance(at))),
                     _ => None,
                 })
                 .filter(|&(_, d)| d <= reach)

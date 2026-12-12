@@ -14,6 +14,7 @@ pub mod board;
 pub mod boat;
 pub mod bunker;
 pub mod checks;
+pub mod fire;
 pub mod repair;
 pub mod crew;
 pub mod day;
@@ -188,6 +189,7 @@ pub struct MasteryTuning {
     pub bunker: [u32; 3],
     pub fitter: [u32; 3],
     pub clerk: [u32; 3],
+    pub fire: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -421,6 +423,24 @@ pub struct ChecksTuning {
     pub theft: i64,
     /// How near the gate house you must stand to check a pass.
     pub reach: f32,
+}
+
+/// Yard fires (M34).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FireTuning {
+    /// Fires break out from this day, on about `share` of days at each berth.
+    pub from_day: u32,
+    pub share: f32,
+    /// Seconds a fire burns before the box is lost, and seconds of spraying
+    /// that put it out.
+    pub burn: f32,
+    pub douse: f32,
+    /// What the line charges for a box lost.
+    pub loss: i64,
+    /// How near the cabinet to take the extinguisher, and the box to spray it.
+    pub reach: f32,
+    pub spray_reach: f32,
 }
 
 /// Crane breakdowns and the fitter (M31).
@@ -694,6 +714,7 @@ pub struct Tuning {
     pub bunker: BunkerTuning,
     pub repair: RepairTuning,
     pub checks: ChecksTuning,
+    pub fire: FireTuning,
     pub dusk: DuskTuning,
     pub reputation: ReputationTuning,
 }
@@ -800,6 +821,13 @@ pub enum Event {
     /// away, rightly or not; and a forged truck off with a box.
     PassChecked { truck: u32, waved: bool, right: bool },
     BoxStolen { truck: u32, cost: i64 },
+    /// A fire in a berth's yard (M34): started, put out, or the box lost;
+    /// the extinguisher taken and put back.
+    FireStarted { east: bool },
+    FireOut { east: bool, clean: bool },
+    BoxBurnt { east: bool, cost: i64 },
+    ExtinguisherTaken,
+    ExtinguisherBack,
     BoardOpened,
     BoardClosed,
     /// A ship waiting at anchor moved to the head of the queue.
@@ -1240,10 +1268,16 @@ impl World {
         if self.port.terminal_open() {
             let at = repair::breaks_at(self.day.number, false, length, &self.tuning);
             repair::wear(&mut self.terminal, at, self.day.clock, self.frame, false, events);
+            let at = fire::starts_at(self.day.number, false, length, &self.tuning);
+            let (ledger, stats) = (&mut self.ledger, &mut self.day.stats);
+            fire::burn(&mut self.terminal, at, self.day.clock, false, ledger, stats, &self.tuning, events);
         }
         if self.port.east_open() {
             let at = repair::breaks_at(self.day.number, true, length, &self.tuning);
             repair::wear(&mut self.east, at, self.day.clock, self.frame, true, events);
+            let at = fire::starts_at(self.day.number, true, length, &self.tuning);
+            let (ledger, stats) = (&mut self.ledger, &mut self.day.stats);
+            fire::burn(&mut self.east, at, self.day.clock, true, ledger, stats, &self.tuning, events);
         }
         if self.port.east_open() || !self.east.feeders.is_empty() || !self.east.boxes.is_empty() {
             terminal::step(
@@ -1492,6 +1526,20 @@ impl World {
                 events,
             );
         }
+        if !used && self.port.terminal_open() {
+            used = fire::act(
+                worker,
+                &mut self.terminal,
+                input.a,
+                newly.a,
+                newly.b,
+                false,
+                &mut self.mastery,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+        }
         if !used && self.port.panamax() {
             used = terminal::inspect(
                 worker,
@@ -1547,7 +1595,19 @@ impl World {
             // The east berth's yard and machines, in its own coordinates.
             let t = &mut self.east;
             worker.pos.x -= layout::east::DX;
-            if t.reefers {
+            used = fire::act(
+                worker,
+                t,
+                input.a,
+                newly.a,
+                newly.b,
+                true,
+                &mut self.mastery,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+            if !used && t.reefers {
                 used = terminal::plug(
                     worker,
                     t,
@@ -1927,6 +1987,10 @@ impl World {
                 Event::PassChecked { waved: false, right: false, .. } => Some("That pass was good. The truck went off empty.".to_string()),
                 Event::PassChecked { waved: true, right: false, .. } => None,
                 Event::BoxStolen { cost, .. } => Some(format!("A forged pass got a box out! -${cost}")),
+                Event::FireStarted { east: false } => Some("Fire in the yard!".to_string()),
+                Event::FireStarted { east: true } => Some("Fire in the east yard!".to_string()),
+                Event::FireOut { .. } => Some("The fire is out.".to_string()),
+                Event::BoxBurnt { cost, .. } => Some(format!("A box burnt out. -${cost}")),
                 Event::DockTruckLeft { pallets: 1.., paid, .. } => Some(format!("Pallets off to town. +${paid}")),
                 Event::TrainLeft { boxes, paid, .. } => Some(format!("The train left with {boxes}. +${paid}")),
                 Event::PanamaxArriving { ship } => {

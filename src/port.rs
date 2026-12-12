@@ -406,6 +406,7 @@ impl Port {
                 Job::Bunker => self.bunkers(),
                 Job::Fitter => self.terminal_open(),
                 Job::Clerk => self.checks(),
+                Job::Fire => self.terminal_open(),
             })
             .collect()
     }

@@ -116,7 +116,11 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
         Hands::Tug => return Some(tug_work(world, prev_a, jobs.len() > 1)),
         Hands::Stacker => return Some(stacker_work(world, prev_a, jobs.len() > 1)),
         Hands::Barge => return Some(barge_work(world, prev_a, jobs.len() > 1)),
+        Hands::Extinguisher => return fire_carry(world, worker, prev_a, berth_only),
         _ => {}
+    }
+    if let Some(input) = fire_work(world, worker, &others, jobs, prev_a) {
+        return Some(input);
     }
     if let Some(input) = fitter_work(world, worker, &others, jobs, prev_a) {
         return Some(input);
@@ -163,6 +167,39 @@ fn fitter_work(world: &World, worker: &Worker, others: &[Other], jobs: &[Job], p
     let needle = crate::repair::needle(fault, world.frame, tuning);
     let sure = in_band(needle, tuning.repair.band * 0.5);
     Some(if sure && !prev_a { Input { a: true, ..Input::NONE } } else { Input::NONE })
+}
+
+/// A fire in the yard, here: to the cabinet for the extinguisher.
+fn fire_work(world: &World, worker: &Worker, others: &[Other], jobs: &[Job], prev_a: bool) -> Option<Input> {
+    use crate::fire::CABINET;
+    let t = &world.terminal;
+    if t.fire.is_none() || worker.hands != Hands::Empty || !jobs.contains(&Job::Fire) {
+        return None;
+    }
+    // Someone has it already.
+    if world.workers().iter().any(|w| w.hands == Hands::Extinguisher) || nearer(others, worker, Job::Fire, CABINET) {
+        return None;
+    }
+    if worker.pos.distance(CABINET) > world.tuning.fire.reach - 4.0 {
+        return Some(walk_to(worker.pos, CABINET));
+    }
+    Some(if prev_a { Input::NONE } else { Input { a: true, ..Input::NONE } })
+}
+
+/// The extinguisher in hand: to the burning box, Z held beside it; once no
+/// fire is left, X puts it back. A fire at the other berth is for its view.
+fn fire_carry(world: &World, worker: &Worker, prev_a: bool, berth_only: bool) -> Option<Input> {
+    let tuning = &world.tuning;
+    if let Some(at) = crate::fire::burning_at(&world.terminal) {
+        if worker.pos.distance(at) > tuning.fire.spray_reach - 6.0 {
+            return Some(walk_to(worker.pos, at));
+        }
+        return Some(Input { a: true, ..Input::NONE });
+    }
+    if !berth_only && world.port.east_open() && world.east.fire.is_some() {
+        return None;
+    }
+    Some(if prev_a { Input::NONE } else { Input { b: true, ..Input::NONE } })
 }
 
 /// A truck at the gate house's barrier: to the gate house, then Z to wave
@@ -316,7 +353,7 @@ fn pier_work(
             }
             return Some(arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press));
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher => {}
     }
 
     if jobs.contains(&Job::Lines)

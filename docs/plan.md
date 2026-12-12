@@ -2,7 +2,7 @@
 
 ## Status (2026-12-12)
 
-M1 to M33 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 255 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M33 are on `main` in msholmesdev/clanker-port.
+M1 to M34 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 264 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M34 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -283,6 +283,15 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Tuning: `[checks]`, `[build] checks_cost`/`checks_days`, `[mastery] clerk`.
 - Checks: `tests/checks.rs`, 10 tests: forged passes one letter off, the checks after the gate, no passes without them, the queue at the barrier, each of the four calls, a truck giving up, and a day with a hired clerk calling every pass rightly.
 - Picture: `shots-m33/gate_checks.png`.
+
+### M34, yard fires: done
+
+- From day 6, on about 1 day in 4, a box in a berth's yard catches fire somewhere between a quarter and two thirds of the way through the day. Flames and smoke pour off it and a bar shows how far it has burnt. While it burns, no truck, stacker or train takes it.
+- A red cabinet at the yard's west end holds an extinguisher: Z takes it, Z held beside the burning box sprays it out in 3 s, X puts it back. Left 50 s, the box and its cargo are lost and the line charges $300.
+- Fire warden is a 16th job, there once the box berth is open, mastered by fires put out before they are half burnt (1, 3, 6). A hired warden waits by the cabinet and runs to any fire. The Day tab counts fires out and boxes lost.
+- Tuning: `[fire]`, `[mastery] fire`.
+- Checks: `tests/fire.rs`, 9 tests: which days and when, the cabinet, spraying it out with credit, too far to reach, burning out and the charge, no truck takes it, one fire a day, the autopilot, and a day with a hired warden.
+- Pictures: `shots-m34/yard_fire.png`, `shots-m34/spraying.png`.
 
 ## Open questions
 

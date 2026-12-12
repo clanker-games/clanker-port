@@ -304,6 +304,9 @@ pub struct Boxed {
     /// The yard row it belongs in: 0 for A, 1 for B.
     pub row: usize,
     pub damaged: bool,
+    /// On fire in the yard (M34): nobody lifts it until it is out.
+    #[serde(default)]
+    pub burning: bool,
     /// A refrigerated box: in the yard it needs plugging in before its cargo
     /// warms; `warm` counts the steps it has stood there unplugged.
     #[serde(default)]
@@ -338,6 +341,7 @@ impl Boxed {
             spot,
             row: usize::from(bay_box & 1),
             damaged: false,
+            burning: false,
             reefer: bay_box & REEFER != 0,
             plugged: false,
             warm: 0,
@@ -462,6 +466,11 @@ pub struct Terminal {
     /// boxes, and the reach stacker puts them on.
     #[serde(default)]
     pub gate: bool,
+    /// A box on fire in the yard, and whether today's fire has been (M34).
+    #[serde(default)]
+    pub fire: Option<crate::fire::Fire>,
+    #[serde(default)]
+    pub burned_today: bool,
     /// The gate house checks passes (M33).
     #[serde(default)]
     pub checks: bool,
@@ -511,6 +520,8 @@ impl Default for Terminal {
             beside: Vec::new(),
             gate: false,
             checks: false,
+            fire: None,
+            burned_today: false,
             trucks: Vec::new(),
             stacker: crate::gate::Stacker::default(),
             next_truck: 0,
@@ -1011,7 +1022,7 @@ fn swing(crane: &mut Crane, gust: f32, tuning: &Tuning) {
 /// box's until customs has cleared it.
 pub fn trucks(boxes: &mut Vec<Boxed>, events: &mut Vec<Event>) {
     for b in boxes.iter_mut() {
-        if b.needs_power() || b.held() {
+        if b.needs_power() || b.held() || b.burning {
             continue;
         }
         if let Spot::Yard { row, slot, left } = b.spot {

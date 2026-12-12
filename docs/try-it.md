@@ -76,6 +76,11 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 
 - `gate_checks`: a truck at the barrier with a forged pass; you at the gate house.
 
+### Yard fires (M34)
+
+- `yard_fire`: a box alight in the yard; you by the red cabinet with the extinguisher.
+- `fire_crew`: a whole day with the box berth and a hired fire warden, on a day a fire breaks out.
+
 ### Weather, night and reputation (M17 to M23)
 
 - `windy`, `foggy`, `pier_wind`, `pier_fog`.

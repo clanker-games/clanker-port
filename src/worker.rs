@@ -33,6 +33,8 @@ pub enum Hands {
     Stacker,
     /// At the bunker barge's wheel (M30).
     Barge,
+    /// The extinguisher from the yard's cabinet (M34).
+    Extinguisher,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

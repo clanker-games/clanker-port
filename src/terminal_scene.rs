@@ -274,6 +274,48 @@ pub fn crane(world: &World, d: &mut DrawList) {
     }
 }
 
+/// The extinguisher's red cabinet by the yard, and a fire if one burns
+/// (M34): flames licking over the box, smoke rising off it and a bar of how
+/// far it has burnt; a spray of white from whoever is putting it out.
+pub fn fire(world: &World, d: &mut DrawList) {
+    use crate::fire::{CABINET, burning_at};
+    let cab = Rect::new(CABINET.x - 4.0, CABINET.y - 10.0, 8.0, 10.0);
+    d.rect(cab, pal::RED).tag("cabinet", 0);
+    d.rect_outline(cab, pal::INK).tag("cabinet", 0);
+    d.rect(Rect::new(cab.x + 2.0, cab.y + 2.0, 4.0, 3.0), pal::HULL_LIT).tag("cabinet", 0);
+    let t = &world.terminal;
+    let (Some(fire), Some(at)) = (t.fire, burning_at(t)) else { return };
+    let f = world.frame as u32;
+    // Scorch on the box, then smoke rising and drifting off it.
+    d.rect(Rect::new(at.x - 9.0, at.y - 3.0, 18.0, 5.0), pal::INK).blend(Blend::Darker).tag("scorch", fire.id);
+    for k in 0..9u32 {
+        let rise = ((f / 2 + k * 7) % 28) as f32;
+        let x = at.x - 6.0 + ((k * 5) % 11) as f32 + rise / 4.0;
+        let size = 4.0 + rise / 5.0;
+        let color = if rise < 12.0 { pal::IRON_DARK } else { pal::IRON };
+        d.rect(Rect::new(x - size / 2.0, at.y - 9.0 - rise, size, size * 0.8), color).tag("smoke", fire.id);
+    }
+    // Flames licking up the box's length: red at the root, yellow tips.
+    for k in 0..7u32 {
+        let h = 4.0 + ((f / 3 + k * 7) % 6) as f32;
+        let x = at.x - 10.0 + k as f32 * 3.0;
+        let root = if (f / 5 + k).is_multiple_of(2) { pal::RED } else { pal::RED_LIT };
+        d.rect(Rect::new(x, at.y - 2.0 - h, 3.0, h + 2.0), root).tag("flame", fire.id);
+        d.rect(Rect::new(x + 1.0, at.y - 4.0 - h, 1.0, 3.0), pal::YELLOW).tag("flame", fire.id);
+    }
+    let burn = crate::seconds(world.tuning.fire.burn).max(1) as f32;
+    let left = (1.0 - fire.burnt as f32 / burn).clamp(0.0, 1.0);
+    d.rect(Rect::new(at.x - 12.0, at.y + 6.0, 24.0, 2.0), pal::NIGHT).tag("burn", fire.id);
+    d.rect(Rect::new(at.x - 12.0, at.y + 6.0, (24.0 * left).max(1.0), 2.0), pal::RED).tag("burn", fire.id);
+    // Whoever is spraying it.
+    for w in world.workers() {
+        if w.hands == crate::worker::Hands::Extinguisher && w.near(at, world.tuning.fire.spray_reach) && fire.doused > 0 {
+            let from = w.pos + vec2(0.0, -7.0);
+            d.line(from, at - vec2(0.0, 3.0), pal::FOAM).tag("spray", fire.id);
+        }
+    }
+}
+
 /// A broken crane (M31): a red light blinking at its cab, and over the foot
 /// of its ladder the fitter's gauge, its green middle, the needle sweeping
 /// and a pip for each step done.

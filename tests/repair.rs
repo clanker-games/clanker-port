@@ -55,7 +55,7 @@ fn cranes_break_on_some_days_only_from_the_first_day_set() {
 #[test]
 fn three_presses_in_the_green_fix_the_crane() {
     let mut world = at("broken_crane");
-    assert_eq!(world.port.jobs().last(), Some(&Job::Fitter));
+    assert!(world.port.jobs().contains(&Job::Fitter));
     let money = world.ledger.money;
     let before = world.mastery.done[Job::Fitter.index()];
     for step in 1..=2u8 {
