@@ -355,7 +355,11 @@ fn pilot_work(world: &World) -> Input {
     // Lean into the tide: it sets the ship north as fast as `current`.
     let set = deep::current(ship.pos.x, &world.tuning);
     want_heading -= trig::atan((set / fore.abs().max(10.0)).clamp(-0.12, 0.12));
-    let want_heading = want_heading.clamp(-0.08, 0.08);
+    // A longer hull swings its ends wider: hold it flatter, and flatter
+    // still as it comes up to the mark.
+    let limit = 0.08 * 140.0 / ship.class.half().x.max(1.0);
+    let limit = if to_go < 160.0 { limit.min(0.04) } else { limit };
+    let want_heading = want_heading.clamp(-limit, limit);
     let error = want_heading - ship.heading;
     Input { left, right, up: error > 0.01, down: error < -0.01, ..Input::NONE }
 }

@@ -105,6 +105,8 @@ basin_cost = 9000       # dredge the basin and channel to 12 m
 basin_days = 3
 reefer_cost = 3000     # power points in the yard: some boxes come as reefers
 reefer_days = 1
+neo_cost = 16000       # dredge the basin and channel on to 15 m, after 12 m
+neo_days = 3
 
 [coaster]
 per_day = 2            # coasters due a day, once the quay is open and dredged
@@ -178,6 +180,16 @@ jitter = 15.0
 per_bay_min = 1        # boxes in each of its 8 bays
 per_bay_max = 2
 fee = 2400             # paid when it leaves, less the share of boxes still aboard
+
+# Once dredged to 15 m, every other big ship is a Neo-Panamax: ten bays,
+# more boxes in each, and it answers the helm and the tug more slowly.
+[neo]
+every = 2              # of the big-ship days, one in this many
+first_at = 0.05        # earlier than a Panamax, for all its boxes
+per_bay_min = 2
+per_bay_max = 3
+fee = 4400
+handling = 0.75
 
 # The pilot steers it up the channel: left is ahead (it comes in heading
 # west), right astern, up and down the helm.

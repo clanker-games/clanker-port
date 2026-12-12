@@ -189,13 +189,13 @@ fn deep_hint(world: &World) -> Option<String> {
                     if w.near(PILOT_STATION, tuning.pilot.mount_reach) {
                         return Some("Z: board as its pilot.".to_string());
                     }
-                    Some("A Panamax waits. Go to the pilot post.".to_string())
+                    Some(format!("{} waits. To the pilot post.", ship.name))
                 }
                 _ => {
                     if w.near(TUG_STAIR, tuning.tug.mount_reach) {
                         return Some("Z: take the tug.".to_string());
                     }
-                    Some("The Panamax waits for the tug.".to_string())
+                    Some(format!("The {} waits for the tug.", ship.class.name()))
                 }
             }
         }

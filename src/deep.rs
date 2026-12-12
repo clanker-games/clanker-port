@@ -232,14 +232,15 @@ pub fn sail(
         }
         Phase::Turning => {
             quay(ship, ledger, stats, tuning, events);
-            let flat = (ship.pos.y - BERTH.y).abs() <= 3.0
+            let berth = ship.class.berth();
+            let flat = (ship.pos.y - berth.y).abs() <= 3.0
                 && ship.heading.abs() <= 0.03
                 && ship.vel.length() <= 3.0
                 && ship.spin.abs() <= 0.03
-                && (ship.pos.x - BERTH.x).abs() <= 24.0;
+                && (ship.pos.x - berth.x).abs() <= 24.0;
             if flat {
                 ship.phase = Phase::Alongside;
-                ship.pos = BERTH;
+                ship.pos = berth;
                 ship.heading = 0.0;
                 ship.vel = Vec2::ZERO;
                 ship.spin = 0.0;
@@ -268,7 +269,8 @@ fn helm(ship: &mut Feeder, tuning: &Tuning) {
     let (along, across) = ship.axes();
     // Ahead is west: the bow is the ship's west end.
     let ahead = -ship.helm.x.clamp(-1.0, 1.0);
-    let mut fore = ship.vel.dot(-along) + ahead * p.accel * DT;
+    let handling = ship.class.handling(tuning);
+    let mut fore = ship.vel.dot(-along) + ahead * p.accel * handling * DT;
     let mut side = ship.vel.dot(across);
     fore *= (1.0 - p.drag * DT).max(0.0);
     side *= (1.0 - p.side_drag * DT).max(0.0);
@@ -276,7 +278,7 @@ fn helm(ship: &mut Feeder, tuning: &Tuning) {
     ship.vel = -along * fore + across * side;
     // Up on the helm turns the bow north. The bow is at -along, so its y
     // falls as the heading rises.
-    ship.spin = -ship.helm.y.clamp(-1.0, 1.0) * p.turn * (fore.abs() / p.top);
+    ship.spin = -ship.helm.y.clamp(-1.0, 1.0) * p.turn * handling * (fore.abs() / p.top);
     ship.pos.y -= current(ship.pos.x, tuning) * DT;
 }
 
@@ -290,8 +292,9 @@ pub fn current(x: f32, tuning: &Tuning) -> f32 {
 /// The tug's push and the wind move the ship off its berth; the water slows it.
 fn pushed(ship: &mut Feeder, tuning: &Tuning) {
     let t = &tuning.tug;
-    ship.vel += ship.push * DT;
-    ship.spin += ship.torque * DT;
+    let handling = ship.class.handling(tuning);
+    ship.vel += ship.push * handling * DT;
+    ship.spin += ship.torque * handling * DT;
     ship.vel *= (1.0 - t.ship_drag * DT).max(0.0);
     ship.spin *= (1.0 - t.spin_drag * DT).max(0.0);
     ship.pos.y -= t.wind * DT;
@@ -341,7 +344,7 @@ fn banks(ship: &mut Feeder) -> bool {
 /// the fenders take is a hard hit.
 fn quay(ship: &mut Feeder, ledger: &mut Ledger, stats: &mut DayStats, tuning: &Tuning, events: &mut Vec<Event>) {
     let h = ship.class.half();
-    let line = BERTH.y + h.y;
+    let line = BERTH.y + crate::terminal::Class::Panamax.half().y;
     let lows = [ship.at(vec2(-h.x, h.y)), ship.at(vec2(h.x, h.y))];
     let (k, deepest) = if lows[0].y > lows[1].y { (0, lows[0]) } else { (1, lows[1]) };
     // Off its berth the ship keeps room north of it for the tug.

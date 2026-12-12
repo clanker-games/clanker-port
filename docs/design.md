@@ -184,5 +184,7 @@ See docs/plan.md for the status. In short:
 | What if a Panamax isn't brought in by overtime? (M7) | It leaves unpaid and counts as lost; one alongside leaves and pays in proportion, as a feeder does |
 | When do customs, the reefer tech and scheduling come? (M7) | Moved to M8 with the bigger ships; for now boxes need no inspection or power and the one berth takes ships in turn |
 | How do reefers work? (M8) | Power points are their own build after the berth ($3000, a day). Then about a quarter of the boxes are reefers; one in the yard is plugged in with Z ($40 bonus) and spoils after 45 s without power ($150) |
+| What is the Neo-Panamax? (M8) | After dredging to 15 m, every other big-ship day (days 4, 8, 12...) brings one: 10 bays of 2 to 3 boxes, answers helm and tug at 0.75, due at 5% of the day, $4400. Too much for one person in a day on purpose: it is the reason to have a crew |
+| Is there a ULCV? (M8) | Not yet: it needs a second deep berth and longer crane rails, which this basin does not have |
 | How does customs work? (M8) | Only a Panamax brings flagged boxes (about 15%). Hold Z beside one in the yard for 2 s to clear it, $30 each; its truck waits, and the day waits, until it is cleared. No fine: the cost is the slot and the time |
 | Does a truck take an unplugged reefer? (M8) | No: its truck waits until it is on power or spoiled, and the day does not end while one stands unplugged, so none is left warming overnight unless overtime runs out |

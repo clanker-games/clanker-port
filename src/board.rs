@@ -239,7 +239,8 @@ fn ships(world: &World) -> Vec<Row> {
     let mut due: Vec<(u32, &str)> = world.day.schedule.iter().map(|at| (*at, "Boat")).collect();
     due.extend(world.quay.due.iter().map(|at| (*at, "Coaster")));
     due.extend(world.terminal.due.iter().map(|at| (*at, "Feeder")));
-    due.extend(world.terminal.big_due.iter().map(|at| (*at, "Panamax")));
+    let big = if world.terminal.neo_day { "Neo-Panamax" } else { "Panamax" };
+    due.extend(world.terminal.big_due.iter().map(|at| (*at, big)));
     due.sort();
     for (at, kind) in due {
         let time = day::time_at(at, tuning);

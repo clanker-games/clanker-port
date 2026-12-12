@@ -32,6 +32,9 @@ use crate::{Event, Ids, Tuning, seconds};
 /// Names painted on Panamaxes.
 pub const BIG_NAMES: [&str; 6] = ["Atlantic Star", "Cape Orient", "Morna Hale", "Pacific Lark", "Iris Wren", "Nord Atlas"];
 
+/// Names painted on Neo-Panamaxes' bows.
+pub const NEO_NAMES: [&str; 4] = ["Southern Crest", "Hallan Bay", "Orsa Meridian", "Kestrel Prime"];
+
 /// Names painted on feeders' bows.
 pub const NAMES: [&str; 8] =
     ["Nordkap", "Baltic Way", "Sea Wren", "Kestrel", "Hanna B", "Teal Bay", "Orsa", "Mira K"];
@@ -58,6 +61,7 @@ pub enum Class {
     #[default]
     Feeder,
     Panamax,
+    Neo,
 }
 
 impl Class {
@@ -65,13 +69,28 @@ impl Class {
         match self {
             Class::Feeder => "Feeder",
             Class::Panamax => "Panamax",
+            Class::Neo => "Neo-Panamax",
         }
+    }
+
+    /// A ship for the deep basin, brought in by the pilot and the tug.
+    pub fn big(self) -> bool {
+        self != Class::Feeder
     }
 
     pub fn bays(self) -> usize {
         match self {
             Class::Feeder => 6,
             Class::Panamax => 8,
+            Class::Neo => 10,
+        }
+    }
+
+    /// How far apart its bays are: a Neo-Panamax's ten fit the same rails.
+    pub fn pitch(self) -> f32 {
+        match self {
+            Class::Neo => 22.0,
+            _ => BAY_PITCH,
         }
     }
 
@@ -80,14 +99,25 @@ impl Class {
         match self {
             Class::Feeder => vec2(110.0, 13.0),
             Class::Panamax => vec2(140.0, 14.0),
+            Class::Neo => vec2(150.0, 16.0),
         }
     }
 
-    /// Its middle once alongside.
+    /// Its middle once alongside: its side against the same fenders.
     pub fn berth(self) -> Vec2 {
         match self {
             Class::Feeder => BERTH,
             Class::Panamax => crate::layout::deep::BERTH,
+            // A little east, to leave the tug's mooring clear.
+            Class::Neo => crate::layout::deep::BERTH + vec2(10.0, -2.0),
+        }
+    }
+
+    /// How readily it answers the helm and the tug.
+    pub fn handling(self, tuning: &Tuning) -> f32 {
+        match self {
+            Class::Neo => tuning.neo.handling,
+            _ => 1.0,
         }
     }
 }
@@ -143,7 +173,7 @@ impl Feeder {
 
     /// The x of bay `bay` from its middle.
     pub fn bay_off(&self, bay: usize) -> f32 {
-        (bay as f32 - (self.bays.len() as f32 - 1.0) / 2.0) * BAY_PITCH
+        (bay as f32 - (self.bays.len() as f32 - 1.0) / 2.0) * self.class.pitch()
     }
 
     /// The x of bay `bay` now.
@@ -169,7 +199,7 @@ impl Feeder {
         let half = self.class.half();
         match self.class {
             Class::Feeder => self.at(vec2(-half.x + 10.0, 0.0)),
-            Class::Panamax => self.at(vec2(half.x - 16.0, 0.0)),
+            Class::Panamax | Class::Neo => self.at(vec2(half.x - 16.0, 0.0)),
         }
     }
 
@@ -350,6 +380,9 @@ pub struct Terminal {
     /// The yard has power points, so some boxes come as reefers.
     #[serde(default)]
     pub reefers: bool,
+    /// Today's big ship is a Neo-Panamax.
+    #[serde(default)]
+    pub neo_day: bool,
 }
 
 impl Default for Terminal {
@@ -364,6 +397,7 @@ impl Default for Terminal {
             big_due: Vec::new(),
             tug: Tug::default(),
             reefers: false,
+            neo_day: false,
         }
     }
 }
@@ -376,13 +410,17 @@ impl Terminal {
         let big_day = port.panamax() && number.is_multiple_of(p.every.max(1));
         // On a Panamax's day it has the berth to itself.
         let due = if port.feeders() && !big_day { plan(&mut rng, tuning) } else { Vec::new() };
+        // Every so many big days, with 15 m dredged, the big ship is a Neo,
+        // and comes earlier for all its boxes.
+        let neo_day = big_day && port.neo() && (number / p.every.max(1)).is_multiple_of(tuning.neo.every.max(1));
         let big_due = if big_day {
-            let at = p.first_at * tuning.day.seconds + rng.range_f32(-p.jitter, p.jitter);
+            let first = if neo_day { tuning.neo.first_at } else { p.first_at };
+            let at = first * tuning.day.seconds + rng.range_f32(-p.jitter, p.jitter);
             vec![seconds(at.clamp(0.0, tuning.day.last_at * tuning.day.seconds))]
         } else {
             Vec::new()
         };
-        Terminal { due, big_due, rng, reefers: port.reefers(), ..Terminal::default() }
+        Terminal { due, big_due, rng, reefers: port.reefers(), neo_day, ..Terminal::default() }
     }
 
     /// The feeder alongside, if any.
@@ -480,7 +518,8 @@ pub fn step(
             arrive(terminal, ids, Class::Feeder, tuning, events);
         } else if terminal.big_due.first().is_some_and(|&at| clock >= at) {
             terminal.big_due.remove(0);
-            arrive(terminal, ids, Class::Panamax, tuning, events);
+            let class = if terminal.neo_day { Class::Neo } else { Class::Panamax };
+            arrive(terminal, ids, class, tuning, events);
         }
     }
     let speed = tuning.feeder.speed * DT;
@@ -608,7 +647,7 @@ fn box_spot(b: &Boxed) -> Vec2 {
 fn away(class: Class) -> Vec2 {
     match class {
         Class::Feeder => OFFSHORE,
-        Class::Panamax => crate::layout::deep::MOUTH,
+        Class::Panamax | Class::Neo => crate::layout::deep::MOUTH,
     }
 }
 
@@ -621,6 +660,7 @@ fn leave(feeder: &mut Feeder, ledger: &mut Ledger, stats: &mut DayStats, tuning:
     let full = match feeder.class {
         Class::Feeder => tuning.feeder.fee,
         Class::Panamax => tuning.panamax.fee,
+        Class::Neo => tuning.neo.fee,
     };
     let fee = full * i64::from(done) / i64::from(feeder.cargo.max(1));
     ledger.money += fee;
@@ -646,11 +686,13 @@ fn arrive(terminal: &mut Terminal, ids: &mut Ids, class: Class, tuning: &Tuning,
     let (lo, hi) = match class {
         Class::Feeder => (tuning.feeder.per_bay_min, tuning.feeder.per_bay_max),
         Class::Panamax => (tuning.panamax.per_bay_min, tuning.panamax.per_bay_max),
+        Class::Neo => (tuning.neo.per_bay_min, tuning.neo.per_bay_max),
     };
     let rng = &mut terminal.rng;
     let name = match class {
         Class::Feeder => NAMES[rng.index(NAMES.len())],
         Class::Panamax => BIG_NAMES[rng.index(BIG_NAMES.len())],
+        Class::Neo => NEO_NAMES[rng.index(NEO_NAMES.len())],
     }
     .to_string();
     let mut bays = vec![Vec::new(); class.bays()];
@@ -669,7 +711,7 @@ fn arrive(terminal: &mut Terminal, ids: &mut Ids, class: Class, tuning: &Tuning,
         }
     }
     // Ships from far ports carry boxes customs wants to see.
-    if class == Class::Panamax {
+    if class.big() {
         for b in bays.iter_mut().flatten() {
             if rng.range_f32(0.0, 1.0) < tuning.customs.share {
                 *b += FLAGGED;
@@ -682,7 +724,7 @@ fn arrive(terminal: &mut Terminal, ids: &mut Ids, class: Class, tuning: &Tuning,
             terminal.feeders.push(Feeder::new(id, name, class, OFFSHORE, Phase::Arriving, bays));
             events.push(Event::FeederArriving { feeder: id });
         }
-        Class::Panamax => {
+        Class::Panamax | Class::Neo => {
             terminal.feeders.push(Feeder::new(id, name, class, crate::layout::deep::MOUTH, Phase::Channel, bays));
             events.push(Event::PanamaxArriving { ship: id });
         }

@@ -10,7 +10,7 @@ use crate::layout::terminal::{
 };
 use crate::layout::{PORT_W, QUAY_BOTTOM, QUAY_EDGE, TERMINAL_W};
 use crate::scene::pal;
-use crate::terminal::{Class, self, Feeder, Phase, ROW_NAMES, Spot};
+use crate::terminal::{self, Feeder, Phase, ROW_NAMES, Spot};
 
 /// Where the crane's cab rides on its boom, and where its driver sits.
 pub const CAB_Y: f32 = 94.0;
@@ -75,7 +75,7 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
     let h = f.class.half();
     // Its outline, bow at +x for a feeder (berthed bow out) and at -x for a
     // Panamax (in bow first), in its own frame.
-    let sign = if f.class == Class::Panamax { -1.0 } else { 1.0 };
+    let sign = if f.class.big() { -1.0 } else { 1.0 };
     let shape = [
         vec2(-h.x, -h.y + 1.0),
         vec2(h.x - 12.0, -h.y + 1.0),
@@ -102,7 +102,7 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
     let lift = BAY_Y - crate::layout::terminal::BERTH.y - 2.0;
     for k in 0..f.bays.len() {
         let mid = f.at(vec2(f.bay_off(k), 0.0));
-        d.rect_outline(Rect::centered(mid, 24.0, 20.0), pal::IRON_DARK).tag("bay", k as u32);
+        d.rect_outline(Rect::centered(mid, (f.class.pitch() - 2.0).min(24.0), 20.0), pal::IRON_DARK).tag("bay", k as u32);
         for (n, row) in f.bays[k].iter().enumerate() {
             let at = mid + vec2(0.0, lift - n as f32 * 3.0);
             let look = Look { row: usize::from(*row & 1), reefer: *row & terminal::REEFER != 0, damaged: false };

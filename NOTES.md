@@ -30,6 +30,7 @@ v0.3, dated today, and commits nothing. -->
 - Take the tug from its stair and push the Panamax flat and slow against the fenders: push near an end to turn it, amidships to move it. Then unload it as you would a feeder.
 - Build power points in the yard and some boxes come as reefers: plug each one in with Z once it is in its row, before its cargo warms.
 - A Panamax brings boxes customs flags with red tape: stand beside each one in the yard and hold Z until it is cleared.
+- Dredge on to 15 m and every other big ship is a Neo-Panamax: ten bays, slow to answer, and more than one person can clear in a day.
 
 ## Interface
 

@@ -185,6 +185,8 @@ pub struct BuildTuning {
     pub basin_days: u32,
     pub reefer_cost: i64,
     pub reefer_days: u32,
+    pub neo_cost: i64,
+    pub neo_days: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -263,6 +265,21 @@ pub struct TractorTuning {
     pub reach: f32,
     pub mount_reach: f32,
     pub truck_seconds: f32,
+}
+
+/// The Neo-Panamax, once the basin is 15 m: longer, deeper, slower to answer.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NeoTuning {
+    /// Every this many big-ship days the big ship is a Neo-Panamax.
+    pub every: u32,
+    /// The share of the day it is due, give or take a Panamax's jitter.
+    pub first_at: f32,
+    pub per_bay_min: u32,
+    pub per_bay_max: u32,
+    pub fee: i64,
+    /// How readily it answers the helm and the tug, a Panamax's being 1.
+    pub handling: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -359,6 +376,7 @@ pub struct Tuning {
     pub crane: CraneTuning,
     pub tractor: TractorTuning,
     pub panamax: PanamaxTuning,
+    pub neo: NeoTuning,
     pub pilot: PilotTuning,
     pub tug: TugTuning,
     pub reefer: ReeferTuning,
@@ -1048,7 +1066,10 @@ impl World {
                     Some(format!("That box goes in row {}.", terminal::ROW_NAMES[(*row).min(1)]))
                 }
                 Event::Swinging => Some("Steady the spreader first.".to_string()),
-                Event::PanamaxArriving { .. } => Some("A Panamax waits for its pilot.".to_string()),
+                Event::PanamaxArriving { ship } => {
+                    let class = self.terminal.feeders.iter().find(|f| f.id == *ship).map(|f| f.class.name());
+                    Some(format!("A {} waits for its pilot.", class.unwrap_or("Panamax")))
+                }
                 Event::BankTouched { cost, .. } => Some(format!("Touched the bank! -${cost}")),
                 Event::ShipTurned { .. } => Some("Stopped. Over to the tug.".to_string()),
                 Event::QuayHit { cost, .. } => Some(format!("Hit the quay hard! -${cost}")),
@@ -1253,6 +1274,9 @@ impl Game for World {
         }
         if !self.port.panamax() && !t.big_due.is_empty() {
             return Err("a Panamax is due at a port that cannot take it".to_string());
+        }
+        if t.neo_day && !self.port.neo() {
+            return Err("a Neo-Panamax day at a basin not dredged to 15 m".to_string());
         }
         if !self.day.working() && !t.feeders.is_empty() {
             return Err("the day is over with a feeder still in sight".to_string());
