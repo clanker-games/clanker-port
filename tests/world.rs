@@ -67,6 +67,7 @@ fn every_start_draws_the_pier_the_worker_and_the_hud() {
             "warehouse",
             "warehouse_crew",
             "windy",
+            "night_yard",
             "foggy",
             "contract",
         ];

@@ -48,10 +48,13 @@ pub enum Project {
     Trains,
     /// The warehouse made bigger: more places for pallets.
     Store,
+    /// Floodlights on masts over the pier, the quay and the berths: work goes
+    /// on longer after closing (M20).
+    Lights,
 }
 
 impl Project {
-    pub const ALL: [Project; 15] = [
+    pub const ALL: [Project; 16] = [
         Project::Quay,
         Project::Dredge,
         Project::Berth,
@@ -67,12 +70,13 @@ impl Project {
         Project::Hoists,
         Project::Trains,
         Project::Store,
+        Project::Lights,
     ];
 
     /// Whether it changes what is there rather than adding something: the
     /// board lists these last.
     pub fn upgrade(self) -> bool {
-        matches!(self, Project::Hoists | Project::Trains | Project::Store)
+        matches!(self, Project::Hoists | Project::Trains | Project::Store | Project::Lights)
     }
 
     pub fn name(self) -> &'static str {
@@ -92,6 +96,7 @@ impl Project {
             Project::Hoists => "Fast hoists",
             Project::Trains => "Long trains",
             Project::Store => "Big warehouse",
+            Project::Lights => "Floodlights",
         }
     }
 
@@ -112,6 +117,7 @@ impl Project {
             Project::Hoists => tuning.build.hoists_cost,
             Project::Trains => tuning.build.trains_cost,
             Project::Store => tuning.build.store_cost,
+            Project::Lights => tuning.build.lights_cost,
         }
     }
 
@@ -133,6 +139,7 @@ impl Project {
             Project::Hoists => "The cranes lift and set down faster.",
             Project::Trains => "Trains bring more wagons.",
             Project::Store => "The warehouse holds twice as much.",
+            Project::Lights => "Work goes on longer after dark.",
         }
     }
 
@@ -153,6 +160,7 @@ impl Project {
             Project::Hoists => tuning.build.hoists_days,
             Project::Trains => tuning.build.trains_days,
             Project::Store => tuning.build.store_days,
+            Project::Lights => tuning.build.lights_days,
         }
     }
 }
@@ -207,6 +215,9 @@ pub struct Port {
     pub trains: Build,
     #[serde(default)]
     pub store: Build,
+    /// Floodlights over the port (M20).
+    #[serde(default)]
+    pub lights: Build,
     /// The shipping lines' contracts on offer and running (M18).
     #[serde(default)]
     pub contracts: crate::contracts::Contracts,
@@ -230,6 +241,7 @@ impl Port {
             Project::Hoists => self.hoists,
             Project::Trains => self.trains,
             Project::Store => self.store,
+            Project::Lights => self.lights,
         }
     }
 
@@ -250,6 +262,7 @@ impl Port {
             Project::Hoists => &mut self.hoists,
             Project::Trains => &mut self.trains,
             Project::Store => &mut self.store,
+            Project::Lights => &mut self.lights,
         }
     }
 
@@ -322,6 +335,11 @@ impl Port {
         self.warehouse() && self.store == Build::Done
     }
 
+    /// Floodlights are up: the port works on longer after closing.
+    pub fn floodlights(&self) -> bool {
+        self.lights == Build::Done
+    }
+
     pub fn gate(&self) -> bool {
         self.terminal_open() && self.gate == Build::Done
     }
@@ -364,6 +382,7 @@ impl Port {
             Build::Not if project == Project::Hoists && self.berth == Build::Not => Some("Build the berth first."),
             Build::Not if project == Project::Trains && self.rail == Build::Not => Some("Build the railhead first."),
             Build::Not if project == Project::Store && self.warehouse == Build::Not => Some("Build the warehouse first."),
+            Build::Not if project == Project::Lights && self.quay == Build::Not => Some("Build the quay first."),
             Build::Not if project == Project::Neo && self.basin == Build::Not => Some("Dredge to 12 m first."),
             Build::Not if project == Project::East && self.basin == Build::Not => Some("Dredge to 12 m first."),
             Build::Not if project == Project::Mega && self.east == Build::Not => Some("Build the east berth first."),

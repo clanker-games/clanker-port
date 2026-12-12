@@ -34,6 +34,7 @@ pub mod scene;
 pub mod stores;
 pub mod deep;
 pub mod deep_scene;
+pub mod dusk;
 pub mod terminal;
 pub mod terminal_scene;
 pub mod contracts;
@@ -212,6 +213,8 @@ pub struct BuildTuning {
     pub trains_days: u32,
     pub store_cost: i64,
     pub store_days: u32,
+    pub lights_cost: i64,
+    pub lights_days: u32,
 }
 
 /// Once the east berth is built: how many ships come.
@@ -372,6 +375,28 @@ pub struct ContractTuning {
     pub forfeit: i64,
     pub min_days: u32,
     pub max_days: u32,
+}
+
+/// Evening (M20): when the light goes, the lamps, and the floodlights.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DuskTuning {
+    /// The share of the working day after which the light starts to go.
+    pub from: f32,
+    /// The light at closing, and at the end of overtime.
+    pub dusk_color: Color,
+    pub night_color: Color,
+    /// The port's own lamps, at the pump and the shed and on each crane, and
+    /// the lantern you carry.
+    pub lamp_color: Color,
+    pub lamp_radius: f32,
+    pub lantern_radius: f32,
+    /// Floodlights on their masts.
+    pub flood_color: Color,
+    pub flood_radius: f32,
+    /// Seconds past closing that work goes on under floodlights, in place of
+    /// the day's overtime.
+    pub lit_overtime: f32,
 }
 
 /// The weather: how often windy and foggy days come, and what they do.
@@ -564,6 +589,7 @@ pub struct Tuning {
     pub upgrade: UpgradeTuning,
     pub weather: WeatherTuning,
     pub contract: ContractTuning,
+    pub dusk: DuskTuning,
 }
 
 impl Default for Tuning {
@@ -882,6 +908,12 @@ impl World {
         (self.focus().x - layout::SCREEN_W / 2.0).clamp(0.0, self.width() - layout::SCREEN_W)
     }
 
+    /// Steps past closing that work goes on: longer under floodlights.
+    pub fn overtime(&self) -> u32 {
+        let secs = if self.port.floodlights() { self.tuning.dusk.lit_overtime } else { self.tuning.day.overtime };
+        seconds(secs)
+    }
+
     /// Where you are, or what you drive, in world coordinates: what the view
     /// follows, and what you can see in fog.
     pub fn focus(&self) -> Vec2 {
@@ -1027,7 +1059,7 @@ impl World {
     /// A step of the working day.
     fn work(&mut self, input: &Input, newly: Input, events: &mut Vec<Event>) {
         let closing = self.day.closing(&self.tuning);
-        let overtime = self.day.clock >= Day::length(&self.tuning) + seconds(self.tuning.day.overtime);
+        let overtime = self.day.clock >= Day::length(&self.tuning) + self.overtime();
         self.day.clock += 1;
         for _ in 0..day::due(&mut self.day) {
             boat::arrive(&mut self.boats, &mut self.ids, &mut self.rng, &self.tuning, events);
@@ -1567,7 +1599,7 @@ impl World {
                 Event::Hired { job } => Some(format!("Hired a {}.", job.hand_name().to_lowercase())),
                 Event::Fired { job } => Some(format!("Let the {} go.", job.hand_name().to_lowercase())),
                 Event::BuildStarted { project } => Some(format!("{} started.", project.name())),
-                Event::BuildDone { project } => Some(format!("{} is ready!", project.name())),
+                Event::BuildDone { project } => Some(format!("{} {} ready!", project.name(), if project.name().ends_with('s') { "are" } else { "is" })),
                 Event::CoasterArriving { .. } => Some("A coaster is coming in.".to_string()),
                 Event::PalletSet { damaged: true, .. } => {
                     Some(format!("Too fast! Damaged. -${}", self.tuning.forklift.damage_cost))

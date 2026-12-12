@@ -124,6 +124,8 @@ trains_cost = 14000    # long trains at the railhead, after the railhead
 trains_days = 2
 store_cost = 9000      # the warehouse made bigger, after the warehouse
 store_days = 2
+lights_cost = 7000     # floodlights over the port, after the quay
+lights_days = 1
 
 [coaster]
 per_day = 2            # coasters due a day, once the quay is open and dredged
@@ -330,3 +332,14 @@ per_day = 2500         # a contract pays this for each day it covers, at the end
 forfeit = 2000         # what breaking one costs
 min_days = 1           # the days a line's offer covers, from tomorrow
 max_days = 3
+
+[dusk]
+from = 0.7             # the share of the working day after which the light starts to go
+dusk_color = "#f0c4a0" # the light at closing
+night_color = "#46507e" # and at the end of overtime
+lamp_color = "#f0d890" # the street lamps, the pump's and the shed's, the crane cabs, your lantern
+lamp_radius = 30.0
+lantern_radius = 24.0
+flood_color = "#e8eeff" # floodlights on their masts
+flood_radius = 76.0
+lit_overtime = 60.0    # seconds past closing work goes on under floodlights

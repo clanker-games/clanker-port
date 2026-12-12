@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 49] = [
+pub const NAMES: [&str; 52] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -76,6 +76,9 @@ pub const NAMES: [&str; 49] = [
     "contract",
     "pier_wind",
     "pier_fog",
+    "dusk",
+    "night_yard",
+    "night_pier",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -107,6 +110,23 @@ pub fn build(world: &mut World, name: &str) {
         "pier_fog" => {
             build(world, "moored");
             world.terminal.weather = Weather::Fog;
+        }
+        // Just before closing on the pier: the light going, the lamps on.
+        "dusk" => {
+            build(world, "moored");
+            world.day.clock = Day::length(&world.tuning) - seconds(4.0);
+        }
+        // In overtime on the pier, under floodlights.
+        "night_pier" => {
+            build(world, "moored");
+            world.port.lights = Build::Done;
+            world.day.clock = Day::length(&world.tuning) + world.overtime() / 2;
+        }
+        // Late in overtime at the box berth, under floodlights.
+        "night_yard" => {
+            build(world, "crane_load");
+            world.port.lights = Build::Done;
+            world.day.clock = Day::length(&world.tuning) + world.overtime() * 4 / 5;
         }
         "lines_waiting" => {
             let boat = berthed(world);
@@ -661,6 +681,7 @@ pub fn build(world: &mut World, name: &str) {
             | "windy"
             | "foggy"
             | "contract"
+            | "night_yard"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

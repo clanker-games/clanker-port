@@ -96,6 +96,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     }
     tide_board(world, d);
+    crate::dusk::draw_masts(world, d);
     let lift = world.tide() * world.tuning.tide.shift;
     for boat in &world.boats {
         boat_and_crew(world, boat, lift, d);
@@ -155,6 +156,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         quay_scene::load_on_forks(world, d);
     }
     weather(world, d);
+    crate::dusk::draw(world, d);
 }
 
 /// The day's weather over everything: streaks blowing across the water on a

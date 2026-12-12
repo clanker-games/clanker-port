@@ -180,6 +180,15 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Checks: `tests/weather.rs` adds a line blown east in the wind and not in a calm, the narrower band, and fog and streaks drawn on the pier.
 - Starts: `pier_wind` (lines waiting on a windy day) and `pier_fog` (a boat moored in fog).
 
+### M20, evening and floodlights: done
+
+- From 70% of the working day (about 14:25 on the port clock) the light goes: warm by closing, blue by the end of overtime, by the engine's light layer, so the HUD stays unlit.
+- The port's lamps come up as it gets dark: the street lamps on the pier and the small quay, the pump's, the one over the shed door, each crane's cab, and a lantern round you or what you drive.
+- Floodlights ($7000, a day, after the quay; listed with the upgrades): masts on the pier, the quay and each box berth's apron that light the ground round them after dusk, and overtime of 60 s in place of 30, so a boat, a coaster or a big ship has longer to be finished after closing.
+- Build toasts for plural names now read "are ready" ("Floodlights are ready!", "Fast hoists are ready!").
+- Checks: `tests/dusk.rs`, 5 tests: the light going and its colors, the lamps on at dusk and off in the day, the water darker at night and the top bar the same, floodlights after the quay and last on the Build tab, the masts and only the floodlights in view lit, a moored boat still worked past the day's own overtime under floodlights.
+- Starts: `dusk` (a moored boat just before closing), `night_pier` (the same in overtime under floodlights) and `night_yard` (the crane late in overtime under floodlights).
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.
