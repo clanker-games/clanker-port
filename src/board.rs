@@ -66,6 +66,8 @@ pub enum Act {
     CallIn { coaster: bool, id: u32 },
     /// Hire the hand on offer, or let the one hired go.
     Hire(Job),
+    /// The same, for the east berth's crane or tractor.
+    HireEast(Job),
     Buy(Project),
 }
 
@@ -182,7 +184,9 @@ fn ships(world: &World) -> Vec<Row> {
     let tuning = &world.tuning;
     let mut out = Vec::new();
     let row = |kind: &str, name: &str, state: String, tone: Color| -> Vec<(f32, String, Color)> {
-        vec![(8.0, kind.to_string(), pal::YARD_LIT), (72.0, name.to_string(), pal::HULL_LIT), (164.0, state, tone)]
+        // Columns wide enough for the longest names, "Neo" for short.
+        let kind = if kind == "Neo-Panamax" { "Neo" } else { kind };
+        vec![(8.0, kind.to_string(), pal::YARD_LIT), (70.0, name.to_string(), pal::HULL_LIT), (186.0, state, tone)]
     };
     let first_boat = world.boats.iter().find(|b| b.phase == BoatPhase::Waiting).map(|b| b.id);
     for b in &world.boats {
@@ -226,7 +230,18 @@ fn ships(world: &World) -> Vec<Row> {
         let (label, act) = waiting_button(waiting, first_coaster == Some(c.id), true, c.id);
         out.push(Row { cells: row("Coaster", &c.name, state, tone), label, act, detail });
     }
-    for f in &world.terminal.feeders {
+    for (k, f) in world.harbor.anchored.iter().enumerate() {
+        let since = world.harbor.since.get(k).map_or_else(String::new, |at| day::time_at(*at, tuning));
+        let detail = format!("At anchor since {since}, for a berth.");
+        out.push(Row {
+            cells: row(f.class.name(), &f.name, "Anchored".to_string(), pal::YELLOW),
+            label: String::new(),
+            act: None,
+            detail,
+        });
+    }
+    let east = world.east.feeders.iter().map(|f| (f, true));
+    for (f, at_east) in world.terminal.feeders.iter().map(|f| (f, false)).chain(east) {
         let (state, tone, detail) = match f.phase {
             FeederPhase::Arriving => ("Coming in".to_string(), pal::HULL_LIT, "On its way alongside.".to_string()),
             FeederPhase::Alongside => ("Alongside".to_string(), pal::GREEN, format!("{} boxes aboard.", f.left())),
@@ -234,6 +249,7 @@ fn ships(world: &World) -> Vec<Row> {
             FeederPhase::Channel => ("Pilot".to_string(), pal::YELLOW, "It waits for a pilot to bring it in.".to_string()),
             FeederPhase::Turning => ("Tug".to_string(), pal::YELLOW, "It waits for the tug, off its berth.".to_string()),
         };
+        let detail = if at_east { format!("East berth. {detail}") } else { detail };
         out.push(Row { cells: row(f.class.name(), &f.name, state, tone), label: String::new(), act: None, detail });
     }
     let mut due: Vec<(u32, &str)> = world.day.schedule.iter().map(|at| (*at, "Boat")).collect();
@@ -241,6 +257,7 @@ fn ships(world: &World) -> Vec<Row> {
     due.extend(world.terminal.due.iter().map(|at| (*at, "Feeder")));
     let big = if world.terminal.neo_day { "Neo-Panamax" } else { "Panamax" };
     due.extend(world.terminal.big_due.iter().map(|at| (*at, big)));
+    due.extend(world.harbor.due.iter().map(|(at, class)| (*at, class.name())));
     due.sort();
     for (at, kind) in due {
         let time = day::time_at(at, tuning);
@@ -304,59 +321,64 @@ fn boat_wants(b: &boat::Boat) -> String {
 
 /// Each job: your mastery, who is hired or on offer, and the hire button.
 fn crew_rows(world: &World) -> Vec<Row> {
+    let mut rows: Vec<Row> = world.port.jobs().iter().map(|job| crew_row(world, *job, false)).collect();
+    // The east berth has its own crane driver and trucker.
+    if world.port.east_open() {
+        rows.extend(crew::EAST_JOBS.iter().map(|job| crew_row(world, *job, true)));
+    }
+    rows
+}
+
+/// A job's row: at the east berth if `east`.
+fn crew_row(world: &World, job: Job, east: bool) -> Row {
     let tuning = &world.tuning;
     let working = world.day.working();
-    world
-        .port
-        .jobs()
-        .iter()
-        .map(|job| {
-            let job = *job;
-            let level = world.mastery.level(job, tuning);
-            let mut cells = vec![
-                (8.0, job.name().to_string(), pal::HULL_LIT),
-                (80.0, crate::hud::stars(level), pal::YELLOW),
-            ];
-            let hired = world.crew.iter().find(|hand| hand.job == job);
-            let at_work = world.hires.iter().any(|hire| hire.hand.job == job);
-            let offer = crew::candidate(job, world.day.number, tuning);
-            let can = crew::can_hire(level);
-            let (hand, tone) = match hired {
-                Some(hand) => (hand, pal::GREEN),
-                None => (&offer, if can { pal::HULL_LIT } else { pal::YARD_DARK }),
+    let name = if east { format!("{} E", job.name()) } else { job.name().to_string() };
+    let hire = if east { Act::HireEast(job) } else { Act::Hire(job) };
+    let level = world.mastery.level(job, tuning);
+    let mut cells = vec![(8.0, name, pal::HULL_LIT), (80.0, crate::hud::stars(level), pal::YELLOW)];
+    let hired = world.crew.iter().find(|hand| hand.job == job && hand.east == east);
+    let at_work = world.hires.iter().any(|hire| hire.hand.job == job && hire.hand.east == east);
+    let offer = if east {
+        crew::east_candidate(job, world.day.number, tuning)
+    } else {
+        crew::candidate(job, world.day.number, tuning)
+    };
+    let can = crew::can_hire(level);
+    let (hand, tone) = match hired {
+        Some(hand) => (hand, pal::GREEN),
+        None => (&offer, if can { pal::HULL_LIT } else { pal::YARD_DARK }),
+    };
+    if hired.is_some() || can {
+        cells.push((128.0, hand.name.clone(), tone));
+        cells.push((168.0, format!("{}%", (hand.care * 100.0).round()), tone));
+        cells.push((208.0, format!("${}", hand.wage), tone));
+    }
+    let (label, act, detail) = match hired {
+        Some(hand) if working && !at_work => {
+            ("Let go".to_string(), Some(hire), format!("{} starts tomorrow.", hand.name))
+        }
+        Some(hand) => {
+            let detail = format!("{}, care {}%, ${} a day.", hand.name, (hand.care * 100.0).round(), hand.wage);
+            ("Let go".to_string(), Some(hire), detail)
+        }
+        None if can => {
+            let detail = if working && at_work {
+                "Leaves tonight.".to_string()
+            } else {
+                format!("{} would start tomorrow.", offer.name)
             };
-            if hired.is_some() || can {
-                cells.push((128.0, hand.name.clone(), tone));
-                cells.push((168.0, format!("{}%", (hand.care * 100.0).round()), tone));
-                cells.push((208.0, format!("${}", hand.wage), tone));
-            }
-            let (label, act, detail) = match hired {
-                Some(hand) if working && !at_work => {
-                    ("Let go".to_string(), Some(Act::Hire(job)), format!("{} starts tomorrow.", hand.name))
-                }
-                Some(hand) => {
-                    let detail = format!("{}, care {}%, ${} a day.", hand.name, (hand.care * 100.0).round(), hand.wage);
-                    ("Let go".to_string(), Some(Act::Hire(job)), detail)
-                }
-                None if can => {
-                    let detail = if working && at_work {
-                        "Leaves tonight.".to_string()
-                    } else {
-                        format!("{} would start tomorrow.", offer.name)
-                    };
-                    ("Hire".to_string(), Some(Act::Hire(job)), detail)
-                }
-                None => {
-                    let detail = match world.mastery.progress(job, tuning) {
-                        (done, Some(next)) => format!("Master it to hire: {done}/{next} jobs."),
-                        (_, None) => "Master it to hire.".to_string(),
-                    };
-                    ("Hire".to_string(), None, detail)
-                }
+            ("Hire".to_string(), Some(hire), detail)
+        }
+        None => {
+            let detail = match world.mastery.progress(job, tuning) {
+                (done, Some(next)) => format!("Master it to hire: {done}/{next} jobs."),
+                (_, None) => "Master it to hire.".to_string(),
             };
-            Row { cells, label, act, detail }
-        })
-        .collect()
+            ("Hire".to_string(), None, detail)
+        }
+    };
+    Row { cells, label, act, detail }
 }
 
 /// Each project: its cost, how long it takes, and the build button.

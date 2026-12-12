@@ -39,11 +39,14 @@ pub struct Worker {
     pub hands: Hands,
     /// Steps spent walking, for the walk's frames; 0 when standing.
     pub walked: u32,
+    /// The crane, tractor, ship or tug they are on is the east berth's.
+    #[serde(default)]
+    pub east: bool,
 }
 
 impl Worker {
     pub fn at(pos: Vec2) -> Worker {
-        Worker { pos, facing_left: false, hands: Hands::Empty, walked: 0 }
+        Worker { pos, facing_left: false, hands: Hands::Empty, walked: 0, east: false }
     }
 
     /// Within `reach` of a point.

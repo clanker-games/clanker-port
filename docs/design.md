@@ -194,7 +194,7 @@ See docs/plan.md for the status. In short:
 | Does a truck take an unplugged reefer? (M8) | No: its truck waits until it is on power or spoiled, and the day does not end while one stands unplugged, so none is left warming overnight unless overtime runs out |
 | Where does the second deep berth go? (M9) | On the channel's south side east of the box berth, laid out like it; the port runs on to 1600 px |
 | How does a ship pass the east berth? (M9) | North of the ship lying there; touching it costs $300, as a bank does |
-| How many ships come once there are two berths? (M9) | A big ship every day and two feeders, so one berth alone would leave ships waiting |
+| How many ships come once there are two berths? (M9) | A big ship every day and three feeders, so one berth alone would leave ships waiting |
 | Where do ships wait for a berth? (M9) | At the outer anchorage, off screen east of the mouth, listed on the board. They wait all day; any still there at the end of overtime leave unpaid |
 | Which berth does a ship take? (M9) | The first free one, west first, until the harbor master picks (M10) |
 | Can two big ships use the channel at once? (M9) | No: the next comes in only once the last is alongside and none is leaving, as a port's traffic service would have it |

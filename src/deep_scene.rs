@@ -9,11 +9,19 @@ use crate::layout::QUAY_EDGE;
 use crate::scene::{self, pal};
 use crate::terminal::Phase;
 
-/// The channel's water, its banks' buoys and the breakwater south of it.
+/// The channel's water, its banks' buoys and the breakwater south of it,
+/// then the berth's turning mark, pilot station and tug stair. With the east
+/// berth open the channel starts east of it.
 pub fn ground(world: &World, d: &mut DrawList) {
-    let x0 = CHANNEL_X0;
-    let w = CHANNEL_W - x0;
-    scene::water(world.frame, x0, CHANNEL_W, QUAY_EDGE, 11, d);
+    let x0 = if world.port.east_open() { world.terminal.channel_x0() } else { CHANNEL_X0 };
+    channel(world, x0, world.width().max(CHANNEL_W), d);
+    fixtures(world, d);
+}
+
+/// The channel from `x0` to `x1`.
+fn channel(world: &World, x0: f32, x1: f32, d: &mut DrawList) {
+    let w = x1 - x0;
+    scene::water(world.frame, x0, x1, QUAY_EDGE, 11, d);
     // The shallows outside the south bank, then the headland: a band of rocks,
     // a concrete wall along its top, and grass behind with the lighthouse.
     d.rect(Rect::new(x0, SOUTH_BANK + 6.0, w, QUAY_EDGE - SOUTH_BANK - 6.0), pal::SHALLOW).blend(Blend::Lighter);
@@ -26,7 +34,7 @@ pub fn ground(world: &World, d: &mut DrawList) {
     d.line(vec2(wall.x, wall.y), vec2(wall.right(), wall.y), pal::YARD_LIT).tag("headland", 0);
     d.line(vec2(wall.x, wall.bottom() - 1.0), vec2(wall.right(), wall.bottom() - 1.0), pal::YARD_DARK).tag("headland", 0);
     let mut x = x0;
-    while x < CHANNEL_W {
+    while x < x1 {
         d.line(vec2(x, wall.y + 1.0), vec2(x, wall.bottom() - 2.0), pal::YARD_DARK).tag("headland", 0);
         x += 24.0;
     }
@@ -40,7 +48,7 @@ pub fn ground(world: &World, d: &mut DrawList) {
     // The rocks along the water, in a staggered row.
     let mut k = 0u32;
     let mut x = x0 - 6.0;
-    while x < CHANNEL_W + 12.0 {
+    while x < x1 + 12.0 {
         let h = scene::hash(k, 53);
         let (name, step) = match h % 3 {
             0 => ("rock_big", 20.0),
@@ -62,7 +70,7 @@ pub fn ground(world: &World, d: &mut DrawList) {
             d.line(vec2(x, QUAY_EDGE - 1.0), vec2(x + 4.0, QUAY_EDGE - 1.0), pal::FOAM);
         }
     }
-    let light = vec2(CHANNEL_W - 30.0, QUAY_EDGE + 52.0);
+    let light = vec2(x1 - 30.0, QUAY_EDGE + 52.0);
     d.rect(Rect::new(light.x - 4.0, light.y - 2.0, 14.0, 4.0), pal::INK).blend(Blend::Darker);
     d.sprite("lighthouse", light).tag("lighthouse", 0);
     if (world.frame / 30).is_multiple_of(3) {
@@ -71,7 +79,7 @@ pub fn ground(world: &World, d: &mut DrawList) {
     // Buoys along each bank: green to the north, red to the south, bobbing.
     let mut k = 0;
     let mut x = x0 + 16.0;
-    while x < CHANNEL_W {
+    while x < x1 {
         let bob = ((world.frame / 20 + k) % 2) as f32;
         for (y, look, id) in [(NORTH_BANK, 0, k as u32), (SOUTH_BANK, 1, 100 + k as u32)] {
             d.sprite("buoy", vec2(x + 1.0, y + 2.0)).frame(look).blend(Blend::Darker);
@@ -80,6 +88,10 @@ pub fn ground(world: &World, d: &mut DrawList) {
         k += 1;
         x += 64.0;
     }
+}
+
+/// The berth's turning mark, pilot station and tug stair.
+pub fn fixtures(world: &World, d: &mut DrawList) {
     // The turning mark off the berth, where the pilot stops the ship: two
     // yellow buoys north of where its middle should lie.
     for (k, dx) in [-18.0f32, 18.0].iter().enumerate() {

@@ -17,6 +17,7 @@ pub mod day;
 pub mod economy;
 pub mod forklift;
 pub mod fuel;
+pub mod harbor;
 pub mod hud;
 pub mod layout;
 pub mod mastery;
@@ -42,6 +43,7 @@ use boat::{Boat, LineState, Phase};
 use crew::{Hand, Hire};
 use day::{Day, Stage};
 use economy::Ledger;
+use harbor::Harbor;
 use mastery::{Job, Mastery};
 use port::{Port, Project};
 use quay::Quay;
@@ -187,6 +189,17 @@ pub struct BuildTuning {
     pub reefer_days: u32,
     pub neo_cost: i64,
     pub neo_days: u32,
+    pub east_cost: i64,
+    pub east_days: u32,
+}
+
+/// Once the east berth is built: how many ships come.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EastTuning {
+    pub feeders: u32,
+    pub big_every: u32,
+    pub feeder_first_at: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -381,6 +394,7 @@ pub struct Tuning {
     pub tug: TugTuning,
     pub reefer: ReeferTuning,
     pub customs: CustomsTuning,
+    pub east: EastTuning,
 }
 
 impl Default for Tuning {
@@ -477,6 +491,8 @@ pub enum Event {
     ReeferSpoiled { container: u32, cost: i64 },
     /// Customs cleared a box it had flagged.
     CustomsCleared { container: u32 },
+    /// A ship came to the outer anchorage, to wait for a berth.
+    ShipAnchored { ship: u32 },
 }
 
 /// What the game keeps between launches: the day to play next, the money and
@@ -531,6 +547,13 @@ pub struct World {
     /// The container berth's day.
     #[serde(default)]
     pub terminal: Terminal,
+    /// The east berth's day, in its own coordinates: those of the box berth,
+    /// `layout::east::DX` to the west.
+    #[serde(default)]
+    pub east: Terminal,
+    /// The ships at the outer anchorage, once the east berth is open.
+    #[serde(default)]
+    pub harbor: Harbor,
     pub toast: Option<Toast>,
     /// The port board, while it is open.
     #[serde(default)]
@@ -558,6 +581,8 @@ impl World {
             port: Port::default(),
             quay: Quay::for_day(number, &Port::default(), &tuning),
             terminal: Terminal::default(),
+            east: Terminal::default(),
+            harbor: Harbor::default(),
             toast: None,
             board: None,
             prev_input: Input::NONE,
@@ -602,7 +627,9 @@ impl World {
 
     /// Where workers may stand: the pier, and the small quay once it is open.
     pub fn walk(&self) -> Rect {
-        if self.port.terminal_open() {
+        if self.port.east_open() {
+            layout::east::WALK
+        } else if self.port.terminal_open() {
             layout::TERMINAL_WALK
         } else if self.port.quay_open() {
             layout::QUAY_WALK
@@ -613,7 +640,9 @@ impl World {
 
     /// How far the port runs to the right now.
     pub fn width(&self) -> f32 {
-        if self.port.panamax() {
+        if self.port.east_open() {
+            layout::east::WIDTH
+        } else if self.port.panamax() {
             layout::deep::CHANNEL_W
         } else if self.port.terminal_open() {
             layout::TERMINAL_W
@@ -630,12 +659,36 @@ impl World {
         if !self.port.quay_open() {
             return 0.0;
         }
+        let (t, dx) = self.berth_of(&self.worker);
         let x = match self.worker.hands {
-            Hands::Crane => self.terminal.crane.x,
-            Hands::Pilot => deep::underway(&self.terminal).map_or(self.worker.pos.x, |ship| ship.pos.x),
+            Hands::Crane => t.crane.x + dx,
+            Hands::Pilot => deep::underway(t).map_or(self.worker.pos.x, |ship| ship.pos.x + dx),
             _ => self.worker.pos.x,
         };
         (x - layout::SCREEN_W / 2.0).clamp(0.0, self.width() - layout::SCREEN_W)
+    }
+
+    /// The berth whose crane, tractor, ship or tug `worker` is on, and how
+    /// far east of the box berth its coordinates lie.
+    pub fn berth_of(&self, worker: &Worker) -> (&Terminal, f32) {
+        if worker.east { (&self.east, layout::east::DX) } else { (&self.terminal, 0.0) }
+    }
+
+    /// The world as seen from the east berth: its day in place of the box
+    /// berth's, everyone moved `DX` west, and who is on which berth's
+    /// machines swapped, so the box berth's code and drawing work it.
+    pub fn east_view(&self) -> World {
+        let mut view = self.clone();
+        std::mem::swap(&mut view.terminal, &mut view.east);
+        view.terminal.outer = false;
+        view.terminal.beside.clear();
+        let mut all: Vec<&mut Worker> = vec![&mut view.worker];
+        all.extend(view.hires.iter_mut().map(|hire| &mut hire.worker));
+        for w in all {
+            w.pos.x -= layout::east::DX;
+            w.east = !w.east;
+        }
+        view
     }
 
     /// Everyone on the pier: you first, then the hires in order.
@@ -657,14 +710,60 @@ impl World {
         self.workers().into_iter().find(|w| w.hands == Hands::Nozzle)
     }
 
+    /// What holds at either berth: one box on each spreader, trailer, mark
+    /// and slot, and one ship at the berth.
+    fn berth_invariants(t: &Terminal) -> Result<(), String> {
+        for spot in [terminal::Spot::Spreader, terminal::Spot::Trailer] {
+            let n = t.boxes.iter().filter(|b| b.spot == spot).count();
+            if n > 1 {
+                return Err(format!("{n} boxes on the one {spot:?}"));
+            }
+        }
+        for g in 0..layout::terminal::GROUND.len() {
+            let n = t.boxes.iter().filter(|b| b.spot == terminal::Spot::Ground { spot: g }).count();
+            if n > 1 {
+                return Err(format!("{n} boxes on ground spot {g}"));
+            }
+        }
+        for row in 0..2 {
+            for s in 0..layout::terminal::SLOTS {
+                let n = t
+                    .boxes
+                    .iter()
+                    .filter(|b| matches!(b.spot, terminal::Spot::Yard { row: r, slot: k, .. } if r == row && k == s))
+                    .count();
+                if n > 1 {
+                    return Err(format!("{n} boxes in yard row {row} slot {s}"));
+                }
+            }
+        }
+        if t.feeders.len() > 1 {
+            return Err(format!("{} feeders at the one container berth", t.feeders.len()));
+        }
+        Ok(())
+    }
+
     /// Hires the hand on offer for `job` today, or lets the one hired go.
     pub fn toggle_hire(&mut self, job: Job, events: &mut Vec<Event>) {
-        if let Some(k) = self.crew.iter().position(|hand| hand.job == job) {
+        self.toggle_hand(job, false, events);
+    }
+
+    /// The same, for the box berth's job or, with `east`, the east berth's.
+    pub fn toggle_hand(&mut self, job: Job, east: bool, events: &mut Vec<Event>) {
+        if east && (!crew::EAST_JOBS.contains(&job) || !self.port.east_open()) {
+            return;
+        }
+        if let Some(k) = self.crew.iter().position(|hand| hand.job == job && hand.east == east) {
             self.crew.remove(k);
             events.push(Event::Fired { job });
         } else if crew::can_hire(self.mastery.level(job, &self.tuning)) {
-            self.crew.push(crew::candidate(job, self.day.number, &self.tuning));
-            self.crew.sort_by_key(|hand| hand.job.index());
+            let hand = if east {
+                crew::east_candidate(job, self.day.number, &self.tuning)
+            } else {
+                crew::candidate(job, self.day.number, &self.tuning)
+            };
+            self.crew.push(hand);
+            self.crew.sort_by_key(|hand| (hand.job.index(), hand.east));
             events.push(Event::Hired { job });
         }
     }
@@ -686,6 +785,32 @@ impl World {
                 &mut self.ledger,
                 self.frame,
                 closing,
+                overtime,
+                &self.tuning,
+                events,
+            );
+        }
+        if self.port.east_open() || !self.harbor.done() {
+            harbor::step(
+                &mut self.harbor,
+                &mut self.terminal,
+                &mut self.east,
+                self.day.clock,
+                &mut self.ids,
+                &mut self.day.stats,
+                overtime,
+                &self.tuning,
+                events,
+            );
+        }
+        if self.port.east_open() || !self.east.feeders.is_empty() || !self.east.boxes.is_empty() {
+            terminal::step(
+                &mut self.east,
+                self.day.clock,
+                &mut self.ids,
+                &mut self.ledger,
+                &mut self.mastery,
+                &mut self.day.stats,
                 overtime,
                 &self.tuning,
                 events,
@@ -729,7 +854,8 @@ impl World {
             .hires
             .iter()
             .map(|hire| {
-                autopilot::drive(self, &hire.worker, hire.prev_a, &[hire.hand.job], crew::home(hire.hand.job))
+                let at = autopilot::berths(&hire.hand);
+                autopilot::drive(self, &hire.worker, hire.prev_a, &[hire.hand.job], crew::place(&hire.hand), at)
             })
             .collect();
         let mut hire_inputs = Vec::with_capacity(wanted.len());
@@ -745,6 +871,12 @@ impl World {
         for (k, (input, newly)) in hire_inputs.iter().enumerate() {
             self.act(Who::Hire(k), input, *newly, tide, events, &mut holding);
         }
+        // On foot, nobody is on a machine of either berth.
+        for worker in std::iter::once(&mut self.worker).chain(self.hires.iter_mut().map(|h| &mut h.worker)) {
+            if !matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Tug | Hands::Pilot) {
+                worker.east = false;
+            }
+        }
         if let Some(i) = berth {
             let holder = self.nozzle_holder().cloned();
             match holder {
@@ -758,7 +890,9 @@ impl World {
                 self.day.stats.mastered.push((*job, *level));
             }
         }
-        let terminal_done = self.terminal.feeders.is_empty() && (self.terminal.idle() || overtime);
+        let east_done = self.east.feeders.is_empty() && (self.east.idle() || overtime);
+        let terminal_done =
+            self.terminal.feeders.is_empty() && (self.terminal.idle() || overtime) && east_done && self.harbor.done();
         if closing && self.boats.is_empty() && self.quay.coasters.is_empty() && terminal_done {
             self.end_day(events);
         }
@@ -778,10 +912,15 @@ impl World {
         let berth = self.berth();
         let nozzle_free = self.nozzle_holder().is_none();
         let forklift_taken = self.workers().iter().any(|w| w.hands == Hands::Forklift);
-        let crane_taken = self.workers().iter().any(|w| w.hands == Hands::Crane);
-        let tractor_taken = self.workers().iter().any(|w| w.hands == Hands::Tractor);
+        // Each berth has its own crane, tractor and tug; one pilot boards
+        // whichever ship waits.
+        let on = |hands: Hands, east: bool| self.workers().iter().any(|w| w.hands == hands && w.east == east);
+        let crane_taken = on(Hands::Crane, false);
+        let tractor_taken = on(Hands::Tractor, false);
+        let tug_taken = on(Hands::Tug, false);
+        let east_taken = (on(Hands::Crane, true), on(Hands::Tractor, true), on(Hands::Tug, true));
         let pilot_taken = self.workers().iter().any(|w| w.hands == Hands::Pilot);
-        let tug_taken = self.workers().iter().any(|w| w.hands == Hands::Tug);
+        let east_open = self.port.east_open();
         let walk = self.walk();
         let worker = match who {
             Who::You => &mut self.worker,
@@ -802,40 +941,37 @@ impl World {
             );
             return;
         }
-        if worker.hands == Hands::Crane {
-            terminal::drive(
-                worker,
-                &mut self.terminal,
-                &mut self.ids,
-                input,
-                newly,
-                &mut self.mastery,
-                &mut self.day.stats,
-                &self.tuning,
-                events,
-            );
-            return;
-        }
-        if worker.hands == Hands::Tractor {
-            terminal::tow(
-                worker,
-                &mut self.terminal,
-                input,
-                newly,
-                &mut self.ledger,
-                &mut self.mastery,
-                &mut self.day.stats,
-                &self.tuning,
-                events,
-            );
-            return;
-        }
-        if worker.hands == Hands::Pilot {
-            deep::steer(worker, &mut self.terminal, input, newly, &self.tuning, events);
-            return;
-        }
-        if worker.hands == Hands::Tug {
-            deep::tow(worker, &mut self.terminal, input, newly, &self.tuning, events);
+        if matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug) {
+            // The east berth's machines work in its own coordinates.
+            let (t, dx) = if worker.east { (&mut self.east, layout::east::DX) } else { (&mut self.terminal, 0.0) };
+            worker.pos.x -= dx;
+            match worker.hands {
+                Hands::Crane => terminal::drive(
+                    worker,
+                    t,
+                    &mut self.ids,
+                    input,
+                    newly,
+                    &mut self.mastery,
+                    &mut self.day.stats,
+                    &self.tuning,
+                    events,
+                ),
+                Hands::Tractor => terminal::tow(
+                    worker,
+                    t,
+                    input,
+                    newly,
+                    &mut self.ledger,
+                    &mut self.mastery,
+                    &mut self.day.stats,
+                    &self.tuning,
+                    events,
+                ),
+                Hands::Pilot => deep::steer(worker, t, input, newly, &self.tuning, events),
+                _ => deep::tow(worker, t, input, newly, &self.tuning, events),
+            }
+            worker.pos.x += dx;
             return;
         }
         worker::step(worker, berth.map(|i| &self.boats[i]), input, walk, &self.tuning);
@@ -892,9 +1028,50 @@ impl World {
         }
         if !used && self.port.terminal_open() {
             used = terminal::mount(worker, &self.terminal, crane_taken, tractor_taken, newly.a, &self.tuning, events);
+            worker.east = false;
         }
         if !used && self.port.panamax() {
-            deep::mount(worker, &self.terminal, pilot_taken, tug_taken, newly.a, &self.tuning, events);
+            used = deep::mount(worker, &self.terminal, pilot_taken, tug_taken, newly.a, &self.tuning, events);
+            worker.east = false;
+        }
+        if !used && east_open {
+            // The east berth's yard and machines, in its own coordinates.
+            let t = &mut self.east;
+            worker.pos.x -= layout::east::DX;
+            if t.reefers {
+                used = terminal::plug(
+                    worker,
+                    t,
+                    newly.a,
+                    &mut self.ledger,
+                    &mut self.mastery,
+                    &mut self.day.stats,
+                    &self.tuning,
+                    events,
+                );
+            }
+            if !used {
+                used = terminal::inspect(
+                    worker,
+                    t,
+                    input.a,
+                    &mut self.ledger,
+                    &mut self.mastery,
+                    &mut self.day.stats,
+                    &self.tuning,
+                    events,
+                );
+            }
+            let (crane, tractor, tug) = east_taken;
+            if !used {
+                used = terminal::mount(worker, t, crane, tractor, newly.a, &self.tuning, events);
+                worker.east = used;
+            }
+            if !used {
+                used = deep::mount(worker, t, pilot_taken, tug, newly.a, &self.tuning, events);
+                worker.east = used;
+            }
+            worker.pos.x += layout::east::DX;
         }
         if worker.hands == Hands::Nozzle {
             *holding = Some(input.a);
@@ -916,14 +1093,18 @@ impl World {
                 _ => {}
             }
             // The pilot and the skipper come ashore where they got on.
+            let dx = if worker.east { layout::east::DX } else { 0.0 };
             match worker.hands {
-                Hands::Pilot => worker.pos = layout::deep::PILOT_STATION,
-                Hands::Tug => worker.pos = layout::deep::TUG_STAIR,
+                Hands::Pilot => worker.pos = layout::deep::PILOT_STATION + vec2(dx, 0.0),
+                Hands::Tug => worker.pos = layout::deep::TUG_STAIR + vec2(dx, 0.0),
                 _ => {}
             }
             worker.hands = Hands::Empty;
+            worker.east = false;
         }
         self.terminal.tug = deep::Tug::default();
+        self.east.tug = deep::Tug::default();
+        self.east.boxes.retain(|b| matches!(b.spot, terminal::Spot::Yard { .. }));
         // Boxes still in the lane at the end of overtime go back on a
         // later ship, unpaid.
         self.terminal.boxes.retain(|b| matches!(b.spot, terminal::Spot::Yard { .. }));
@@ -945,6 +1126,8 @@ impl World {
         self.port.morning(events);
         self.quay = Quay::for_day(number, &self.port, &self.tuning);
         self.terminal = Terminal::for_day(number, &self.port, &self.tuning);
+        self.east = Terminal::east_for_day(number, &self.port);
+        self.harbor = Harbor::for_day(number, &self.port, &self.tuning);
         events.push(Event::DayStarted { day: number });
     }
 
@@ -1027,6 +1210,7 @@ impl World {
                 }
             }
             Act::Hire(job) => self.toggle_hire(job, events),
+            Act::HireEast(job) => self.toggle_hand(job, true, events),
             Act::Buy(project) => {
                 let before = self.ledger.money;
                 self.port.buy(project, &mut self.ledger.money, &self.tuning, events);
@@ -1165,7 +1349,13 @@ impl Game for World {
             if w.hands == Hands::Pilot {
                 continue;
             }
-            let walk = if w.hands == Hands::Tug { layout::deep::TUG_WATER } else { walk };
+            let walk = if w.hands == Hands::Tug {
+                let (t, dx) = self.berth_of(w);
+                let water = t.tug_water();
+                Rect::new(water.x + dx, water.y, water.w, water.h)
+            } else {
+                walk
+            };
             if w.pos.x < walk.x - 0.01
                 || w.pos.x > walk.right() + 0.01
                 || w.pos.y < walk.y - 0.01
@@ -1181,11 +1371,16 @@ impl Game for World {
         // Hired or let go during the day takes effect the next morning, so
         // the crew and those at work may differ; each job has one hand.
         for job in Job::ALL {
-            let at_work = self.hires.iter().filter(|hire| hire.hand.job == job).count();
-            let hired = self.crew.iter().filter(|hand| hand.job == job).count();
-            if at_work > 1 || hired > 1 {
-                return Err(format!("{} has {hired} hands hired and {at_work} at work", job.name()));
+            for east in [false, true] {
+                let at_work = self.hires.iter().filter(|hire| hire.hand.job == job && hire.hand.east == east).count();
+                let hired = self.crew.iter().filter(|hand| hand.job == job && hand.east == east).count();
+                if at_work > 1 || hired > 1 {
+                    return Err(format!("{} has {hired} hands hired and {at_work} at work", job.name()));
+                }
             }
+        }
+        if let Some(hand) = self.crew.iter().find(|hand| hand.east && !crew::EAST_JOBS.contains(&hand.job)) {
+            return Err(format!("{} is hired for the east berth, which has no job of its own for it", hand.name));
         }
         let taking = self
             .boats
@@ -1236,40 +1431,38 @@ impl Game for World {
         {
             return Err("the forklift's driver is not on it".to_string());
         }
-        for hands in [Hands::Crane, Hands::Tractor, Hands::Pilot, Hands::Tug] {
-            let n = workers.iter().filter(|w| w.hands == hands).count();
-            if n > 1 {
-                return Err(format!("{n} workers drive the one {hands:?}"));
-            }
-        }
-        let t = &self.terminal;
-        for spot in [terminal::Spot::Spreader, terminal::Spot::Trailer] {
-            let n = t.boxes.iter().filter(|b| b.spot == spot).count();
-            if n > 1 {
-                return Err(format!("{n} boxes on the one {spot:?}"));
-            }
-        }
-        for g in 0..layout::terminal::GROUND.len() {
-            let n = t.boxes.iter().filter(|b| b.spot == terminal::Spot::Ground { spot: g }).count();
-            if n > 1 {
-                return Err(format!("{n} boxes on ground spot {g}"));
-            }
-        }
-        for row in 0..2 {
-            for s in 0..layout::terminal::SLOTS {
-                let n = t
-                    .boxes
-                    .iter()
-                    .filter(|b| matches!(b.spot, terminal::Spot::Yard { row: r, slot: k, .. } if r == row && k == s))
-                    .count();
+        for hands in [Hands::Crane, Hands::Tractor, Hands::Tug] {
+            for east in [false, true] {
+                let n = workers.iter().filter(|w| w.hands == hands && w.east == east).count();
                 if n > 1 {
-                    return Err(format!("{n} boxes in yard row {row} slot {s}"));
+                    return Err(format!("{n} workers drive the one {hands:?}"));
                 }
             }
         }
-        if t.feeders.len() > 1 {
-            return Err(format!("{} feeders at the one container berth", t.feeders.len()));
+        let pilots = workers.iter().filter(|w| w.hands == Hands::Pilot).count();
+        if pilots > 1 {
+            return Err(format!("{pilots} pilots aboard"));
         }
+        if !self.port.east_open() && workers.iter().any(|w| w.east && w.hands != Hands::Empty) {
+            return Err("a worker is on the east berth's machines before it is built".to_string());
+        }
+        if !self.day.working() && !self.harbor.anchored.is_empty() {
+            return Err("the day is over with ships still at anchor".to_string());
+        }
+        let big = self
+            .terminal
+            .feeders
+            .iter()
+            .chain(&self.east.feeders)
+            .filter(|f| f.class.big() && matches!(f.phase, terminal::Phase::Channel | terminal::Phase::Turning))
+            .count();
+        if big > 1 {
+            return Err(format!("{big} big ships on the channel at once"));
+        }
+        for t in [&self.terminal, &self.east] {
+            Self::berth_invariants(t)?;
+        }
+        let t = &self.terminal;
         if !self.port.feeders() && !t.due.is_empty() {
             return Err("feeders are due at a berth that cannot take them".to_string());
         }
@@ -1279,7 +1472,7 @@ impl Game for World {
         if t.neo_day && !self.port.neo() {
             return Err("a Neo-Panamax day at a basin not dredged to 15 m".to_string());
         }
-        if !self.day.working() && !t.feeders.is_empty() {
+        if !self.day.working() && !(t.feeders.is_empty() && self.east.feeders.is_empty()) {
             return Err("the day is over with a feeder still in sight".to_string());
         }
         let on_forks = self.quay.pallets.iter().filter(|p| p.spot == forklift::Spot::Forks).count();
@@ -1357,6 +1550,8 @@ impl Game for World {
         world.port = kept.port;
         world.quay = Quay::for_day(world.day.number, &world.port, &world.tuning);
         world.terminal = Terminal::for_day(world.day.number, &world.port, &world.tuning);
+        world.east = Terminal::east_for_day(world.day.number, &world.port);
+        world.harbor = Harbor::for_day(world.day.number, &world.port, &world.tuning);
         Ok(world)
     }
 }

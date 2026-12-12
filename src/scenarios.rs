@@ -25,7 +25,7 @@ use crate::terminal::{Boxed, Class, Feeder, Phase as FeederPhase, Spot as BoxSpo
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 29] = [
+pub const NAMES: [&str; 33] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -55,6 +55,10 @@ pub const NAMES: [&str; 29] = [
     "reefer",
     "customs",
     "neo",
+    "east",
+    "east_busy",
+    "east_passing",
+    "east_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -331,6 +335,60 @@ pub fn build(world: &mut World, name: &str) {
             world.terminal.big_due = vec![world.day.clock + seconds(3.0)];
             world.worker.pos = PILOT_STATION + vec2(-6.0, 2.0);
         }
+        // The morning the east berth opens: the day's ships due at the outer
+        // anchorage, nothing else. You stand on the east berth's quay.
+        "east" => {
+            open_east(world);
+            world.quay.due.clear();
+            world.worker.pos = vec2(crate::layout::east::QUAY_X0 + 60.0, 118.0);
+        }
+        // Both berths working: a feeder alongside each, a Panamax at anchor
+        // outside, you at the foot of the east crane.
+        "east_busy" => {
+            open_east(world);
+            world.quay.due.clear();
+            world.harbor.due.clear();
+            let west = feeder_alongside(world);
+            world.terminal.feeders.push(west);
+            let east = feeder_alongside(world);
+            world.east.feeders.push(east);
+            let big = panamax(world, crate::layout::east::MOUTH, FeederPhase::Arriving);
+            world.harbor.anchored.push(big);
+            world.harbor.since.push(world.day.clock);
+            world.east.crane.x = world.east.feeders[0].bay_x(1);
+            world.worker.pos = world.east.crane.ladder() + vec2(crate::layout::east::DX, 0.0);
+        }
+        // A Panamax for the box berth coming up the channel past a feeder at
+        // the east berth, you on its bridge.
+        "east_passing" => {
+            open_east(world);
+            world.quay.due.clear();
+            world.harbor.due.clear();
+            let east = feeder_alongside(world);
+            world.east.feeders.push(east);
+            world.terminal.beside = crate::harbor::beside(&world.east);
+            let mut ship = panamax(world, vec2(1340.0, 52.0), FeederPhase::Channel);
+            ship.vel = vec2(-12.0, 0.0);
+            ship.aboard = true;
+            world.worker.hands = Hands::Pilot;
+            world.worker.pos = ship.bridge();
+            world.terminal.feeders.push(ship);
+        }
+        // A whole day with both berths, a hand at every job and the east
+        // berth's own crane driver and trucker.
+        "east_crew" => {
+            open_east(world);
+            world.day.schedule = day::plan(&mut world.rng, &world.tuning);
+            for job in Job::ALL {
+                world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
+                world.crew.push(crew::candidate(job, 1, &world.tuning));
+            }
+            for job in crew::EAST_JOBS {
+                world.crew.push(crew::east_candidate(job, 1, &world.tuning));
+            }
+            world.crew.sort_by_key(|hand| (hand.job.index(), hand.east));
+            world.hires = crew::turn_out(&world.crew, world.day.number);
+        }
         other => panic!("no scenario named {other:?}: the starts are \"pier\" and {NAMES:?}"),
     }
     let empty = matches!(
@@ -356,6 +414,10 @@ pub fn build(world: &mut World, name: &str) {
             | "reefer"
             | "customs"
             | "neo"
+            | "east"
+            | "east_busy"
+            | "east_passing"
+            | "east_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }
@@ -381,6 +443,15 @@ pub fn open_basin(world: &mut World) {
     world.port.basin = Build::Done;
     world.port.reefer = Build::Done;
     open_berth(world);
+}
+
+/// Everything built, the east berth too: today's ships due at the outer
+/// anchorage.
+pub fn open_east(world: &mut World) {
+    world.port.east = Build::Done;
+    open_basin(world);
+    world.east = Terminal::east_for_day(world.day.number, &world.port);
+    world.harbor = crate::harbor::Harbor::for_day(world.day.number, &world.port, &world.tuning);
 }
 
 /// A Panamax at `at`, two boxes in each of its eight bays.

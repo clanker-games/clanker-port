@@ -33,8 +33,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
         return;
     }
-    if on_terminal(world) {
-        if let Some(f) = world.terminal.alongside().or_else(|| crate::deep::underway(&world.terminal)) {
+    // At the east berth, or on its machines, the bars and gauges are its own.
+    let view = east_focus(world).then(|| world.east_view());
+    let here = view.as_ref().unwrap_or(world);
+    if on_terminal(here) {
+        if let Some(f) = here.terminal.alongside().or_else(|| crate::deep::underway(&here.terminal)) {
             feeder_bar(f, d);
         }
     } else if on_quay(world) {
@@ -47,8 +50,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.camera(vec2(world.camera_x(), 0.0));
     gauges(world, d);
     quay_gauges(world, d);
-    tractor_gauge(world, d);
-    pilot_gauge(world, d);
+    d.camera(vec2(here.camera_x(), 0.0));
+    tractor_gauge(here, d);
+    pilot_gauge(here, d);
     d.camera(Vec2::ZERO);
     if let Some(toast) = &world.toast {
         let w = 8.0 * toast.text.len() as f32 + 8.0;
@@ -59,7 +63,14 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if let Some(board) = &world.board {
         crate::board::draw(world, board, d);
     }
-    hint_bar(world, d);
+    hint_bar(here, d);
+}
+
+/// You are at the east berth, or on its crane, tractor, ship or tug.
+pub fn east_focus(world: &World) -> bool {
+    let w = &world.worker;
+    let mounted = matches!(w.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug);
+    world.port.east_open() && if mounted { w.east } else { w.pos.x > crate::layout::east::QUAY_X0 - 2.0 }
 }
 
 fn hint_bar(world: &World, d: &mut DrawList) {
@@ -80,7 +91,7 @@ fn top_bar(world: &World, d: &mut DrawList) {
     d.text(vec2(4.0, 2.0), &money, pal::YELLOW).tag("hud", 0);
     let when = format!("DAY {} {}", world.day.number, world.day.time_text(&world.tuning));
     d.text(vec2(72.0, 2.0), &when, pal::HULL_LIT).tag("hud", 0);
-    let waiting = world.boats.iter().filter(|b| b.phase == Phase::Waiting).count();
+    let waiting = world.boats.iter().filter(|b| b.phase == Phase::Waiting).count() + world.harbor.anchored.len();
     if waiting > 0 {
         right(d, 2.0, &format!("{waiting} AT ANCHOR"), pal::YELLOW, 0);
     } else if world.day.working() && world.day.closing(&world.tuning) {
@@ -119,6 +130,9 @@ fn tractor_gauge(world: &World, d: &mut DrawList) {
     }
     let tr = &world.terminal.tractor;
     let t = &world.tuning.tractor;
+    if !world.workers().iter().any(|w| w.hands == Hands::Tractor && !w.east) {
+        return;
+    }
     let at = tr.pos + vec2(-10.0, -22.0);
     d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 9);
     let share = (tr.speed() / t.top).clamp(0.0, 1.0);

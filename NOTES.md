@@ -31,9 +31,14 @@ v0.3, dated today, and commits nothing. -->
 - Build power points in the yard and some boxes come as reefers: plug each one in with Z once it is in its row, before its cargo warms.
 - A Panamax brings boxes customs flags with red tape: stand beside each one in the yard and hold Z until it is cleared.
 - Dredge on to 15 m and every other big ship is a Neo-Panamax: ten bays, slow to answer, and more than one person can clear in a day.
+- Build the east berth, a second deep berth with its own crane and tractor. Ships then wait at the outer anchorage and go to whichever berth is free, the box berth first; the board lists them.
+- A big ship for the box berth passes north of a ship at the east berth: touching it costs what a bank does.
+- Hire a second crane driver and trucker for the east berth (the Crew tab's "Crane E" and "Tractor E"). You work either berth.
 
 ## Interface
 
 - New pixel art all round the port: wooden pier and shed, paved quays, rock breakwaters, a grassy headland with a lighthouse, proper hulls for every ship, a lattice crane, buoys, the tug and the yard tractor, all lit from the top left in one palette.
 
 ## Fixes
+
+- The Ships tab's long ship names no longer run into their state.

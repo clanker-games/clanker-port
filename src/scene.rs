@@ -46,14 +46,33 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if quay {
         quay_scene::ground(world, d);
     }
+    // The east berth is drawn as the box berth is, from its own view, `DX`
+    // further east.
+    let east = world.port.east_open().then(|| world.east_view());
+    let at_east = |d: &mut DrawList, draw: &dyn Fn(&World, &mut DrawList)| {
+        if let Some(view) = &east {
+            d.camera(vec2(world.camera_x() - crate::layout::east::DX, 0.0));
+            draw(view, d);
+            d.camera(vec2(world.camera_x(), 0.0));
+        }
+    };
     if berth {
         terminal_scene::ground(world, d);
         if world.port.panamax() {
             deep_scene::ground(world, d);
+            at_east(d, &|v, d| {
+                terminal_scene::ground(v, d);
+                deep_scene::fixtures(v, d);
+                deep_scene::berth_mark(v, d);
+            });
             deep_scene::berth_mark(world, d);
         }
         terminal_scene::feeders(world, d);
         terminal_scene::boxes(world, d);
+        at_east(d, &|v, d| {
+            terminal_scene::feeders(v, d);
+            terminal_scene::boxes(v, d);
+        });
     }
     tide_board(world, d);
     let lift = world.tide() * world.tuning.tide.shift;
@@ -88,14 +107,20 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
     if berth {
         terminal_scene::tractor(world, d);
+        at_east(d, &terminal_scene::tractor);
     }
     if world.port.panamax() {
         deep_scene::tug(world, d);
+        at_east(d, &deep_scene::tug);
     }
     worker(world, d);
     if berth {
         terminal_scene::crane(world, d);
         crane_driver(world, d);
+        at_east(d, &|v, d| {
+            terminal_scene::crane(v, d);
+            crane_driver(v, d);
+        });
     }
     if quay {
         quay_scene::load_on_forks(world, d);
@@ -366,11 +391,11 @@ fn worker(world: &World, d: &mut DrawList) {
 fn crane_driver(world: &World, d: &mut DrawList) {
     let at = terminal_scene::cab(world);
     for (k, hire) in world.hires.iter().enumerate() {
-        if hire.worker.hands == Hands::Crane {
+        if hire.worker.hands == Hands::Crane && !hire.worker.east {
             d.sprite("hire", at).frame(0).tag("hire", k as u32);
         }
     }
-    if world.worker.hands == Hands::Crane {
+    if world.worker.hands == Hands::Crane && !world.worker.east {
         d.sprite("worker", at).frame(0).tag("worker", 0);
     }
 }

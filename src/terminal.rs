@@ -383,6 +383,15 @@ pub struct Terminal {
     /// Today's big ship is a Neo-Panamax.
     #[serde(default)]
     pub neo_day: bool,
+    /// The east berth is open beyond this one: the channel starts further
+    /// east, big ships come in from the new mouth and leave north of a ship
+    /// at the east berth.
+    #[serde(default)]
+    pub outer: bool,
+    /// Hulls at the east berth, in this berth's coordinates, as x from, x to
+    /// and their north side: a ship passing keeps north of them.
+    #[serde(default)]
+    pub beside: Vec<[f32; 3]>,
 }
 
 impl Default for Terminal {
@@ -398,6 +407,8 @@ impl Default for Terminal {
             tug: Tug::default(),
             reefers: false,
             neo_day: false,
+            outer: false,
+            beside: Vec::new(),
         }
     }
 }
@@ -407,6 +418,10 @@ impl Terminal {
     pub fn for_day(number: u32, port: &Port, tuning: &Tuning) -> Terminal {
         let mut rng = Rng::new(u64::from(number) * 7_368_787 + 23);
         let p = &tuning.panamax;
+        // With the east berth open, the harbor master sends the ships.
+        if port.east_open() {
+            return Terminal { rng, reefers: port.reefers(), outer: true, ..Terminal::default() };
+        }
         let big_day = port.panamax() && number.is_multiple_of(p.every.max(1));
         // On a Panamax's day it has the berth to itself.
         let due = if port.feeders() && !big_day { plan(&mut rng, tuning) } else { Vec::new() };
@@ -421,6 +436,48 @@ impl Terminal {
             Vec::new()
         };
         Terminal { due, big_due, rng, reefers: port.reefers(), neo_day, ..Terminal::default() }
+    }
+
+    /// The east berth on the morning of day `number`, once it is open: the
+    /// harbor master sends its ships.
+    pub fn east_for_day(number: u32, port: &Port) -> Terminal {
+        if !port.east_open() {
+            return Terminal::default();
+        }
+        let rng = Rng::new(u64::from(number) * 5_120_917 + 71);
+        Terminal { rng, reefers: port.reefers(), ..Terminal::default() }
+    }
+
+    /// Where the channel starts, from the west: further east past the east
+    /// berth once it is open.
+    pub fn channel_x0(&self) -> f32 {
+        if self.outer { crate::layout::east::QUAY_X1 } else { crate::layout::deep::CHANNEL_X0 }
+    }
+
+    /// Where big ships come in from and go back to.
+    pub fn mouth(&self) -> Vec2 {
+        if self.outer { crate::layout::east::MOUTH } else { crate::layout::deep::MOUTH }
+    }
+
+    /// The water the tug may drive in: up to the east berth's basin once
+    /// it is open, where the east berth's own tug works.
+    pub fn tug_water(&self) -> Rect {
+        let w = crate::layout::deep::TUG_WATER;
+        if self.outer { Rect::new(w.x, w.y, crate::layout::deep::CHANNEL_X0 - 2.0 - w.x, w.h) } else { w }
+    }
+
+    /// Nothing here and nothing coming: a berth the harbor master can send
+    /// a ship to.
+    pub fn free(&self) -> bool {
+        self.feeders.is_empty()
+    }
+
+    /// A big ship moving on the water here: waiting for its pilot, under
+    /// the tug, or leaving.
+    pub fn big_moving(&self) -> bool {
+        self.feeders
+            .iter()
+            .any(|f| f.class.big() && matches!(f.phase, Phase::Channel | Phase::Turning | Phase::Departing))
     }
 
     /// The feeder alongside, if any.
@@ -523,6 +580,8 @@ pub fn step(
         }
     }
     let speed = tuning.feeder.speed * DT;
+    let water = Water { x0: terminal.channel_x0(), beside: terminal.beside.clone() };
+    let (outer, mouth) = (terminal.outer, terminal.mouth());
     for feeder in terminal.feeders.iter_mut() {
         match feeder.phase {
             Phase::Arriving => {
@@ -537,7 +596,7 @@ pub fn step(
                 if overtime {
                     leave(feeder, ledger, stats, tuning, events);
                 } else {
-                    deep::sail(feeder, clock, ledger, mastery, stats, tuning, events);
+                    deep::sail(feeder, &water, clock, ledger, mastery, stats, tuning, events);
                 }
             }
             Phase::Alongside => {
@@ -548,11 +607,11 @@ pub fn step(
             }
             Phase::Departing => {
                 feeder.heading *= 0.98;
-                feeder.pos = toward(feeder.pos, away(feeder.class), speed);
+                feeder.pos = toward(feeder.pos, out_by(feeder, outer, mouth), speed);
             }
         }
     }
-    terminal.feeders.retain(|f| !(f.phase == Phase::Departing && f.pos == away(f.class)));
+    terminal.feeders.retain(|f| !(f.phase == Phase::Departing && f.pos == away(f.class, mouth)));
     swing(&mut terminal.crane, tuning);
     warm(&mut terminal.boxes, ledger, stats, tuning, events);
     trucks(&mut terminal.boxes, events);
@@ -644,11 +703,38 @@ fn box_spot(b: &Boxed) -> Vec2 {
 }
 
 /// Where a ship goes when it leaves.
-fn away(class: Class) -> Vec2 {
+fn away(class: Class, mouth: Vec2) -> Vec2 {
     match class {
         Class::Feeder => OFFSHORE,
-        Class::Panamax | Class::Neo => crate::layout::deep::MOUTH,
+        Class::Panamax | Class::Neo => mouth,
     }
+}
+
+/// The next point a leaving ship makes for: with the east berth open, a big
+/// ship backs north off its berth first, then runs east north of whatever
+/// lies at the east berth, then out to sea.
+fn out_by(ship: &Feeder, outer: bool, mouth: Vec2) -> Vec2 {
+    use crate::layout::east::{OUT_X, OUT_Y};
+    if !outer || !ship.class.big() || ship.pos.x >= OUT_X {
+        return away(ship.class, mouth);
+    }
+    if ship.pos.y > OUT_Y { vec2(ship.pos.x, OUT_Y) } else { vec2(OUT_X, OUT_Y) }
+}
+
+/// The water a big ship sails: where the channel starts, and the hulls at
+/// the east berth it passes north of.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Water {
+    pub x0: f32,
+    pub beside: Vec<[f32; 3]>,
+}
+
+/// A ship that waited all day at the outer anchorage and was never sent
+/// in: it sails on unpaid, and counts as lost.
+pub fn turn_away(ship: &Feeder, stats: &mut DayStats, events: &mut Vec<Event>) {
+    stats.lost += 1;
+    stats.log.push(Logged { name: ship.name.clone(), coaster: false, feeder: true, paid: None });
+    events.push(Event::FeederLeaving { feeder: ship.id, paid: 0 });
 }
 
 /// The ship casts off, paying its fee for the share of its boxes taken off;
@@ -683,12 +769,18 @@ fn toward(from: Vec2, to: Vec2, step: f32) -> Vec2 {
 /// feeder straight to its berth, a Panamax to the channel's mouth, to wait
 /// for its pilot.
 fn arrive(terminal: &mut Terminal, ids: &mut Ids, class: Class, tuning: &Tuning, events: &mut Vec<Event>) {
+    let ship = make(&mut terminal.rng, ids, class, terminal.reefers, tuning);
+    place(terminal, ship, events);
+}
+
+/// A ship of `class`, loaded bay by bay with boxes for both rows, some
+/// reefers where the yard has power, some flagged for customs on big ships.
+pub fn make(rng: &mut Rng, ids: &mut Ids, class: Class, reefers: bool, tuning: &Tuning) -> Feeder {
     let (lo, hi) = match class {
         Class::Feeder => (tuning.feeder.per_bay_min, tuning.feeder.per_bay_max),
         Class::Panamax => (tuning.panamax.per_bay_min, tuning.panamax.per_bay_max),
         Class::Neo => (tuning.neo.per_bay_min, tuning.neo.per_bay_max),
     };
-    let rng = &mut terminal.rng;
     let name = match class {
         Class::Feeder => NAMES[rng.index(NAMES.len())],
         Class::Panamax => BIG_NAMES[rng.index(BIG_NAMES.len())],
@@ -703,7 +795,7 @@ fn arrive(terminal: &mut Terminal, ids: &mut Ids, class: Class, tuning: &Tuning,
             bay.push(rng.index(2) as u8);
         }
     }
-    if terminal.reefers {
+    if reefers {
         for b in bays.iter_mut().flatten() {
             if rng.range_f32(0.0, 1.0) < tuning.reefer.share {
                 *b += REEFER;
@@ -719,15 +811,23 @@ fn arrive(terminal: &mut Terminal, ids: &mut Ids, class: Class, tuning: &Tuning,
         }
     }
     let id = ids.next_id();
-    match class {
-        Class::Feeder => {
-            terminal.feeders.push(Feeder::new(id, name, class, OFFSHORE, Phase::Arriving, bays));
-            events.push(Event::FeederArriving { feeder: id });
-        }
-        Class::Panamax | Class::Neo => {
-            terminal.feeders.push(Feeder::new(id, name, class, crate::layout::deep::MOUTH, Phase::Channel, bays));
-            events.push(Event::PanamaxArriving { ship: id });
-        }
+    Feeder::new(id, name, class, OFFSHORE, Phase::Arriving, bays)
+}
+
+/// Sends `ship` in to this berth: a feeder straight to it, a big ship to
+/// the channel's mouth, to wait for its pilot.
+pub fn place(terminal: &mut Terminal, mut ship: Feeder, events: &mut Vec<Event>) {
+    let id = ship.id;
+    if ship.class.big() {
+        ship.pos = terminal.mouth();
+        ship.phase = Phase::Channel;
+        terminal.feeders.push(ship);
+        events.push(Event::PanamaxArriving { ship: id });
+    } else {
+        ship.pos = OFFSHORE;
+        ship.phase = Phase::Arriving;
+        terminal.feeders.push(ship);
+        events.push(Event::FeederArriving { feeder: id });
     }
 }
 

@@ -2,11 +2,11 @@
 
 ## Status (2026-12-12)
 
-M1 to M8 are done and tested headless; M8 added sound, reefers, customs, the Neo-Panamax and the art pass; 140 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M8 are on `main` in msholmesdev/clanker-port.
+M1 to M9 are done and tested headless; M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth; 150 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M9 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
-Next: M9 to M11, below: a second deep berth, the harbor master's work, and a warehouse where trucks and trains take the cargo away. Matthew picked the harbor master work on 2026-12-12 and asked for the warehouse the same day.
+Next: M10 and M11, below (M9 is done): a second deep berth, the harbor master's work, and a warehouse where trucks and trains take the cargo away. Matthew picked the harbor master work on 2026-12-12 and asked for the warehouse the same day.
 
 ## Milestones
 
@@ -90,13 +90,14 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Scheduling: with one berth of each kind there is nothing to assign, so the harbor master's work stays as it is: the Ships tab calls a waiting ship in next, and each berth takes its ships in turn. Assigning ships and crews to berths comes with a second berth of the same kind.
 - Art pass: done. A sheet of every start was looked at; the Build tab's costs moved right so "Dredge to 15 m" no longer runs into its price. Nothing else looked wrong at 320 by 180.
 
-### M9, the east berth
+### M9, the east berth: done
 
 - A second deep berth, so there is something to manage. Build it on the board: "East berth" ($24,000, 4 days, after dredging to 12 m). It is cut into the channel's south side east of the box berth, with its own quay crane, lane, two yard rows and tractor, laid out like the box berth. The port runs on to 1600 px and the channel's mouth moves out east with it.
-- From then ships wait their turn at the outer anchorage off the mouth (off screen; the board lists them). Each day brings a big ship (a Panamax, or a Neo-Panamax on the days it would be one) and two feeders. Each goes to a free berth as soon as there is one, the box berth (west) first. Only one big ship moves in the channel at a time: one comes in once the last is alongside and none is leaving.
+- From then ships wait their turn at the outer anchorage off the mouth (off screen; the board lists them). Each day brings a big ship (a Panamax, or a Neo-Panamax on the days it would be one) and three feeders. Each goes to a free berth as soon as there is one, the box berth (west) first. Only one big ship moves in the channel at a time: one comes in once the last is alongside and none is leaving. A feeder for the east berth waits while a big ship is passing it, and a big ship for the box berth while a feeder crosses to or from the east berth.
 - A ship at the east berth narrows the channel: a ship for the box berth has to pass it on the north side. Touching it costs what a bank does. A big ship leaving the box berth backs out north first, then runs out along the north side.
 - The crane and the tractor at each berth are their own: a second crane driver and a second trucker can be hired for the east berth (the Crew tab has a row for each). You work either berth; a hire works the berth they were hired for. The reefer tech and the inspector work both yards.
-- Checks: `tests/east.rs` (building it after 12 m, the wider port and an older save; the anchorage queue and dispatch to both berths; one big ship in the channel at a time; a big ship brought to the east berth by the pilot and the tug and unloaded there; passing a ship at the east berth, and touching it; leaving north first; your mounting and driving the east crane and tractor; east hands on the Crew tab; a day worked by a full crew of both berths on three seeds; the scene draws the east berth).
+- Checks: `tests/east.rs` (building it after 12 m; the anchorage, dispatch to both berths and ships turned away at the end of overtime; one big ship on the channel and the feeders' waits; the pilot passing a ship at the east berth, and touching it; your climbing and driving the east crane; east hands on the Crew tab; a big ship brought to the east berth and unloaded there by a crew; a day worked by a crew at both berths, and its save). `tests/world.rs` draws the four new starts. Four days in a row with a crew, with and without Neo-Panamaxes, touched no bank and lost no ship.
+- Starts: `east` (the morning it opens, on its quay), `east_busy` (a feeder at each berth and a Panamax at anchor, you at the east crane), `east_passing` (you piloting a Panamax past a feeder at the east berth) and `east_crew` (a day with every hand at both berths).
 
 ### M10, the harbor master
 

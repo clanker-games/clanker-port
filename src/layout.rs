@@ -197,3 +197,31 @@ pub mod deep {
     /// The water the tug may drive in.
     pub const TUG_WATER: Rect = Rect::new(646.0, 24.0, 628.0, 70.0);
 }
+
+/// The east berth, once built: a second deep berth cut into the channel's
+/// south side, laid out exactly as the box berth is, `DX` further east. Its
+/// crane, lane, yard and tractor keep the box berth's coordinates in their
+/// own `Terminal`; the world adds `DX` where the two meet (workers, ships
+/// coming in from the channel, drawing). The channel runs on east past it to
+/// a new mouth.
+pub mod east {
+    use engine::prelude::*;
+
+    /// How far east of the box berth's layout the east berth lies.
+    pub const DX: f32 = 320.0;
+    /// How far the port runs once it is built.
+    pub const WIDTH: f32 = 1600.0;
+    /// Where big ships come in from and go back to, once it is built.
+    pub const MOUTH: Vec2 = Vec2 { x: 1620.0, y: 57.0 };
+    /// Its quay: from the box berth's east end to here.
+    pub const QUAY_X0: f32 = 960.0;
+    pub const QUAY_X1: f32 = 1280.0;
+    /// Where workers may stand.
+    pub const WALK: Rect = Rect::new(6.0, 106.0, 1268.0, 68.0);
+    /// The water the tug may drive in.
+    pub const TUG_WATER: Rect = Rect::new(646.0, 24.0, 948.0, 70.0);
+    /// The line a big ship leaving the box berth runs out along, north of a
+    /// ship at the east berth, and where it turns for the mouth.
+    pub const OUT_Y: f32 = 44.0;
+    pub const OUT_X: f32 = 1290.0;
+}

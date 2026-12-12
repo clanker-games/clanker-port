@@ -107,6 +107,8 @@ reefer_cost = 3000     # power points in the yard: some boxes come as reefers
 reefer_days = 1
 neo_cost = 16000       # dredge the basin and channel on to 15 m, after 12 m
 neo_days = 3
+east_cost = 24000      # a second deep berth on the channel, after 12 m: crane, lane, yard, tractor
+east_days = 4
 
 [coaster]
 per_day = 2            # coasters due a day, once the quay is open and dredged
@@ -234,3 +236,10 @@ share = 0.15           # of a Panamax's boxes, flagged for inspection
 hold = 2.0             # seconds of holding Z beside the box
 fee = 30               # paid for each box cleared
 reach = 10.0           # how near its slot to stand to inspect it
+
+# Once the east berth is built: ships wait at the outer anchorage for a free
+# berth, and more of them come.
+[east]
+feeders = 3            # feeders a day
+big_every = 1          # a big ship every this many days
+feeder_first_at = 0.08 # the share of the day the first feeder is due; the next spread to last_at

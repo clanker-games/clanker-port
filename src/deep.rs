@@ -16,7 +16,7 @@ use crate::layout::deep::{
     TUG_STAIR, TUG_WATER, TURN,
 };
 use crate::mastery::{Job, Mastery};
-use crate::terminal::{Feeder, Phase, Terminal};
+use crate::terminal::{Feeder, Phase, Terminal, Water};
 use crate::worker::{Hands, Worker};
 use crate::{Event, Tuning};
 
@@ -113,6 +113,7 @@ fn ashore(worker: &mut Worker, at: Vec2, events: &mut Vec<Event>) {
 /// ship's side it pushes the ship. `b` at its mooring, slow, climbs off.
 pub fn tow(skipper: &mut Worker, terminal: &mut Terminal, input: &Input, newly: Input, tuning: &Tuning, events: &mut Vec<Event>) {
     let t = &tuning.tug;
+    let water = terminal.tug_water();
     let tug = &mut terminal.tug;
     let way = vec2(input.axis_x(), input.axis_y());
     let thrust = if way == Vec2::ZERO { Vec2::ZERO } else { way.normalized() * t.accel };
@@ -128,7 +129,6 @@ pub fn tow(skipper: &mut Worker, terminal: &mut Terminal, input: &Input, newly: 
         tug.facing_left = tug.vel.x < 0.0;
     }
     tug.pos += tug.vel * DT;
-    let water = TUG_WATER;
     let held = vec2(tug.pos.x.clamp(water.x, water.right()), tug.pos.y.clamp(water.y, water.bottom()));
     if held.x != tug.pos.x {
         tug.vel.x = 0.0;
@@ -187,6 +187,7 @@ fn fend(tug: &mut Tug, ship: &mut Feeder, thrust: Vec2, tuning: &Tuning) {
 #[allow(clippy::too_many_arguments)]
 pub fn sail(
     ship: &mut Feeder,
+    water: &Water,
     clock: u32,
     ledger: &mut Ledger,
     mastery: &mut Mastery,
@@ -195,7 +196,7 @@ pub fn sail(
     events: &mut Vec<Event>,
 ) {
     match ship.phase {
-        Phase::Channel => helm(ship, tuning),
+        Phase::Channel => helm(ship, water.x0, tuning),
         Phase::Turning => pushed(ship, tuning),
         _ => return,
     }
@@ -206,7 +207,7 @@ pub fn sail(
     ship.torque = 0.0;
     match ship.phase {
         Phase::Channel => {
-            if banks(ship) {
+            if banks(ship, water) {
                 if !ship.contact {
                     let cost = tuning.pilot.bank_cost;
                     ledger.money -= cost;
@@ -258,7 +259,7 @@ pub fn sail(
 /// The pilot's orders move the ship: it makes way along its length, slides
 /// little sideways, turns with the helm only as fast as it moves, and the
 /// tide sets it north in the channel. With no pilot aboard it lies at anchor.
-fn helm(ship: &mut Feeder, tuning: &Tuning) {
+fn helm(ship: &mut Feeder, x0: f32, tuning: &Tuning) {
     let p = &tuning.pilot;
     if !ship.aboard {
         // At anchor, waiting for the pilot: the tide does not move it.
@@ -279,13 +280,18 @@ fn helm(ship: &mut Feeder, tuning: &Tuning) {
     // Up on the helm turns the bow north. The bow is at -along, so its y
     // falls as the heading rises.
     ship.spin = -ship.helm.y.clamp(-1.0, 1.0) * p.turn * handling * (fore.abs() / p.top);
-    ship.pos.y -= current(ship.pos.x, tuning) * DT;
+    ship.pos.y -= current_from(ship.pos.x, x0, tuning) * DT;
 }
 
 /// How fast the tide sets a ship north at `x`: strong and uneven in the
 /// channel, weak in the basin.
 pub fn current(x: f32, tuning: &Tuning) -> f32 {
-    let set = if x > CHANNEL_X0 { 0.6 + 0.4 * trig::sin(x / 50.0) } else { 0.3 };
+    current_from(x, CHANNEL_X0, tuning)
+}
+
+/// The same, with the channel starting at `x0`.
+pub fn current_from(x: f32, x0: f32, tuning: &Tuning) -> f32 {
+    let set = if x > x0 { 0.6 + 0.4 * trig::sin(x / 50.0) } else { 0.3 };
     tuning.pilot.current * set
 }
 
@@ -307,11 +313,29 @@ fn corners(ship: &Feeder) -> [Vec2; 4] {
 }
 
 /// Keeps the hull off the banks of the channel, the top of the basin, the
-/// quay and the small quay's end; whether it touched one now.
-fn banks(ship: &mut Feeder) -> bool {
+/// quay, the small quay's end and any ship at the east berth; whether it
+/// touched one now.
+fn banks(ship: &mut Feeder, water: &Water) -> bool {
     let mut push = Vec2::ZERO;
-    for c in corners(ship) {
-        let (top, bottom) = if c.x > CHANNEL_X0 { (NORTH_BANK, SOUTH_BANK) } else { (BASIN_TOP, BASIN_BOTTOM) };
+    // The corners, and with a ship beside, points along both long sides:
+    // a hull shorter than this one can lie between its ends.
+    let mut points = corners(ship).to_vec();
+    if !water.beside.is_empty() {
+        let h = ship.class.half();
+        let mut x = -h.x + 20.0;
+        while x < h.x {
+            points.push(ship.at(vec2(x, h.y)));
+            points.push(ship.at(vec2(x, -h.y)));
+            x += 20.0;
+        }
+    }
+    for c in points {
+        let (top, mut bottom) = if c.x > water.x0 { (NORTH_BANK, SOUTH_BANK) } else { (BASIN_TOP, BASIN_BOTTOM) };
+        for [x0, x1, north] in &water.beside {
+            if c.x >= *x0 && c.x <= *x1 {
+                bottom = bottom.min(*north);
+            }
+        }
         if c.y < top {
             push.y = push.y.max(top - c.y);
         }

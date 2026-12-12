@@ -8,6 +8,8 @@
 use engine::prelude::*;
 
 use crate::World;
+use crate::crew::Hand;
+use crate::layout::east::DX;
 use crate::boat::{Boat, LineState, Phase};
 use crate::day::Stage;
 use crate::fuel::PUMP_REACH;
@@ -15,7 +17,7 @@ use crate::forklift::{self, FORKS};
 use crate::layout::{APRON, BINS, BOLLARDS, FUEL_SPOT, HANDOFF, LOCKS, PUMP, WORKER_START, YARD_SLOTS, quay_below};
 use crate::quay;
 use crate::deep;
-use crate::layout::deep::{CHANNEL_X0, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TUG_HOME, TUG_STAIR, TURN};
+use crate::layout::deep::{BASIN_TOP, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TUG_HOME, TUG_STAIR, TURN};
 use crate::layout::terminal::{BAY_Y, CRANE_MAX, GROUND, LANE_Y, slot};
 use crate::terminal::{self, Phase as TermPhase};
 use crate::mastery::Job;
@@ -33,52 +35,97 @@ pub fn next_input(world: &World) -> Input {
         let ready = since > seconds(1.0) && !world.prev_input.a;
         return if ready { Input { a: true, ..Input::NONE } } else { Input::NONE };
     }
-    drive(world, &world.worker, world.prev_input.a, &Job::ALL, WORKER_START)
+    drive(world, &world.worker, world.prev_input.a, &Job::ALL, WORKER_START, Berths::Both)
+}
+
+/// Which berths a worker works.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Berths {
+    /// The box berth, and everything west of it.
+    West,
+    /// The east berth's crane or tractor only.
+    East,
+    /// Everything: the east berth's when there is nothing to do west.
+    Both,
+}
+
+/// The berths a hand works: the crane and the tractor each have a hand for
+/// each berth; every other hand works both.
+pub fn berths(hand: &Hand) -> Berths {
+    match hand.job {
+        Job::Crane | Job::Tractor if hand.east => Berths::East,
+        Job::Crane | Job::Tractor => Berths::West,
+        _ => Berths::Both,
+    }
 }
 
 /// The input for `worker`, who pressed `a` last step if `prev_a`, doing only
-/// `jobs`, and waiting at `home` when there is nothing to do.
-pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2) -> Input {
+/// `jobs` at `at`, and waiting at `home` when there is nothing to do.
+pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, at: Berths) -> Input {
+    let east_open = world.port.east_open();
+    let mounted = matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug);
+    if !east_open || (mounted && !worker.east) || (!mounted && at == Berths::West) {
+        return work(world, worker, prev_a, jobs, home, false).unwrap_or_else(|| walk_to(worker.pos, home));
+    }
+    // The east berth's work is the box berth's, `DX` east: work it in its
+    // own coordinates.
+    let k = world.workers().iter().position(|w| std::ptr::eq(*w, worker)).unwrap_or(0);
+    let east_home = home - vec2(DX, 0.0);
+    if mounted || at == Berths::East {
+        let view = world.east_view();
+        let me = view.workers()[k];
+        return work(&view, me, prev_a, jobs, east_home, true).unwrap_or_else(|| walk_to(worker.pos, home));
+    }
+    if let Some(input) = work(world, worker, prev_a, jobs, home, false) {
+        return input;
+    }
+    let view = world.east_view();
+    let me = view.workers()[k];
+    work(&view, me, prev_a, jobs, east_home, true).unwrap_or_else(|| walk_to(worker.pos, home))
+}
+
+/// What `worker` does next in `world`, if anything: only the berth's jobs
+/// if `berth_only`, as when `world` is the east berth's view.
+fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, berth_only: bool) -> Option<Input> {
     let tuning = &world.tuning;
     // `a` only when it was up last step, so each press is a new one.
     let press = |towards: Input| -> Input {
         if prev_a { towards } else { Input { a: true, ..towards } }
     };
     let reach = tuning.worker.reach - 2.0;
-    let others: Vec<Other> = world
-        .crews()
-        .into_iter()
-        .filter(|(other, _, _)| !std::ptr::eq(*other, worker))
-        .map(|(worker, jobs, you)| Other { worker, jobs, you })
-        .collect();
-    if worker.hands == Hands::Forklift {
-        return forklift_work(world, prev_a, jobs.len() > 1, home);
+    // A hire for the other berth's crane or tractor is no help here.
+    let here = |hand: &Hand| match berths(hand) {
+        Berths::East => berth_only,
+        Berths::West => !berth_only,
+        Berths::Both => true,
+    };
+    let mut others: Vec<Other> = vec![Other { worker: &world.worker, jobs: &Job::ALL, you: true }];
+    others.extend(world.hires.iter().filter(|hire| here(&hire.hand)).map(|hire| Other {
+        worker: &hire.worker,
+        jobs: std::slice::from_ref(&hire.hand.job),
+        you: false,
+    }));
+    others.retain(|other| !std::ptr::eq(other.worker, worker));
+    match worker.hands {
+        Hands::Forklift => return Some(forklift_work(world, prev_a, jobs.len() > 1, home)),
+        Hands::Crane => return Some(crane_work(world, prev_a, jobs.len() > 1)),
+        Hands::Tractor => return Some(tractor_work(world, prev_a, jobs.len() > 1, home)),
+        Hands::Pilot => return Some(pilot_work(world)),
+        Hands::Tug => return Some(tug_work(world, prev_a, jobs.len() > 1)),
+        _ => {}
     }
-    if worker.hands == Hands::Crane {
-        return crane_work(world, prev_a, jobs.len() > 1);
-    }
-    if worker.hands == Hands::Tractor {
-        return tractor_work(world, prev_a, jobs.len() > 1, home);
-    }
-    if worker.hands == Hands::Pilot {
-        return pilot_work(world);
-    }
-    if worker.hands == Hands::Tug {
-        return tug_work(world, prev_a, jobs.len() > 1);
-    }
-    if let Some(input) = pier_work(world, worker, &others, jobs, reach, prev_a, press) {
-        return input;
-    }
-    if let Some(input) = quay_work(world, worker, &others, jobs, prev_a, press) {
-        return input;
+    if !berth_only {
+        if let Some(input) = pier_work(world, worker, &others, jobs, reach, prev_a, press) {
+            return Some(input);
+        }
+        if let Some(input) = quay_work(world, worker, &others, jobs, prev_a, press) {
+            return Some(input);
+        }
     }
     if let Some(input) = deep_work(world, worker, &others, jobs, press) {
-        return input;
+        return Some(input);
     }
-    if let Some(input) = terminal_work(world, worker, &others, jobs, press) {
-        return input;
-    }
-    walk_to(worker.pos, home)
+    terminal_work(world, worker, &others, jobs, press)
 }
 
 /// The next move at the pier, or None if there is nothing for `jobs` there.
@@ -310,7 +357,7 @@ fn deep_work(
     let t = &world.terminal;
     let tuning = &world.tuning;
     let ship = deep::underway(t)?;
-    let taken = |hands: Hands| world.workers().iter().any(|w| w.hands == hands);
+    let taken = |hands: Hands| on(world, hands);
     match ship.phase {
         TermPhase::Channel
             if jobs.contains(&Job::Pilot)
@@ -347,21 +394,42 @@ fn pilot_work(world: &World) -> Input {
     let right = fore > want + 0.5;
     // The line to hold: the channel's middle, easing to the mark's in the basin.
     let mid = (NORTH_BANK + SOUTH_BANK) / 2.0;
-    let blend = ((ship.pos.x - CHANNEL_X0) / 100.0).clamp(0.0, 1.0);
-    let line = TURN.y + (mid - TURN.y) * blend;
+    let t = &world.terminal;
+    let blend = ((ship.pos.x - t.channel_x0()) / 100.0).clamp(0.0, 1.0);
+    let mut line = TURN.y + (mid - TURN.y) * blend;
+    // Pass north of a ship at the east berth, down the middle of the gap
+    // and lying flat: angled, the hull will not fit.
+    let h = ship.class.half();
+    let mut passing = false;
+    for [x0, x1, north] in &t.beside {
+        if ship.pos.x + h.x + 10.0 > *x0 && ship.pos.x - h.x - 120.0 < *x1 {
+            line = line.min((BASIN_TOP + north) / 2.0);
+            passing = true;
+        }
+    }
     let aim = vec2(ship.pos.x - 60.0, line + (line - ship.pos.y) * 1.5);
     let d = (aim - ship.pos).normalized();
     let mut want_heading = trig::atan2(-d.y, -d.x);
     // Lean into the tide: it sets the ship north as fast as `current`.
-    let set = deep::current(ship.pos.x, &world.tuning);
+    let set = deep::current_from(ship.pos.x, t.channel_x0(), &world.tuning);
     want_heading -= trig::atan((set / fore.abs().max(10.0)).clamp(-0.12, 0.12));
     // A longer hull swings its ends wider: hold it flatter, and flatter
     // still as it comes up to the mark.
     let limit = 0.08 * 140.0 / ship.class.half().x.max(1.0);
     let limit = if to_go < 160.0 { limit.min(0.04) } else { limit };
+    // Angled, a hull reaches further north and south: keep it short of the
+    // top and, passing, of the ship beside, with a little to steer by.
+    let mut room = ship.pos.y - h.y - NORTH_BANK.max(BASIN_TOP);
+    for [x0, x1, north] in &t.beside {
+        if ship.pos.x + h.x > *x0 && ship.pos.x - h.x < *x1 {
+            room = room.min(north - ship.pos.y - h.y);
+        }
+    }
+    let limit = limit.min(((room - 2.0) / h.x).max(0.004));
     let want_heading = want_heading.clamp(-limit, limit);
     let error = want_heading - ship.heading;
-    Input { left, right, up: error > 0.01, down: error < -0.01, ..Input::NONE }
+    let dead = if passing || room < 12.0 { 0.002 } else { 0.01 };
+    Input { left, right, up: error > dead, down: error < -dead, ..Input::NONE }
 }
 
 /// The tug skipper's next move: round the ship's nearer end to its seaward
@@ -439,7 +507,7 @@ fn terminal_work(
         let hold = |towards: Input| Input { a: true, ..towards };
         return Some(arrive(worker.pos, at, tuning.customs.reach - 2.0, hold));
     }
-    let taken = |hands: Hands| world.workers().iter().any(|w| w.hands == hands);
+    let taken = |hands: Hands| on(world, hands);
     let room = t.free_ground_near(t.crane.x).is_some();
     let aboard = t.alongside().is_some_and(|f| f.left() > 0) || t.on_spreader().is_some();
     let ladder = t.crane.ladder();
@@ -470,7 +538,7 @@ fn crane_work(world: &World, prev_a: bool, leave: bool) -> Input {
             let tr = &t.tractor;
             // A tractor parked with nobody on it, or past the crane's
             // rails, is not waiting for this box.
-            let driven = world.workers().iter().any(|w| w.hands == Hands::Tractor);
+            let driven = on(world, Hands::Tractor);
             let waiting = driven
                 && t.on_trailer().is_none()
                 && tr.pos.x <= CRANE_MAX + 2.0
@@ -565,7 +633,7 @@ fn tractor_work(world: &World, prev_a: bool, leave: bool, home: Vec2) -> Input {
         return steer_body(tr.pos, tr.vel, at, 40.0);
     }
     let coming = t.on_spreader().is_some() || t.alongside().is_some_and(|f| f.left() > 0);
-    let crane_driven = world.workers().iter().any(|w| w.hands == Hands::Crane);
+    let crane_driven = on(world, Hands::Crane);
     if coming && crane_driven {
         return steer_body(tr.pos, tr.vel, vec2(t.crane.x, LANE_Y), 30.0);
     }
@@ -602,6 +670,12 @@ fn held(world: &World) -> Option<Vec2> {
             terminal::Spot::Yard { row, slot: s, .. } => Some(slot(row, s)),
             _ => None,
         })
+}
+
+/// Whether someone is on this berth's `hands`: its crane, tractor, tug, or
+/// a ship as pilot. The pilot boards either berth's ship.
+fn on(world: &World, hands: Hands) -> bool {
+    world.workers().iter().any(|w| w.hands == hands && (!w.east || hands == Hands::Pilot))
 }
 
 /// Whether a job is on today.

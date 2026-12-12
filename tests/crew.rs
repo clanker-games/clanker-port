@@ -75,7 +75,7 @@ fn a_careful_hand_is_never_late_and_a_careless_one_often_is() {
 #[test]
 fn a_late_press_still_comes() {
     let tuning = Tuning::default();
-    let hand = Hand { name: "Test".into(), job: Job::Lines, care: 0.0, wage: 0 };
+    let hand = Hand { name: "Test".into(), job: Job::Lines, care: 0.0, wage: 0, east: false };
     let mut hire: Hire = crew::turn_out(&[hand], 1).remove(0);
     hire.late = Some(crew::Late { a: true, left: 3 });
     let got: Vec<bool> = (0..5).map(|_| crew::fumble(&mut hire, Input::NONE, &tuning).a).collect();
