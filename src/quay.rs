@@ -108,6 +108,9 @@ pub struct Quay {
     /// store.
     #[serde(default)]
     pub warehouse: bool,
+    /// The warehouse has been made bigger.
+    #[serde(default)]
+    pub big_store: bool,
     /// The pallets inside the warehouse, oldest first.
     #[serde(default)]
     pub stock: Vec<Pallet>,
@@ -122,6 +125,11 @@ pub struct Quay {
 impl Quay {
     /// The quay on the morning of day `number`: coasters due only once they
     /// can come.
+    /// Pallets the warehouse holds.
+    pub fn capacity(&self, tuning: &Tuning) -> usize {
+        if self.big_store { tuning.warehouse.big_capacity } else { tuning.warehouse.capacity }
+    }
+
     pub fn for_day(number: u32, port: &Port, tuning: &Tuning) -> Quay {
         let mut rng = Rng::new(u64::from(number) * 2_654_435 + 11);
         let due = if port.coasters() { plan(&mut rng, tuning) } else { Vec::new() };
@@ -132,6 +140,7 @@ impl Quay {
             forklift: Forklift::parked(),
             rng,
             warehouse: port.warehouse(),
+            big_store: port.big_store(),
             stock: Vec::new(),
             dock: None,
             next_dock: 0,

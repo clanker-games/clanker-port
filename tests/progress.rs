@@ -1,4 +1,4 @@
-//! A long run (M14): many days from the first morning, a good hand at the
+//! A long run (M14): 44 days from the first morning, a good hand at the
 //! work, hiring each job once it is mastered and buying the board's projects
 //! in order as the money allows, to check that each comes within reach and
 //! the port keeps making money as it grows.
@@ -76,7 +76,7 @@ fn bought_by(rows: &[(u32, i64, i64, String)], project: Project) -> Option<u32> 
 
 #[test]
 fn a_long_run_grows_the_port_and_keeps_making_money() {
-    let (world, rows) = run(40);
+    let (world, rows) = run(44);
     for (day, money, net, did) in &rows {
         eprintln!("day {day:2}: ${money:6} net {net:5} {did}");
     }
@@ -85,9 +85,9 @@ fn a_long_run_grows_the_port_and_keeps_making_money() {
         assert!(*net > 0, "day {day} lost money: {net}");
         assert!(*money >= 0, "day {day} ended in debt: {money}");
     }
-    // The small quay comes within the first few days, the deep water in
-    // the second week, and the whole board within the forty days, the
-    // Megaberth last and not before the fourth week.
+    // The small quay comes within the first few days, the box berth in the
+    // second week, the Megaberth not before the fourth, and the upgrades
+    // after it, the whole board by day 44.
     assert!(bought_by(&rows, Project::Quay).is_some_and(|d| d <= 4), "small quay");
     assert!(bought_by(&rows, Project::Berth).is_some_and(|d| (5..=12).contains(&d)), "box berth");
     assert!(bought_by(&rows, Project::Mega).is_some_and(|d| (22..=38).contains(&d)), "megaberth");

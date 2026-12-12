@@ -178,6 +178,7 @@ pub fn drive(
     if newly.a && slow {
         let forks = forklift.forks();
         let speed = forklift.speed();
+        let capacity = quay.capacity(tuning);
         let pallets = &mut quay.pallets;
         match on_forks(pallets) {
             None => {
@@ -199,7 +200,7 @@ pub fn drive(
                     .map(|(s, _)| s);
                 let damaged = speed > t.gentle;
                 if warehouse && forks.distance(DOOR) <= t.reach {
-                    if quay.stock.len() >= tuning.warehouse.capacity {
+                    if quay.stock.len() >= capacity {
                         events.push(Event::WarehouseFull);
                     } else {
                         let mut pallet = pallets.remove(k);

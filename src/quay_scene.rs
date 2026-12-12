@@ -204,7 +204,7 @@ pub fn load_on_forks(world: &World, d: &mut DrawList) {
 /// board on the roof with how full it is.
 pub fn warehouse(world: &World, d: &mut DrawList) {
     let q = &world.quay;
-    let cap = world.tuning.warehouse.capacity;
+    let cap = q.capacity(&world.tuning);
     d.rect(Rect::new(SHED.x + 3.0, SHED.y + 3.0, SHED.w, SHED.h), pal::INK).blend(Blend::Darker);
     // The dock: a concrete lip along the south wall, by the road.
     d.rect(Rect::new(SHED.x + 8.0, SHED.bottom(), SHED.w - 16.0, 3.0), pal::YARD_LIT).tag("dock", 0);

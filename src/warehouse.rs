@@ -36,7 +36,7 @@ pub fn dock() -> Vec2 {
 
 /// Whether there is room inside for another pallet.
 pub fn room(quay: &Quay, tuning: &Tuning) -> bool {
-    quay.stock.len() < tuning.warehouse.capacity
+    quay.stock.len() < quay.capacity(tuning)
 }
 
 /// A step of the warehouse: a truck sent to the dock while there are pallets

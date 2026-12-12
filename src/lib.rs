@@ -203,6 +203,12 @@ pub struct BuildTuning {
     pub rail_days: u32,
     pub warehouse_cost: i64,
     pub warehouse_days: u32,
+    pub hoists_cost: i64,
+    pub hoists_days: u32,
+    pub trains_cost: i64,
+    pub trains_days: u32,
+    pub store_cost: i64,
+    pub store_days: u32,
 }
 
 /// Once the east berth is built: how many ships come.
@@ -350,6 +356,18 @@ pub struct WarehouseTuning {
     pub per_truck: u32,
     /// Paid for each pallet a dock truck takes away.
     pub fee: i64,
+    /// Pallets it holds once made bigger.
+    pub big_capacity: usize,
+}
+
+/// What the upgrades on the board change.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UpgradeTuning {
+    /// With fast hoists, the share of its time a crane's hoist takes.
+    pub hoist_factor: f32,
+    /// Wagons a long train brings.
+    pub long_wagons: usize,
 }
 
 /// The railhead: trains call for the boxes marked for rail.
@@ -504,6 +522,7 @@ pub struct Tuning {
     pub stacker: StackerTuning,
     pub rail: RailTuning,
     pub warehouse: WarehouseTuning,
+    pub upgrade: UpgradeTuning,
 }
 
 impl Default for Tuning {

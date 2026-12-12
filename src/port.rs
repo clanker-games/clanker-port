@@ -41,10 +41,17 @@ pub enum Project {
     /// A warehouse by the small quay: the forklift stores the coasters'
     /// pallets in it, and trucks take them from its dock for a fee.
     Warehouse,
+    /// Fast hoists on the cranes: each lift and set-down holds the crane
+    /// still for less time.
+    Hoists,
+    /// Long trains at the railhead: more wagons a train.
+    Trains,
+    /// The warehouse made bigger: more places for pallets.
+    Store,
 }
 
 impl Project {
-    pub const ALL: [Project; 12] = [
+    pub const ALL: [Project; 15] = [
         Project::Quay,
         Project::Dredge,
         Project::Berth,
@@ -57,7 +64,16 @@ impl Project {
         Project::Neo,
         Project::East,
         Project::Mega,
+        Project::Hoists,
+        Project::Trains,
+        Project::Store,
     ];
+
+    /// Whether it changes what is there rather than adding something: the
+    /// board lists these last.
+    pub fn upgrade(self) -> bool {
+        matches!(self, Project::Hoists | Project::Trains | Project::Store)
+    }
 
     pub fn name(self) -> &'static str {
         match self {
@@ -73,6 +89,9 @@ impl Project {
             Project::Gate => "Truck gate",
             Project::Rail => "Railhead",
             Project::Warehouse => "Warehouse",
+            Project::Hoists => "Fast hoists",
+            Project::Trains => "Long trains",
+            Project::Store => "Big warehouse",
         }
     }
 
@@ -90,6 +109,9 @@ impl Project {
             Project::Gate => tuning.build.gate_cost,
             Project::Rail => tuning.build.rail_cost,
             Project::Warehouse => tuning.build.warehouse_cost,
+            Project::Hoists => tuning.build.hoists_cost,
+            Project::Trains => tuning.build.trains_cost,
+            Project::Store => tuning.build.store_cost,
         }
     }
 
@@ -108,6 +130,9 @@ impl Project {
             Project::Gate => "Trucks come for the boxes.",
             Project::Rail => "Trains come for rail boxes.",
             Project::Warehouse => "Trucks take pallets from it.",
+            Project::Hoists => "The cranes lift and set down faster.",
+            Project::Trains => "Trains bring more wagons.",
+            Project::Store => "The warehouse holds twice as much.",
         }
     }
 
@@ -125,6 +150,9 @@ impl Project {
             Project::Gate => tuning.build.gate_days,
             Project::Rail => tuning.build.rail_days,
             Project::Warehouse => tuning.build.warehouse_days,
+            Project::Hoists => tuning.build.hoists_days,
+            Project::Trains => tuning.build.trains_days,
+            Project::Store => tuning.build.store_days,
         }
     }
 }
@@ -172,6 +200,13 @@ pub struct Port {
     /// The warehouse by the small quay.
     #[serde(default)]
     pub warehouse: Build,
+    /// The upgrades: fast hoists, long trains, a bigger warehouse.
+    #[serde(default)]
+    pub hoists: Build,
+    #[serde(default)]
+    pub trains: Build,
+    #[serde(default)]
+    pub store: Build,
 }
 
 impl Port {
@@ -189,6 +224,9 @@ impl Port {
             Project::Gate => self.gate,
             Project::Rail => self.rail,
             Project::Warehouse => self.warehouse,
+            Project::Hoists => self.hoists,
+            Project::Trains => self.trains,
+            Project::Store => self.store,
         }
     }
 
@@ -206,6 +244,9 @@ impl Port {
             Project::Gate => &mut self.gate,
             Project::Rail => &mut self.rail,
             Project::Warehouse => &mut self.warehouse,
+            Project::Hoists => &mut self.hoists,
+            Project::Trains => &mut self.trains,
+            Project::Store => &mut self.store,
         }
     }
 
@@ -263,6 +304,21 @@ impl Port {
         self.gate() && self.warehouse == Build::Done
     }
 
+    /// The cranes have fast hoists.
+    pub fn fast_hoists(&self) -> bool {
+        self.terminal_open() && self.hoists == Build::Done
+    }
+
+    /// Trains bring more wagons.
+    pub fn long_trains(&self) -> bool {
+        self.rail() && self.trains == Build::Done
+    }
+
+    /// The warehouse is the bigger one.
+    pub fn big_store(&self) -> bool {
+        self.warehouse() && self.store == Build::Done
+    }
+
     pub fn gate(&self) -> bool {
         self.terminal_open() && self.gate == Build::Done
     }
@@ -302,6 +358,9 @@ impl Port {
             Build::Not if project == Project::Gate && self.berth == Build::Not => Some("Build the berth first."),
             Build::Not if project == Project::Rail && self.gate == Build::Not => Some("Build the gate first."),
             Build::Not if project == Project::Warehouse && self.gate == Build::Not => Some("Build the gate first."),
+            Build::Not if project == Project::Hoists && self.berth == Build::Not => Some("Build the berth first."),
+            Build::Not if project == Project::Trains && self.rail == Build::Not => Some("Build the railhead first."),
+            Build::Not if project == Project::Store && self.warehouse == Build::Not => Some("Build the warehouse first."),
             Build::Not if project == Project::Neo && self.basin == Build::Not => Some("Dredge to 12 m first."),
             Build::Not if project == Project::East && self.basin == Build::Not => Some("Dredge to 12 m first."),
             Build::Not if project == Project::Mega && self.east == Build::Not => Some("Build the east berth first."),

@@ -25,7 +25,7 @@ use crate::terminal::{Boxed, Class, Feeder, Phase as FeederPhase, Spot as BoxSpo
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 43] = [
+pub const NAMES: [&str; 44] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -66,6 +66,7 @@ pub const NAMES: [&str; 43] = [
     "gate_crew",
     "stacker",
     "rail",
+    "long_train",
     "rail_crew",
     "warehouse",
     "warehouse_crew",
@@ -530,6 +531,18 @@ pub fn build(world: &mut World, name: &str) {
             world.worker.pos = world.terminal.stacker.pos;
             world.terminal.boxes[3].spot = BoxSpot::Stacker;
         }
+        // The railhead with long trains: the same train standing, with all
+        // its wagons, and money in hand for the other upgrades.
+        "long_train" => {
+            world.port.trains = Build::Done;
+            build(world, "rail");
+            world.terminal.long_trains = true;
+            let wagons = world.tuning.upgrade.long_wagons;
+            if let Some(train) = &mut world.terminal.train {
+                train.wagons.resize(wagons, None);
+            }
+            world.ledger.money = 30_000;
+        }
         // A whole day with both berths, the gate and the railhead, a hand at
         // every job.
         "rail_crew" => {
@@ -609,6 +622,7 @@ pub fn build(world: &mut World, name: &str) {
             | "gate_crew"
             | "stacker"
             | "rail"
+            | "long_train"
             | "rail_crew"
             | "warehouse"
             | "warehouse_crew"

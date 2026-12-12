@@ -258,7 +258,7 @@ fn rail(
             x: -40.0,
             phase: TrainPhase::Coming,
             since: clock,
-            wagons: vec![None; WAGONS],
+            wagons: vec![None; if terminal.long_trains { tuning.upgrade.long_wagons } else { WAGONS }],
         });
         events.push(Event::TrainArriving { train: id });
     }
@@ -292,7 +292,8 @@ fn rail(
         }
         TrainPhase::Leaving => {
             train.x += step;
-            if train.x > TRAIN_STOP + 500.0 {
+            let longer = train.wagons.len().saturating_sub(WAGONS) as f32 * WAGON_PITCH;
+            if train.x > TRAIN_STOP + 500.0 + longer {
                 terminal.train = None;
                 terminal.next_train = clock + seconds(r.gap);
             }

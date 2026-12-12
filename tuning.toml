@@ -118,6 +118,12 @@ rail_cost = 12000      # the railhead: a siding below the road where trains call
 rail_days = 3
 warehouse_cost = 6000  # the warehouse by the small quay, after the gate: trucks take its pallets
 warehouse_days = 2
+hoists_cost = 18000    # fast hoists on the cranes, after the box berth
+hoists_days = 2
+trains_cost = 14000    # long trains at the railhead, after the railhead
+trains_days = 2
+store_cost = 9000      # the warehouse made bigger, after the warehouse
+store_days = 2
 
 [coaster]
 per_day = 2            # coasters due a day, once the quay is open and dredged
@@ -301,3 +307,8 @@ gap = 15.0             # seconds from one dock truck leaving to the next, while 
 load = 3.0             # seconds to load each pallet on a dock truck
 per_truck = 4          # pallets a dock truck takes at most
 fee = 20               # paid for each pallet a dock truck takes away
+big_capacity = 24      # pallets it holds once made bigger
+
+[upgrade]
+hoist_factor = 0.6     # with fast hoists, a crane's hoist takes this share of its time
+long_wagons = 10       # wagons a long train brings

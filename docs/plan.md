@@ -2,11 +2,11 @@
 
 ## Status (2026-12-12)
 
-M1 to M14 are done and tested headless; M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a 40-day run checking the pace; 183 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M14 are on `main` in msholmesdev/clanker-port.
+M1 to M15 are done and tested headless; M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money; 188 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M15 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
-M14, the long run, found the pace right and every day paying; see below. Matthew picked the harbor master work on 2026-12-12 and asked for a warehouse with trucks or trains the same day.
+M14, the long run, found the pace right and every day paying, and the money piling up once everything was built; M15 gave it three upgrades to buy. See below. Matthew picked the harbor master work on 2026-12-12 and asked for a warehouse with trucks or trains the same day.
 
 ## Milestones
 
@@ -137,10 +137,17 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 
 ### M14, a long run: done
 
-- A headless run of 40 days from the first morning: the autopilot does every job well, and each evening the owner hires a hand for each mastered job nobody does yet (while the money covers four days' wages) and starts the board's next project once it can pay for it and keep $1000.
+- A headless run of 40 days (44 since M15) from the first morning: the autopilot does every job well, and each evening the owner hires a hand for each mastered job nobody does yet (while the money covers four days' wages) and starts the board's next project once it can pay for it and keep $1000.
 - What it found, with today's tuning: every day pays, wages and all (about $1100 a day at first, $4000 by the third week, $12000 with both deep berths). The small quay comes on day 3, the box berth on day 7, the truck gate on day 13, the east berth on day 27 and the Megaberth, last, on day 32. Nothing needed retuning.
 - What it shows next: once the board is done, the money piles up (over $100000 by day 40) with nothing left to buy. A later milestone could give it somewhere to go.
-- Checks: `tests/progress.rs` (no day loses money or ends in debt; the small quay by day 4, the box berth in days 5 to 12, the Megaberth in days 22 to 38, everything built and a hand at every job, both berths, by day 40; `--nocapture` prints the day-by-day log).
+- Checks: `tests/progress.rs` (no day loses money or ends in debt; the small quay by day 4, the box berth in days 5 to 12, the Megaberth in days 22 to 38, everything built and a hand at every job, both berths, by day 40 (since M15, the upgrades too by day 44); `--nocapture` prints the day-by-day log).
+
+### M15, upgrades: done
+
+- Three upgrades at the bottom of the board's build list, each after what it improves: fast hoists ($18000, 2 days, after the box berth: each crane's hoist holds it still for 60% of the time), long trains ($14000, 2 days, after the railhead: trains bring ten wagons, not six) and a big warehouse ($9000, 2 days, after the warehouse: 24 places, not 12, with the roof board showing them all). Each works from the morning after it is done, on both berths.
+- In the long run the owner buys them on days 37, 39 and 41, after the Megaberth. The money still piles up after (about $117000 by day 44), so more upgrades, or something else to spend on, could follow.
+- Checks: `tests/upgrades.rs` (each after what it improves, listed last; open the next morning and kept in a save; the shorter hoist; a long train standing with all its wagons and running clear as it leaves; the big warehouse taking more and drawing a pip a place). `tests/progress.rs` now runs 44 days and checks the upgrades are bought. `tests/world.rs` draws the new start.
+- Start: `long_train` (the railhead with long trains: a ten-wagon train standing, you on the stacker with a rail box, $30000 in hand for the other upgrades).
 
 ## Open questions
 

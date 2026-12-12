@@ -460,6 +460,12 @@ pub struct Terminal {
     pub rail: bool,
     #[serde(default)]
     pub track: usize,
+    /// The upgrades that reach this berth: fast hoists on its crane, long
+    /// trains at its siding.
+    #[serde(default)]
+    pub fast_hoist: bool,
+    #[serde(default)]
+    pub long_trains: bool,
     #[serde(default)]
     pub train: Option<crate::gate::Train>,
     /// The clock the next train is due, once set.
@@ -490,6 +496,8 @@ impl Default for Terminal {
             track: 0,
             train: None,
             next_train: 0,
+            fast_hoist: false,
+            long_trains: false,
         }
     }
 }
@@ -501,7 +509,7 @@ impl Terminal {
         let p = &tuning.panamax;
         // With the east berth open, the harbor master sends the ships.
         if port.east_open() {
-            return Terminal { rng, reefers: port.reefers(), outer: true, gate: port.gate(), rail: port.rail(), ..Terminal::default() };
+            return Terminal { rng, reefers: port.reefers(), outer: true, ..Terminal::upgraded(port) };
         }
         let big_day = port.panamax() && number.is_multiple_of(p.every.max(1));
         // On a Panamax's day it has the berth to itself.
@@ -516,7 +524,25 @@ impl Terminal {
         } else {
             Vec::new()
         };
-        Terminal { due, big_due, rng, reefers: port.reefers(), neo_day, gate: port.gate(), rail: port.rail(), ..Terminal::default() }
+        Terminal { due, big_due, rng, reefers: port.reefers(), neo_day, ..Terminal::upgraded(port) }
+    }
+
+    /// An empty berth with what is built around it: the gate, the railhead
+    /// and the upgrades.
+    fn upgraded(port: &Port) -> Terminal {
+        Terminal {
+            gate: port.gate(),
+            rail: port.rail(),
+            fast_hoist: port.fast_hoists(),
+            long_trains: port.long_trains(),
+            ..Terminal::default()
+        }
+    }
+
+    /// Steps the crane's hoist holds it still for.
+    pub fn hoist_steps(&self, tuning: &Tuning) -> u32 {
+        let factor = if self.fast_hoist { tuning.upgrade.hoist_factor } else { 1.0 };
+        seconds(tuning.crane.hoist_seconds * factor)
     }
 
     /// The east berth on the morning of day `number`, once it is open: the
@@ -526,7 +552,7 @@ impl Terminal {
             return Terminal::default();
         }
         let rng = Rng::new(u64::from(number) * 5_120_917 + 71);
-        Terminal { rng, reefers: port.reefers(), gate: port.gate(), rail: port.rail(), track: 1, ..Terminal::default() }
+        Terminal { rng, reefers: port.reefers(), track: 1, ..Terminal::upgraded(port) }
     }
 
     /// Where the channel starts, from the west: further east past the east
@@ -1086,7 +1112,7 @@ fn pick(terminal: &mut Terminal, ids: &mut Ids, tuning: &Tuning, events: &mut Ve
     // With the railhead, some boxes go on by train.
     container.rail = terminal.rail && terminal.rng.range_f32(0.0, 1.0) < tuning.rail.share;
     terminal.boxes.push(container);
-    terminal.crane.hoist = seconds(tuning.crane.hoist_seconds);
+    terminal.crane.hoist = terminal.hoist_steps(tuning);
     events.push(Event::BoxPicked { container: id });
 }
 
@@ -1120,6 +1146,7 @@ fn set_down(
         }
     };
     let damaged = !terminal.crane.steady(tuning);
+    terminal.crane.hoist = terminal.hoist_steps(tuning);
     let container = &mut terminal.boxes[k];
     container.spot = spot;
     container.damaged = damaged;
@@ -1128,7 +1155,6 @@ fn set_down(
     } else {
         mastery.credit(Job::Crane, 1, tuning, events);
     }
-    terminal.crane.hoist = seconds(c.hoist_seconds);
     events.push(Event::BoxSet { container: container.id, on_trailer, damaged });
 }
 
