@@ -11,7 +11,7 @@ use crate::fuel::{self, PUMP_REACH};
 use crate::forklift::{self, Spot};
 use crate::layout::terminal::{GROUND, LANE_Y, SLOTS, slot};
 use crate::layout::{APRON, BINS, BOLLARDS, HANDOFF, LOCKS, PUMP, QUAY_END, QUAY_X, YARD_SLOTS, quay_below};
-use crate::terminal::{Feeder, Phase as FeederPhase, ROW_NAMES};
+use crate::terminal::{self, Feeder, Phase as FeederPhase, ROW_NAMES};
 use crate::quay::{self, Coaster};
 use crate::mastery::TOP;
 use crate::mooring::{self, in_band, meter};
@@ -268,11 +268,20 @@ fn terminal_hint(world: &World) -> String {
             "Nothing to move. X: climb off.".to_string()
         }
         _ => {
+            let reefers: Vec<_> = t.boxes.iter().filter(|b| b.needs_power()).collect();
+            if w.hands == Hands::Empty
+                && reefers.iter().any(|b| w.near(terminal::box_at(t, b), tuning.reefer.reach))
+            {
+                return "Z: plug in the reefer.".to_string();
+            }
             if w.near(c.ladder(), tuning.crane.mount_reach) {
                 return "Z: climb up to the crane.".to_string();
             }
             if w.near(t.tractor.pos, tuning.tractor.mount_reach) {
                 return "Z: climb on the tractor.".to_string();
+            }
+            if !reefers.is_empty() {
+                return "A reefer in the yard needs power.".to_string();
             }
             if (0..GROUND.len()).any(|g| t.on_ground(g).is_some()) {
                 return "Boxes are down. Get the tractor.".to_string();
@@ -420,7 +429,15 @@ fn summary(world: &World, d: &mut DrawList) {
     // With the container berth there are seven jobs to list, so the day's
     // figures fold into fewer rows.
     let big = world.port.terminal_open();
-    let mut rows = if big {
+    let ten = world.port.jobs().len() > 9;
+    let mut rows = if ten {
+        // Ten jobs: earnings and wages share a row too.
+        vec![
+            ("Boats served, lost", format!("{}, {}", s.served, s.lost)),
+            ("Earned, wages", format!("${}, -${}", s.earned, s.wages)),
+            ("Pallets, boxes", format!("{}, {}", s.pallets, s.boxes)),
+        ]
+    } else if big {
         vec![
             ("Boats served, lost", format!("{}, {}", s.served, s.lost)),
             ("Earned", format!("${}", s.earned)),

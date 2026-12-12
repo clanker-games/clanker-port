@@ -183,3 +183,5 @@ See docs/plan.md for the status. In short:
 | How does the tug move the ship? (M7) | By pushing into its hull: off-centre it turns the ship, amidships it moves it straight. A breeze sets the ship off the quay. Against the quay faster than 5 px/s is a hard hit, $400 |
 | What if a Panamax isn't brought in by overtime? (M7) | It leaves unpaid and counts as lost; one alongside leaves and pays in proportion, as a feeder does |
 | When do customs, the reefer tech and scheduling come? (M7) | Moved to M8 with the bigger ships; for now boxes need no inspection or power and the one berth takes ships in turn |
+| How do reefers work? (M8) | Power points are their own build after the berth ($3000, a day). Then about a quarter of the boxes are reefers; one in the yard is plugged in with Z ($40 bonus) and spoils after 45 s without power ($150) |
+| Does a truck take an unplugged reefer? (M8) | No: its truck waits until it is on power or spoiled, and the day does not end while one stands unplugged, so none is left warming overnight unless overtime runs out |

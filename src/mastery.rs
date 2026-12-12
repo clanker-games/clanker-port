@@ -28,10 +28,25 @@ pub enum Job {
     Tractor,
     Pilot,
     Tug,
+    Reefer,
 }
 
 impl Job {
-    pub const ALL: [Job; 9] = [
+    pub const ALL: [Job; 10] = [
+        Job::Lines,
+        Job::Fuel,
+        Job::Stores,
+        Job::Lashing,
+        Job::Forklift,
+        Job::Crane,
+        Job::Tractor,
+        Job::Pilot,
+        Job::Tug,
+        Job::Reefer,
+    ];
+
+    /// With the deep basin and no reefer points.
+    pub const DEEP: [Job; 9] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -42,6 +57,10 @@ impl Job {
         Job::Pilot,
         Job::Tug,
     ];
+
+    /// The container berth's, with reefer points and no deep basin.
+    pub const TERMINAL_REEFER: [Job; 8] =
+        [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift, Job::Crane, Job::Tractor, Job::Reefer];
     /// Every job up to the container berth, before the deep basin.
     pub const TERMINAL: [Job; 7] =
         [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift, Job::Crane, Job::Tractor];
@@ -61,6 +80,7 @@ impl Job {
             Job::Tractor => 6,
             Job::Pilot => 7,
             Job::Tug => 8,
+            Job::Reefer => 9,
         }
     }
 
@@ -71,7 +91,7 @@ impl Job {
 
     /// Work at the container berth.
     pub fn at_terminal(self) -> bool {
-        matches!(self, Job::Crane | Job::Tractor)
+        matches!(self, Job::Crane | Job::Tractor | Job::Reefer)
     }
 
     /// Work on the water, bringing a Panamax in.
@@ -91,6 +111,7 @@ impl Job {
             Job::Tractor => "Tractor",
             Job::Pilot => "Pilot",
             Job::Tug => "Tug",
+            Job::Reefer => "Reefer",
         }
     }
 
@@ -106,6 +127,7 @@ impl Job {
             Job::Tractor => "Trucker",
             Job::Pilot => "Pilot",
             Job::Tug => "Tug skipper",
+            Job::Reefer => "Reefer tech",
         }
     }
 
@@ -121,6 +143,7 @@ impl Job {
             Job::Tractor => tuning.mastery.tractor,
             Job::Pilot => tuning.mastery.pilot,
             Job::Tug => tuning.mastery.tug,
+            Job::Reefer => tuning.mastery.reefer,
         }
     }
 }

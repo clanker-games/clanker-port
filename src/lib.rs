@@ -166,6 +166,7 @@ pub struct MasteryTuning {
     pub tractor: [u32; 3],
     pub pilot: [u32; 3],
     pub tug: [u32; 3],
+    pub reefer: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -181,6 +182,8 @@ pub struct BuildTuning {
     pub deep_days: u32,
     pub basin_cost: i64,
     pub basin_days: u32,
+    pub reefer_cost: i64,
+    pub reefer_days: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -290,6 +293,20 @@ pub struct PilotTuning {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct ReeferTuning {
+    /// The share of a ship's boxes that come as reefers, once the yard has power.
+    pub share: f32,
+    /// Seconds a reefer may stand in the yard unplugged before its cargo spoils.
+    pub grace: f32,
+    /// Paid on top of the box when it is plugged in time; taken off if it spoils.
+    pub bonus: i64,
+    pub spoil_cost: i64,
+    /// How near its slot the tech must stand to plug it in.
+    pub reach: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct TugTuning {
     pub accel: f32,
     pub drag: f32,
@@ -331,6 +348,7 @@ pub struct Tuning {
     pub panamax: PanamaxTuning,
     pub pilot: PilotTuning,
     pub tug: TugTuning,
+    pub reefer: ReeferTuning,
 }
 
 impl Default for Tuning {
@@ -421,6 +439,10 @@ pub enum Event {
     ShipTurned { ship: u32, clean: bool },
     /// The ship came against the quay too fast.
     QuayHit { ship: u32, cost: i64 },
+    /// A reefer in the yard was plugged in.
+    ReeferPlugged { container: u32 },
+    /// A reefer stood unplugged too long and its cargo spoiled.
+    ReeferSpoiled { container: u32, cost: i64 },
 }
 
 /// What the game keeps between launches: the day to play next, the money and
@@ -810,6 +832,18 @@ impl World {
                 used = forklift::mount(worker, &self.quay.forklift, forklift_taken, newly.a, &self.tuning, events);
             }
         }
+        if !used && self.terminal.reefers {
+            used = terminal::plug(
+                worker,
+                &mut self.terminal,
+                newly.a,
+                &mut self.ledger,
+                &mut self.mastery,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+        }
         if !used && self.port.terminal_open() {
             used = terminal::mount(worker, &self.terminal, crane_taken, tractor_taken, newly.a, &self.tuning, events);
         }
@@ -990,6 +1024,8 @@ impl World {
                 Event::BankTouched { cost, .. } => Some(format!("Touched the bank! -${cost}")),
                 Event::ShipTurned { .. } => Some("Stopped. Over to the tug.".to_string()),
                 Event::QuayHit { cost, .. } => Some(format!("Hit the quay hard! -${cost}")),
+                Event::ReeferPlugged { .. } => Some(format!("Reefer on power. +${}", self.tuning.reefer.bonus)),
+                Event::ReeferSpoiled { cost, .. } => Some(format!("A reefer spoiled! -${cost}")),
                 _ => continue,
             };
         }

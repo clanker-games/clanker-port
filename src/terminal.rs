@@ -219,6 +219,37 @@ pub struct Boxed {
     /// The yard row it belongs in: 0 for A, 1 for B.
     pub row: usize,
     pub damaged: bool,
+    /// A refrigerated box: in the yard it needs plugging in before its cargo
+    /// warms; `warm` counts the steps it has stood there unplugged.
+    #[serde(default)]
+    pub reefer: bool,
+    #[serde(default)]
+    pub plugged: bool,
+    #[serde(default)]
+    pub warm: u32,
+}
+
+/// A box in a ship's bay is its row, and `REEFER` added for a reefer.
+pub const REEFER: u8 = 2;
+
+impl Boxed {
+    /// A box just lifted from a bay.
+    pub fn new(id: u32, spot: Spot, bay_box: u8) -> Boxed {
+        Boxed {
+            id,
+            spot,
+            row: usize::from(bay_box & 1),
+            damaged: false,
+            reefer: bay_box & REEFER != 0,
+            plugged: false,
+            warm: 0,
+        }
+    }
+
+    /// A reefer standing in the yard with no power.
+    pub fn needs_power(&self) -> bool {
+        self.reefer && !self.plugged && !self.damaged && matches!(self.spot, Spot::Yard { .. })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -298,6 +329,9 @@ pub struct Terminal {
     pub big_due: Vec<u32>,
     #[serde(default)]
     pub tug: Tug,
+    /// The yard has power points, so some boxes come as reefers.
+    #[serde(default)]
+    pub reefers: bool,
 }
 
 impl Default for Terminal {
@@ -311,6 +345,7 @@ impl Default for Terminal {
             rng: Rng::new(5),
             big_due: Vec::new(),
             tug: Tug::default(),
+            reefers: false,
         }
     }
 }
@@ -329,7 +364,7 @@ impl Terminal {
         } else {
             Vec::new()
         };
-        Terminal { due, big_due, rng, ..Terminal::default() }
+        Terminal { due, big_due, rng, reefers: port.reefers(), ..Terminal::default() }
     }
 
     /// The feeder alongside, if any.
@@ -372,9 +407,12 @@ impl Terminal {
     }
 
     /// Nothing left to do today: no feeder in sight and no box still to move.
-    /// Boxes waiting for their truck in the yard do not hold the day.
+    /// Boxes waiting for their truck in the yard do not hold the day, but a
+    /// reefer with no power does.
     pub fn idle(&self) -> bool {
-        self.feeders.is_empty() && self.boxes.iter().all(|b| matches!(b.spot, Spot::Yard { .. }))
+        self.feeders.is_empty()
+            && self.boxes.iter().all(|b| matches!(b.spot, Spot::Yard { .. }))
+            && !self.boxes.iter().any(Boxed::needs_power)
     }
 
     /// Where the spreader can pick from now: the top box of the feeder's bay
@@ -459,7 +497,61 @@ pub fn step(
     }
     terminal.feeders.retain(|f| !(f.phase == Phase::Departing && f.pos == away(f.class)));
     swing(&mut terminal.crane, tuning);
+    warm(&mut terminal.boxes, ledger, stats, tuning, events);
     trucks(&mut terminal.boxes, events);
+}
+
+/// Reefers in the yard with no power warm; past the grace their cargo spoils.
+fn warm(boxes: &mut [Boxed], ledger: &mut Ledger, stats: &mut DayStats, tuning: &Tuning, events: &mut Vec<Event>) {
+    let grace = seconds(tuning.reefer.grace);
+    for b in boxes.iter_mut().filter(|b| b.needs_power()) {
+        b.warm += 1;
+        if b.warm >= grace {
+            let cost = tuning.reefer.spoil_cost;
+            b.damaged = true;
+            ledger.money -= cost;
+            stats.earned -= cost;
+            stats.damaged += 1;
+            events.push(Event::ReeferSpoiled { container: b.id, cost });
+        }
+    }
+}
+
+/// Plugs in the reefer by an empty-handed worker who presses `a` at its
+/// slot: paid its bonus, and clean work for the reefer tech.
+#[allow(clippy::too_many_arguments)]
+pub fn plug(
+    worker: &Worker,
+    terminal: &mut Terminal,
+    newly_a: bool,
+    ledger: &mut Ledger,
+    mastery: &mut Mastery,
+    stats: &mut DayStats,
+    tuning: &Tuning,
+    events: &mut Vec<Event>,
+) -> bool {
+    if !newly_a || worker.hands != Hands::Empty {
+        return false;
+    }
+    let Some(b) = terminal.boxes.iter_mut().find(|b| b.needs_power() && worker.near(box_spot(b), tuning.reefer.reach))
+    else {
+        return false;
+    };
+    b.plugged = true;
+    let pay = tuning.reefer.bonus;
+    ledger.money += pay;
+    stats.earned += pay;
+    mastery.credit(Job::Reefer, 1, tuning, events);
+    events.push(Event::ReeferPlugged { container: b.id });
+    true
+}
+
+/// Where a box in the yard stands.
+fn box_spot(b: &Boxed) -> Vec2 {
+    match b.spot {
+        Spot::Yard { row, slot: s, .. } => slot(row, s),
+        _ => Vec2::ZERO,
+    }
 }
 
 /// Where a ship goes when it leaves.
@@ -519,6 +611,13 @@ fn arrive(terminal: &mut Terminal, ids: &mut Ids, class: Class, tuning: &Tuning,
             bay.push(rng.index(2) as u8);
         }
     }
+    if terminal.reefers {
+        for b in bays.iter_mut().flatten() {
+            if rng.range_f32(0.0, 1.0) < tuning.reefer.share {
+                *b += REEFER;
+            }
+        }
+    }
     let id = ids.next_id();
     match class {
         Class::Feeder => {
@@ -544,9 +643,13 @@ fn swing(crane: &mut Crane, tuning: &Tuning) {
     crane.swing += crane.sv * DT;
 }
 
-/// Trucks take the boxes whose time in the yard is up.
+/// Trucks take the boxes whose time in the yard is up. A reefer's truck
+/// waits until it is on power, or its cargo has spoiled.
 pub fn trucks(boxes: &mut Vec<Boxed>, events: &mut Vec<Event>) {
     for b in boxes.iter_mut() {
+        if b.needs_power() {
+            continue;
+        }
         if let Spot::Yard { row, slot, left } = b.spot {
             b.spot = Spot::Yard { row, slot, left: left.saturating_sub(1) };
         }
@@ -670,12 +773,12 @@ fn pick(terminal: &mut Terminal, ids: &mut Ids, tuning: &Tuning, events: &mut Ve
         events.push(Event::Swinging);
         return;
     }
-    let Some(row) = terminal.feeders.iter_mut().find(|f| f.phase == Phase::Alongside).and_then(|f| f.bays[bay].pop())
+    let Some(bay_box) = terminal.feeders.iter_mut().find(|f| f.phase == Phase::Alongside).and_then(|f| f.bays[bay].pop())
     else {
         return;
     };
     let id = ids.next_id();
-    terminal.boxes.push(Boxed { id, spot: Spot::Spreader, row: usize::from(row), damaged: false });
+    terminal.boxes.push(Boxed::new(id, Spot::Spreader, bay_box));
     terminal.crane.hoist = seconds(tuning.crane.hoist_seconds);
     events.push(Event::BoxPicked { container: id });
 }

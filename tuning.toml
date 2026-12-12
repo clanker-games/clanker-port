@@ -80,6 +80,7 @@ crane = [8, 24, 48]    # boxes set down with the load still
 tractor = [6, 18, 36]  # boxes set in their row undamaged
 pilot = [1, 3, 6]      # Panamaxes brought up the channel without touching
 tug = [1, 3, 6]        # Panamaxes pushed alongside without a hard hit
+reefer = [4, 12, 24]   # reefers plugged in before they warmed
 
 [crew]
 care_min = 0.55        # the least careful hand on offer
@@ -101,6 +102,8 @@ deep_cost = 4000       # dredging the container berth to 9 m, after the berth is
 deep_days = 2
 basin_cost = 9000       # dredge the basin and channel to 12 m
 basin_days = 3
+reefer_cost = 3000     # power points in the yard: some boxes come as reefers
+reefer_days = 1
 
 [coaster]
 per_day = 2            # coasters due a day, once the quay is open and dredged
@@ -206,3 +209,10 @@ fender_ok = 5.0        # the speed it may touch the quay at
 hit_cost = 400
 mount_reach = 14.0
 home_reach = 20.0      # the tug must be this near its mooring to get off
+
+[reefer]
+share = 0.25           # of a ship's boxes, once the yard has power points
+grace = 45.0           # seconds a reefer may stand in the yard unplugged
+bonus = 40             # paid on top of the box when plugged in time
+spoil_cost = 150       # taken off when its cargo spoils
+reach = 10.0           # how near its slot to stand to plug it in

@@ -66,7 +66,7 @@ fn an_older_save_loads_with_no_berth_and_its_jobs_unmastered() {
     }
     let old = Save::of(&OldKept { day: 9, money: 4000, mastery: OldMastery { done: [40, 30, 20, 10, 5] } });
     let loaded = World::load(1, Tuning::default(), &old).unwrap();
-    assert_eq!(loaded.mastery.done, [40, 30, 20, 10, 5, 0, 0, 0, 0]);
+    assert_eq!(loaded.mastery.done, [40, 30, 20, 10, 5, 0, 0, 0, 0, 0]);
     assert_eq!(loaded.port.berth, Build::Not);
     assert!(loaded.terminal.due.is_empty());
 }
@@ -159,7 +159,7 @@ fn the_tractor_sets_a_box_only_in_its_row_and_a_truck_takes_it() {
     let mut world = at("berth");
     let tuning = world.tuning.clone();
     let id = world.ids.next_id();
-    world.terminal.boxes.push(Boxed { id, spot: Spot::Trailer, row: 1, damaged: false });
+    world.terminal.boxes.push(Boxed::new(id, Spot::Trailer, 1));
     world.worker.hands = Hands::Tractor;
     world.terminal.tractor.pos = slot(0, 3);
     world.worker.pos = world.terminal.tractor.pos;
@@ -185,7 +185,7 @@ fn the_tractor_sets_a_box_only_in_its_row_and_a_truck_takes_it() {
 fn the_tractor_loads_a_box_off_the_ground_only_when_slow() {
     let mut world = at("berth");
     let id = world.ids.next_id();
-    world.terminal.boxes.push(Boxed { id, spot: Spot::Ground { spot: 2 }, row: 0, damaged: false });
+    world.terminal.boxes.push(Boxed::new(id, Spot::Ground { spot: 2 }, 0));
     world.worker.hands = Hands::Tractor;
     let ground = vec2(port::layout::terminal::GROUND[2], LANE_Y);
     world.terminal.tractor.pos = ground;

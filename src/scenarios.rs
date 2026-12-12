@@ -25,7 +25,7 @@ use crate::terminal::{Boxed, Class, Feeder, Phase as FeederPhase, Spot as BoxSpo
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 26] = [
+pub const NAMES: [&str; 27] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -52,6 +52,7 @@ pub const NAMES: [&str; 26] = [
     "channel",
     "turning",
     "deep_crew",
+    "reefer",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -232,7 +233,7 @@ pub fn build(world: &mut World, name: &str) {
             world.terminal.feeders.push(f);
             let id = world.ids.next_id();
             let t = &mut world.terminal;
-            t.boxes.push(Boxed { id, spot: BoxSpot::Spreader, row: usize::from(row), damaged: false });
+            t.boxes.push(Boxed::new(id, BoxSpot::Spreader, row));
             t.crane.x = 760.0;
             t.crane.trolley = LANE_Y;
             t.crane.swing = vec2(0.0, 8.0);
@@ -293,6 +294,19 @@ pub fn build(world: &mut World, name: &str) {
             }
             world.hires = crew::turn_out(&world.crew, world.day.number);
         }
+        // Power in the yard: a reefer just set down in row A with no power,
+        // its cargo half warm; you a few steps off.
+        "reefer" => {
+            world.port.reefer = Build::Done;
+            open_berth(world);
+            world.quay.due.clear();
+            world.terminal.due.clear();
+            let id = world.ids.next_id();
+            let mut b = Boxed::new(id, BoxSpot::Yard { row: 0, slot: 4, left: seconds(30.0) }, crate::terminal::REEFER);
+            b.warm = seconds(world.tuning.reefer.grace) / 2;
+            world.terminal.boxes.push(b);
+            world.worker.pos = crate::layout::terminal::slot(0, 4) + vec2(-30.0, -24.0);
+        }
         other => panic!("no scenario named {other:?}: the starts are \"pier\" and {NAMES:?}"),
     }
     let empty = matches!(
@@ -315,6 +329,7 @@ pub fn build(world: &mut World, name: &str) {
             | "channel"
             | "turning"
             | "deep_crew"
+            | "reefer"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }
@@ -338,6 +353,7 @@ pub fn open_berth(world: &mut World) {
 /// Everything built, the basin dredged to 12 m too.
 pub fn open_basin(world: &mut World) {
     world.port.basin = Build::Done;
+    world.port.reefer = Build::Done;
     open_berth(world);
 }
 

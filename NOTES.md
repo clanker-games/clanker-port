@@ -28,6 +28,7 @@ v0.3, dated today, and commits nothing. -->
 - Dredge the basin to 12 m and a Panamax comes every other day, waiting at anchor at the channel's mouth.
 - Board it at the pilot post and bring it up the buoyed channel: left ahead, right astern, up and down the helm. The tide sets it north; touching a bank costs money. Stop it between the yellow buoys.
 - Take the tug from its stair and push the Panamax flat and slow against the fenders: push near an end to turn it, amidships to move it. Then unload it as you would a feeder.
+- Build power points in the yard and some boxes come as reefers: plug each one in with Z once it is in its row, before its cargo warms.
 
 ## Interface
 

@@ -17,7 +17,7 @@ use crate::quay;
 use crate::deep;
 use crate::layout::deep::{CHANNEL_X0, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TUG_HOME, TUG_STAIR, TURN};
 use crate::layout::terminal::{BAY_Y, CRANE_MAX, GROUND, LANE_Y, slot};
-use crate::terminal::Phase as TermPhase;
+use crate::terminal::{self, Phase as TermPhase};
 use crate::mastery::Job;
 use crate::mooring::{self, in_band, meter};
 use crate::seconds;
@@ -421,6 +421,12 @@ fn terminal_work(
     }
     let t = &world.terminal;
     let tuning = &world.tuning;
+    if jobs.contains(&Job::Reefer)
+        && let Some(at) = unplugged(world)
+        && !nearer(others, worker, Job::Reefer, at)
+    {
+        return Some(arrive(worker.pos, at, tuning.reefer.reach - 2.0, press));
+    }
     let taken = |hands: Hands| world.workers().iter().any(|w| w.hands == hands);
     let room = t.free_ground_near(t.crane.x).is_some();
     let aboard = t.alongside().is_some_and(|f| f.left() > 0) || t.on_spreader().is_some();
@@ -473,6 +479,10 @@ fn crane_work(world: &World, prev_a: bool, leave: bool) -> Input {
         }),
     };
     let still = c.vx.abs() < 1.0 && c.tv.abs() < 1.0 && c.hoist == 0;
+    // With no reefer tech on, you climb down to plug one in between lifts.
+    if leave && still && t.on_spreader().is_none() && unplugged(world).is_some() && !reefer_hand(world) {
+        return Input { b: true, ..Input::NONE };
+    }
     let Some(target) = target else {
         if leave && still {
             return Input { b: true, ..Input::NONE };
@@ -528,6 +538,9 @@ fn tractor_work(world: &World, prev_a: bool, leave: bool, home: Vec2) -> Input {
         }
         return steer_body(tr.pos, tr.vel, at, 40.0);
     }
+    if leave && tr.speed() <= tuning.tractor.slow && unplugged(world).is_some() && !reefer_hand(world) {
+        return Input { b: true, ..Input::NONE };
+    }
     let ground = (0..GROUND.len())
         .filter(|&g| t.on_ground(g).is_some())
         .min_by(|&a, &b| (GROUND[a] - tr.pos.x).abs().total_cmp(&(GROUND[b] - tr.pos.x).abs()));
@@ -548,6 +561,25 @@ fn tractor_work(world: &World, prev_a: bool, leave: bool, home: Vec2) -> Input {
     }
     let park = if leave { tr.pos } else { home + vec2(0.0, 14.0) };
     steer_body(tr.pos, tr.vel, park, 30.0)
+}
+
+/// Where the reefer longest without power stands, if one wants plugging.
+fn unplugged(world: &World) -> Option<Vec2> {
+    world
+        .terminal
+        .boxes
+        .iter()
+        .filter(|b| b.needs_power())
+        .max_by_key(|b| b.warm)
+        .and_then(|b| match b.spot {
+            terminal::Spot::Yard { row, slot: s, .. } => Some(slot(row, s)),
+            _ => None,
+        })
+}
+
+/// Whether a reefer tech is on today.
+fn reefer_hand(world: &World) -> bool {
+    world.hires.iter().any(|hire| hire.hand.job == Job::Reefer)
 }
 
 /// The linesman's next move, if a line wants one: catch, pick up, call for,

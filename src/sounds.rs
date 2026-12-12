@@ -39,6 +39,8 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::BoxLoaded { .. } => "lock_on",
         Event::Mounted | Event::Dismounted => "step_on",
         Event::BankTouched { .. } | Event::QuayHit { .. } => "scrape",
+        Event::ReeferPlugged { .. } => "lock_on",
+        Event::ReeferSpoiled { .. } => "gave_up",
         _ => return None,
     })
 }

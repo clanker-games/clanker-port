@@ -105,7 +105,8 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
         d.rect_outline(Rect::centered(mid, 24.0, 20.0), pal::IRON_DARK).tag("bay", k as u32);
         for (n, row) in f.bays[k].iter().enumerate() {
             let at = mid + vec2(0.0, lift - n as f32 * 3.0);
-            container(at, usize::from(*row), false, f.id * 16 + k as u32, d);
+            let look = Look { row: usize::from(*row & 1), reefer: *row & terminal::REEFER != 0, damaged: false };
+            container(at, look, f.id * 16 + k as u32, d);
         }
     }
     if matches!(f.phase, Phase::Arriving | Phase::Departing) || f.vel.length() > 2.0 {
@@ -118,7 +119,8 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
 }
 
 /// A box: its colour says its row, a red corner that it was landed hard.
-pub fn container(at: Vec2, row: usize, damaged: bool, id: u32, d: &mut DrawList) {
+pub fn container(at: Vec2, look: Look, id: u32, d: &mut DrawList) {
+    let Look { row, reefer, damaged } = look;
     let r = Rect::centered(at, 18.0, 8.0);
     d.rect(Rect::new(r.x + 1.0, r.y + 2.0, r.w, r.h), pal::INK).blend(Blend::Darker);
     d.rect(r, ROW_COLORS[row.min(1)]).tag("box", id);
@@ -127,9 +129,28 @@ pub fn container(at: Vec2, row: usize, damaged: bool, id: u32, d: &mut DrawList)
         d.line(vec2(x, r.y + 1.0), vec2(x, r.bottom() - 2.0), pal::INK).blend(Blend::Darker);
         x += 3.0;
     }
+    if reefer {
+        // The white machinery end of a refrigerated box.
+        d.rect(Rect::new(r.x, r.y, 5.0, r.h), pal::FOAM).tag("reefer", id);
+        d.rect(Rect::new(r.x + 1.0, r.y + 2.0, 3.0, 3.0), pal::IRON_DARK).tag("reefer", id);
+    }
     d.text(vec2(r.right() - 8.0, r.y), ROW_NAMES[row.min(1)], pal::INK);
     if damaged {
         d.rect(Rect::new(r.x, r.y, 4.0, 4.0), pal::RED).tag("dent", id);
+    }
+}
+
+/// How a box looks: its row's color, a reefer's white end, a dent.
+#[derive(Clone, Copy, Debug)]
+pub struct Look {
+    pub row: usize,
+    pub reefer: bool,
+    pub damaged: bool,
+}
+
+impl Look {
+    pub fn of(b: &terminal::Boxed) -> Look {
+        Look { row: b.row, reefer: b.reefer, damaged: b.damaged }
     }
 }
 
@@ -138,9 +159,30 @@ pub fn boxes(world: &World, d: &mut DrawList) {
     let t = &world.terminal;
     for b in &t.boxes {
         if matches!(b.spot, Spot::Ground { .. } | Spot::Yard { .. }) {
-            container(terminal::box_at(t, b) - vec2(0.0, 1.0), b.row, b.damaged, b.id, d);
+            let at = terminal::box_at(t, b) - vec2(0.0, 1.0);
+            container(at, Look::of(b), b.id, d);
+            if b.reefer && matches!(b.spot, Spot::Yard { .. }) && !b.damaged {
+                power(world, b, at, d);
+            }
         }
     }
+}
+
+/// A yard reefer's power light, green on, red blinking off, and over an
+/// unplugged one the bar of how warm its cargo is getting.
+fn power(world: &World, b: &terminal::Boxed, at: Vec2, d: &mut DrawList) {
+    let lamp = Rect::new(at.x - 9.0, at.y - 6.0, 3.0, 2.0);
+    if b.plugged {
+        d.rect(lamp, pal::GREEN).tag("plugged", b.id);
+        return;
+    }
+    if (world.frame / 15).is_multiple_of(2) {
+        d.rect(lamp, pal::RED).tag("unplugged", b.id);
+    }
+    let grace = crate::seconds(world.tuning.reefer.grace).max(1) as f32;
+    let w = (14.0 * b.warm as f32 / grace).clamp(1.0, 14.0);
+    d.rect(Rect::new(at.x - 5.0, at.y - 6.0, 14.0, 2.0), pal::NIGHT).tag("warm", b.id);
+    d.rect(Rect::new(at.x - 5.0, at.y - 6.0, w, 2.0), if w > 10.0 { pal::RED } else { pal::YELLOW }).tag("warm", b.id);
 }
 
 /// The yard tractor and its trailer, and any box on the trailer.
@@ -161,7 +203,7 @@ pub fn tractor(world: &World, d: &mut DrawList) {
     d.circle(cab + vec2(0.0, 2.0), 2.0, pal::INK).tag("tractor", 0);
     if let Some(k) = t.on_trailer() {
         let b = &t.boxes[k];
-        container(p - vec2(0.0, 5.0), b.row, b.damaged, b.id, d);
+        container(p - vec2(0.0, 5.0), Look::of(b), b.id, d);
     }
 }
 
@@ -200,7 +242,7 @@ pub fn crane(world: &World, d: &mut DrawList) {
     }
     if let Some(k) = t.on_spreader() {
         let b = &t.boxes[k];
-        container(at, b.row, b.damaged, b.id, d);
+        container(at, Look::of(b), b.id, d);
     }
     let steady = c.steady(&world.tuning);
     let color = if steady { pal::YELLOW } else { pal::RED };
