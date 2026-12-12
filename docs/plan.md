@@ -165,6 +165,14 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Checks: `tests/weather.rs` (calm first days, each day's weather the same and about the shares above; the morning sets both berths' weather, horn and toast; wind swings a still spreader but not past the set-down limit; wind sets a ship harder; fog caps the speed; fog covers the view but for you; streaks and the top bar's word; the summary's forecast). `tests/world.rs` draws the new starts.
 - Starts: `windy` (the crane with a box on a windy day) and `foggy` (piloting a Panamax up the channel in fog).
 
+### M18, shipping-line contracts: done
+
+- Once the east berth is open, each morning with no contract running a shipping line (Ardent Line, Blue Anchor and others) offers one at the top of the Ships tab: from tomorrow, for 1 to 3 days, send every ship in from the outer anchorage within its window. Z on the row (the "Take" button) takes it.
+- Kept to the end of its last day, it pays $2500 a day it covered, with the day's earnings. A ship sent in late, or left at anchor when overtime ends, breaks it at once and costs $2000 ("Contract lost."). The row then shows how it ended until the next morning, when a fresh offer comes.
+- In the long run, taking every offer from day 31, a good hand keeps two and loses three: it is a real bet on how well the day goes, not free money.
+- Checks: `tests/contracts.rs` (offer, take from tomorrow, kept or lost; the Ships tab's row and Z; a late ship breaking it for the forfeit; ships on time keeping it and the last evening paying; ships left at anchor; none before the east berth). `tests/progress.rs` now takes each contract and checks some are settled.
+- Start: `contract` (the anchorage with the board open and an offer at the top).
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

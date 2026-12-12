@@ -36,6 +36,7 @@ pub mod deep;
 pub mod deep_scene;
 pub mod terminal;
 pub mod terminal_scene;
+pub mod contracts;
 pub mod weather;
 pub mod worker;
 
@@ -362,6 +363,17 @@ pub struct WarehouseTuning {
     pub big_capacity: usize,
 }
 
+/// Shipping-line contracts (M18): what a day of one pays, and what breaking
+/// one costs.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContractTuning {
+    pub per_day: i64,
+    pub forfeit: i64,
+    pub min_days: u32,
+    pub max_days: u32,
+}
+
 /// The weather: how often windy and foggy days come, and what they do.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -547,6 +559,7 @@ pub struct Tuning {
     pub warehouse: WarehouseTuning,
     pub upgrade: UpgradeTuning,
     pub weather: WeatherTuning,
+    pub contract: ContractTuning,
 }
 
 impl Default for Tuning {
@@ -597,6 +610,17 @@ pub enum Event {
     DayStarted { day: u32 },
     /// The day broke foggy: a horn sounds out in the channel.
     Fog,
+    /// The harbor master sent a ship in from the outer anchorage, `late` if
+    /// past its window.
+    ShipSent { ship: u32, late: bool },
+    /// Ships were still at the outer anchorage when overtime ended.
+    LeftAtAnchor { ships: u32 },
+    /// A shipping line's contract taken, from tomorrow.
+    ContractTaken,
+    /// A contract broken by a late ship or one left at anchor.
+    ContractLost { forfeit: i64 },
+    /// A contract kept to its last day, and its bonus paid.
+    ContractKept { bonus: i64 },
     DayEnded { day: u32, earned: i64 },
     Hired { job: Job },
     Fired { job: Job },
@@ -1018,6 +1042,7 @@ impl World {
                 events,
             );
         }
+        let sent_from = events.len();
         if self.port.east_open() || !self.harbor.done() {
             harbor::step(
                 &mut self.harbor,
@@ -1030,6 +1055,7 @@ impl World {
                 &self.tuning,
                 events,
             );
+            self.keep_contract(sent_from, events);
         }
         if self.port.east_open() || !self.east.feeders.is_empty() || !self.east.boxes.is_empty() {
             terminal::step(
@@ -1363,6 +1389,11 @@ impl World {
             self.day.stats.wages = wages;
             events.push(Event::WagesPaid { amount: wages });
         }
+        if let Some(bonus) = self.port.contracts.evening(self.day.number) {
+            self.ledger.money += bonus;
+            self.day.stats.earned += bonus;
+            events.push(Event::ContractKept { bonus });
+        }
         self.day.stage = Stage::Summary { since: 0 };
         events.push(Event::DayEnded { day: self.day.number, earned: self.day.stats.earned });
     }
@@ -1373,6 +1404,9 @@ impl World {
         self.worker = Worker::at(layout::WORKER_START);
         self.hires = crew::turn_out(&self.crew, number);
         self.port.morning(events);
+        if self.port.east_open() {
+            self.port.contracts.morning(number, &self.tuning);
+        }
         self.quay = Quay::for_day(number, &self.port, &self.tuning);
         self.terminal = Terminal::for_day(number, &self.port, &self.tuning);
         self.east = Terminal::east_for_day(number, &self.port);
@@ -1455,6 +1489,26 @@ impl World {
         }
     }
 
+    /// The running contract, after the harbor master's step pushed
+    /// `events[from..]`: each ship sent in counts, late or on time, and one
+    /// left at anchor breaks it.
+    fn keep_contract(&mut self, from: usize, events: &mut Vec<Event>) {
+        let day = self.day.number;
+        let mut forfeits = Vec::new();
+        for event in &events[from..] {
+            let lost = match event {
+                Event::ShipSent { late, .. } => self.port.contracts.sent(day, *late),
+                Event::LeftAtAnchor { .. } => self.port.contracts.left(day),
+                _ => None,
+            };
+            forfeits.extend(lost);
+        }
+        for forfeit in forfeits {
+            self.ledger.money -= forfeit;
+            events.push(Event::ContractLost { forfeit });
+        }
+    }
+
     /// What a board button does.
     fn board_act(&mut self, act: Act, events: &mut Vec<Event>) {
         match act {
@@ -1471,6 +1525,11 @@ impl World {
                 events.push(Event::CalledIn { ship: id });
             }
             Act::Move(job) => self.move_hand(job),
+            Act::Take => {
+                if self.port.contracts.take(self.day.number) {
+                    events.push(Event::ContractTaken);
+                }
+            }
             Act::Buy(project) => {
                 let before = self.ledger.money;
                 self.port.buy(project, &mut self.ledger.money, &self.tuning, events);
@@ -1521,6 +1580,8 @@ impl World {
                 }
                 Event::TrainLeft { boxes: 0, .. } => Some("The train left empty.".to_string()),
                 Event::WarehouseFull => Some("The warehouse is full.".to_string()),
+                Event::ContractTaken => Some("From tomorrow: every ship on time.".to_string()),
+                Event::ContractLost { forfeit } => Some(format!("Contract lost. -${forfeit}")),
                 Event::DockTruckLeft { pallets: 1.., paid, .. } => Some(format!("Pallets off to town. +${paid}")),
                 Event::TrainLeft { boxes, paid, .. } => Some(format!("The train left with {boxes}. +${paid}")),
                 Event::PanamaxArriving { ship } => {

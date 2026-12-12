@@ -322,3 +322,9 @@ wind_gust = 7.0        # seconds for the wind to gust one way and back
 wind_set = 1.6         # how much harder a windy day sets a ship north in the channel
 fog_speed = 0.6        # the share of its top speed a ship keeps to in fog
 fog_clear = 64.0       # pixels round you that the fog leaves clear
+
+[contract]
+per_day = 2500         # a contract pays this for each day it covers, at the end of its last
+forfeit = 2000         # what breaking one costs
+min_days = 1           # the days a line's offer covers, from tomorrow
+max_days = 3

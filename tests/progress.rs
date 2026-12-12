@@ -7,14 +7,16 @@ mod common;
 
 use common::play;
 use port::autopilot;
+use port::contracts::Settled;
 use port::crew;
 use port::day::Stage;
 use port::port::{Build, Project};
 use port::{Tuning, World};
 
 /// What the owner does each evening: hire each mastered job nobody does
-/// yet, while the money covers a few days' wages, then start the next
-/// project in the board's order once it can be paid for with a little left.
+/// yet, while the money covers a few days' wages, take a shipping line's
+/// contract when one is offered, then start the next project in the board's
+/// order once it can be paid for with a little left.
 fn evening(world: &mut World, log: &mut Vec<String>) {
     let tuning = world.tuning.clone();
     let mut events = Vec::new();
@@ -33,6 +35,16 @@ fn evening(world: &mut World, log: &mut Vec<String>) {
                 log.push(format!("hire {}{}", job.name(), if east { " E" } else { "" }));
             }
         }
+    }
+    // The shipping lines' contracts: how the last ended, and the next taken.
+    match world.port.contracts.settled {
+        Some(Settled::Kept { bonus, .. }) => log.push(format!("contract kept +${bonus}")),
+        Some(Settled::Lost { forfeit, .. }) => log.push(format!("contract lost -${forfeit}")),
+        None => {}
+    }
+    let today = world.day.number;
+    if world.port.contracts.take(today) {
+        log.push("take contract".to_string());
     }
     if Project::ALL.iter().any(|p| matches!(world.port.build(*p), Build::Building { .. })) {
         return;
@@ -101,4 +113,9 @@ fn a_long_run_grows_the_port_and_keeps_making_money() {
     for job in crew::east_jobs(&world.port) {
         assert!(world.crew.iter().any(|h| h.job == job && h.east), "{job:?} hired east");
     }
+    // Once the east berth is open, the owner takes each contract offered,
+    // and some are settled one way or the other.
+    let did = |what: &str| rows.iter().filter(|row| row.3.contains(what)).count();
+    assert!(did("take contract") >= 3, "contracts taken");
+    assert!(did("contract kept") + did("contract lost") >= 2, "contracts settled");
 }

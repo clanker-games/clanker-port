@@ -207,6 +207,9 @@ pub struct Port {
     pub trains: Build,
     #[serde(default)]
     pub store: Build,
+    /// The shipping lines' contracts on offer and running (M18).
+    #[serde(default)]
+    pub contracts: crate::contracts::Contracts,
 }
 
 impl Port {

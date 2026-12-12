@@ -185,6 +185,9 @@ pub fn step(
         harbor.since.push(clock);
     }
     if overtime {
+        if !harbor.anchored.is_empty() {
+            events.push(Event::LeftAtAnchor { ships: harbor.anchored.len() as u32 });
+        }
         for ship in harbor.anchored.drain(..) {
             terminal::turn_away(&ship, stats, events);
         }
@@ -196,6 +199,7 @@ pub fn step(
         let mut ship = harbor.anchored.remove(k);
         harbor.since.remove(k);
         ship.late = clock.saturating_sub(ship.window);
+        events.push(Event::ShipSent { ship: ship.id, late: ship.late > 0 });
         let to = match berth {
             Berth::West => west,
             Berth::East => east,
