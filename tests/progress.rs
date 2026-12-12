@@ -1,0 +1,104 @@
+//! A long run (M14): many days from the first morning, a good hand at the
+//! work, hiring each job once it is mastered and buying the board's projects
+//! in order as the money allows, to check that each comes within reach and
+//! the port keeps making money as it grows.
+
+mod common;
+
+use common::play;
+use port::autopilot;
+use port::crew;
+use port::day::Stage;
+use port::port::{Build, Project};
+use port::{Tuning, World};
+
+/// What the owner does each evening: hire each mastered job nobody does
+/// yet, while the money covers a few days' wages, then start the next
+/// project in the board's order once it can be paid for with a little left.
+fn evening(world: &mut World, log: &mut Vec<String>) {
+    let tuning = world.tuning.clone();
+    let mut events = Vec::new();
+    let wages: i64 = world.crew.iter().map(|h| h.wage).sum();
+    for job in world.port.jobs() {
+        for east in [false, true] {
+            if east && (!world.port.east_open() || !crew::east_jobs(&world.port).contains(&job)) {
+                continue;
+            }
+            let hired = world.crew.iter().any(|h| h.job == job && h.east == east);
+            let mastered = crew::can_hire(world.mastery.level(job, &tuning));
+            if !hired && mastered && world.ledger.money > (wages + 100) * 4 {
+                let before = world.crew.len();
+                world.toggle_hand(job, east, &mut events);
+                assert_eq!(world.crew.len(), before + 1, "hiring {job:?} east {east}");
+                log.push(format!("hire {}{}", job.name(), if east { " E" } else { "" }));
+            }
+        }
+    }
+    if Project::ALL.iter().any(|p| matches!(world.port.build(*p), Build::Building { .. })) {
+        return;
+    }
+    let next = Project::ALL.iter().copied().find(|p| world.port.build(*p) == Build::Not);
+    if let Some(project) = next {
+        let reserve = 1_000;
+        let mut money = world.ledger.money - reserve;
+        if world.port.buy(project, &mut money, &tuning, &mut events) {
+            world.ledger.money = money + reserve;
+            log.push(format!("buy {}", project.name()));
+        }
+    }
+}
+
+/// Plays `days` whole days, the owner's evening after each. Returns, for
+/// each day, its number, the money at its end and what the owner did.
+fn run(days: u32) -> (World, Vec<(u32, i64, i64, String)>) {
+    let mut world = World::empty(7, Tuning::default());
+    let mut rows = Vec::new();
+    while world.day.number <= days {
+        let number = world.day.number;
+        while world.day.stage == Stage::Working {
+            play(&mut world, 1, autopilot::next_input);
+        }
+        let mut log = Vec::new();
+        evening(&mut world, &mut log);
+        rows.push((number, world.ledger.money, world.day.stats.earned - world.day.stats.wages, log.join(", ")));
+        while world.day.number == number {
+            play(&mut world, 1, autopilot::next_input);
+        }
+    }
+    (world, rows)
+}
+
+/// The day by which each project was started, in the board's order.
+fn bought_by(rows: &[(u32, i64, i64, String)], project: Project) -> Option<u32> {
+    let name = format!("buy {}", project.name());
+    rows.iter().find(|row| row.3.contains(&name)).map(|row| row.0)
+}
+
+#[test]
+fn a_long_run_grows_the_port_and_keeps_making_money() {
+    let (world, rows) = run(40);
+    for (day, money, net, did) in &rows {
+        eprintln!("day {day:2}: ${money:6} net {net:5} {did}");
+    }
+    // Every day pays, wages and all, and the money never runs out.
+    for (day, money, net, _) in &rows {
+        assert!(*net > 0, "day {day} lost money: {net}");
+        assert!(*money >= 0, "day {day} ended in debt: {money}");
+    }
+    // The small quay comes within the first few days, the deep water in
+    // the second week, and the whole board within the forty days, the
+    // Megaberth last and not before the fourth week.
+    assert!(bought_by(&rows, Project::Quay).is_some_and(|d| d <= 4), "small quay");
+    assert!(bought_by(&rows, Project::Berth).is_some_and(|d| (5..=12).contains(&d)), "box berth");
+    assert!(bought_by(&rows, Project::Mega).is_some_and(|d| (22..=38).contains(&d)), "megaberth");
+    for project in Project::ALL {
+        assert_eq!(world.port.build(project), Build::Done, "{project:?} built");
+    }
+    // A hand for every job the port has, on both berths.
+    for job in world.port.jobs() {
+        assert!(world.crew.iter().any(|h| h.job == job && !h.east), "{job:?} hired");
+    }
+    for job in crew::east_jobs(&world.port) {
+        assert!(world.crew.iter().any(|h| h.job == job && h.east), "{job:?} hired east");
+    }
+}
