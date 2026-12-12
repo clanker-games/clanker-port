@@ -2,7 +2,7 @@
 
 ## Status (2026-12-12)
 
-M1 to M35 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 273 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M35 are on `main` in msholmesdev/clanker-port.
+M1 to M36 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 286 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M36 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -301,6 +301,16 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Goals met are kept in the port, so a save keeps them.
 - Checks: `tests/goals.rs`, 9 tests: names and lines fit, the first goal and the pier's hint, the first visits meeting the first three, a goal already met ticked at once, none while the board is open, progress from the port's records, the Goals tab's rows, the tab order, and a save.
 - Pictures: `shots-m35/goals_tab.png`, `shots-m35/pier_goal.png`.
+
+### M36, a car ferry: done
+
+- A Ferry ramp on the Build tab once the quay is built ($5,000, two days): a steel landing at the pier's west end and a car park of six bays beside the pump. A car ferry then calls twice a day, comes in from the north stern first and lowers its ramp.
+- Its three to five cars roll onto the ramp one at a time. Z at the ramp's foot gets you in; the arrows drive; Z in a free bay parks it, $15, and $5 more for one square in its bay, nose in, which also counts for the new job. Owners fetch their cars after a minute or so, freeing the bay.
+- Cleared within 35 seconds of docking, the ferry pays $60 and a $40 bonus as it leaves; left a minute, its own crew drives the rest off and it pays the $60 only. The day waits for the ferry to go.
+- A new job, the car driver: mastered by neat parking, hired like the rest. The Day tab and the evening summary count the cars.
+- The long run now buys the ramp too, so it runs 46 days to finish the board.
+- Checks: `tests/ferry.rs`, 13 tests: what the ramp needs and brings, two calls a day, none without it, getting in, a neat car and a crooked one, a taken bay, staying on the pier, the quick turnaround, the ferry's crew, owners fetching cars, a hired car driver's day, and a save.
+- Pictures: `shots-m36/ferry_docked.png`, `shots-m36/driving.png`, `shots-m36/ferry_crew.png`.
 
 ## Open questions
 

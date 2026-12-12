@@ -14,6 +14,8 @@ pub mod board;
 pub mod boat;
 pub mod bunker;
 pub mod checks;
+pub mod ferry;
+pub mod ferry_scene;
 pub mod fire;
 pub mod goals;
 pub mod repair;
@@ -191,6 +193,7 @@ pub struct MasteryTuning {
     pub fitter: [u32; 3],
     pub clerk: [u32; 3],
     pub fire: [u32; 3],
+    pub ferry: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -232,6 +235,8 @@ pub struct BuildTuning {
     pub bunker_days: u32,
     pub checks_cost: i64,
     pub checks_days: u32,
+    pub ferry_cost: i64,
+    pub ferry_days: u32,
 }
 
 /// Once the east berth is built: how many ships come.
@@ -424,6 +429,44 @@ pub struct ChecksTuning {
     pub theft: i64,
     /// How near the gate house you must stand to check a pass.
     pub reach: f32,
+}
+
+/// The car ferry (M36).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FerryTuning {
+    /// When in the day a ferry calls, as shares of the day.
+    pub times: Vec<f32>,
+    /// Cars a ferry brings, at least and at most.
+    pub cars_min: u32,
+    pub cars_max: u32,
+    /// Its speed coming and going, pixels a second; seconds to lower its
+    /// ramp, and between one car rolling onto the ramp and the next.
+    pub speed: f32,
+    pub ramp: f32,
+    pub roll: f32,
+    /// Seconds after docking it waits before its own crew drives the rest
+    /// off, and within which cleared it pays the bonus.
+    pub wait: f32,
+    pub quick: f32,
+    /// What it pays as it leaves, and the bonus for a quick turnaround.
+    pub fee: i64,
+    pub quick_bonus: i64,
+    /// Paid for each car parked, and tipped for a neat one.
+    pub pay: i64,
+    pub tip: i64,
+    /// How near the ramp's foot to get in a car; how near a bay's middle to
+    /// park in it; how near for a neat one.
+    pub reach: f32,
+    pub bay_x: f32,
+    pub bay_y: f32,
+    pub clean_x: f32,
+    pub clean_y: f32,
+    /// A car's speed, pixels a second.
+    pub drive: f32,
+    /// Seconds a parked car waits for its owner, at least and at most.
+    pub stay_min: f32,
+    pub stay_max: f32,
 }
 
 /// Yard fires (M34).
@@ -716,6 +759,7 @@ pub struct Tuning {
     pub repair: RepairTuning,
     pub checks: ChecksTuning,
     pub fire: FireTuning,
+    pub ferry: FerryTuning,
     pub dusk: DuskTuning,
     pub reputation: ReputationTuning,
 }
@@ -829,6 +873,16 @@ pub enum Event {
     BoxBurnt { east: bool, cost: i64 },
     ExtinguisherTaken,
     ExtinguisherBack,
+    /// The car ferry (M36): one in sight, on the ramp, a car rolled onto the
+    /// ramp, a driver in it, a car parked (tipped if `clean`), a parked car
+    /// fetched, and the ferry gone, paid.
+    FerryArriving { ferry: u32 },
+    FerryDocked { ferry: u32 },
+    CarRolled { car: u32 },
+    CarTaken { car: u32 },
+    CarParked { car: u32, clean: bool, pay: i64 },
+    CarFetched { car: u32 },
+    FerryLeaving { ferry: u32, paid: i64, quick: bool },
     /// A goal on the ladder met (M35), its bonus paid.
     GoalMet { goal: u32, reward: i64 },
     BoardOpened,
@@ -958,6 +1012,9 @@ pub struct World {
     /// The bunker barge (M30).
     #[serde(default)]
     pub barge: bunker::Barge,
+    /// The car ferry and its cars (M36).
+    #[serde(default)]
+    pub ferries: ferry::Ferries,
     /// The input of the last step, for `newly_pressed`.
     pub prev_input: Input,
 }
@@ -986,6 +1043,7 @@ impl World {
             toast: None,
             board: None,
             barge: bunker::Barge::default(),
+            ferries: ferry::Ferries::default(),
             prev_input: Input::NONE,
             tuning,
         }
@@ -1268,6 +1326,21 @@ impl World {
             bunker::tend(&self.barge, &mut self.terminal, &mut self.east, &self.tuning);
         }
         let length = Day::length(&self.tuning);
+        if self.port.ferries() || !self.ferries.idle() || !self.ferries.cars.is_empty() {
+            ferry::step(
+                &mut self.ferries,
+                self.day.number,
+                self.day.clock,
+                length,
+                closing || !self.port.ferries(),
+                overtime,
+                &mut self.ids,
+                &mut self.ledger,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+        }
         if self.port.terminal_open() {
             let at = repair::breaks_at(self.day.number, false, length, &self.tuning);
             repair::wear(&mut self.terminal, at, self.day.clock, self.frame, false, events);
@@ -1372,7 +1445,7 @@ impl World {
         let east_done = self.east.feeders.is_empty() && (self.east.idle() || overtime);
         let terminal_done =
             self.terminal.feeders.is_empty() && (self.terminal.idle() || overtime) && east_done && self.harbor.done();
-        if closing && self.boats.is_empty() && self.quay.coasters.is_empty() && terminal_done {
+        if closing && self.boats.is_empty() && self.quay.coasters.is_empty() && terminal_done && self.ferries.idle() {
             self.end_day(events);
         }
     }
@@ -1409,6 +1482,21 @@ impl World {
             Who::You => &mut self.worker,
             Who::Hire(k) => &mut self.hires[k].worker,
         };
+        if let Hands::Car { .. } = worker.hands {
+            ferry::drive(
+                worker,
+                &mut self.ferries,
+                input,
+                newly.a,
+                layout::WALK,
+                &mut self.ledger,
+                &mut self.mastery,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+            return;
+        }
         if worker.hands == Hands::Barge {
             bunker::drive(
                 worker,
@@ -1516,6 +1604,9 @@ impl World {
             if !used && self.port.bunkers() {
                 used = bunker::mount(worker, &self.barge, barge_taken, newly.a, &self.tuning, events);
             }
+        }
+        if !used && !self.ferries.cars.is_empty() {
+            used = ferry::board(worker, &mut self.ferries, newly.a, &self.tuning, events);
         }
         if !used && self.terminal.reefers {
             used = terminal::plug(
@@ -1690,7 +1781,7 @@ impl World {
             match worker.hands {
                 Hands::Nozzle => events.push(Event::NozzleHung),
                 Hands::Item { item } => events.push(Event::ItemReturned { item }),
-                Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge => {
+                Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } => {
                     events.push(Event::Dismounted)
                 }
                 _ => {}
@@ -1708,6 +1799,9 @@ impl World {
         }
         self.terminal.tug = deep::Tug::default();
         self.east.tug = deep::Tug::default();
+        // Cars left at the wheel or on the ramp are driven off by the
+        // ferry's crew; parked ones are fetched overnight.
+        self.ferries = ferry::Ferries::default();
         // The barge is brought home and filled overnight.
         self.barge = bunker::Barge::default();
         self.east.boxes.retain(|b| matches!(b.spot, terminal::Spot::Yard { .. }));
@@ -1993,6 +2087,11 @@ impl World {
                 Event::FireStarted { east: false } => Some("Fire in the yard!".to_string()),
                 Event::FireStarted { east: true } => Some("Fire in the east yard!".to_string()),
                 Event::FireOut { .. } => Some("The fire is out.".to_string()),
+                Event::FerryDocked { .. } => Some("The ferry is in. Drive the cars off!".to_string()),
+                Event::CarParked { clean: true, pay, .. } => Some(format!("Neatly parked. +${pay}")),
+                Event::CarParked { pay, .. } => Some(format!("Parked. +${pay}")),
+                Event::FerryLeaving { paid, quick: true, .. } => Some(format!("A quick turnaround! +${paid}")),
+                Event::FerryLeaving { paid, .. } => Some(format!("The ferry left. +${paid}")),
                 Event::GoalMet { goal, reward } => goals::Goal::ALL
                     .get(*goal as usize)
                     .map(|g| format!("Goal met: {}! +${reward}", g.name())),
@@ -2121,6 +2220,22 @@ impl Game for World {
         let nozzles = workers.iter().filter(|w| w.hands == Hands::Nozzle).count();
         if nozzles > 1 {
             return Err(format!("{nozzles} workers hold the one nozzle"));
+        }
+        // Each car being driven has the one driver at its wheel, and nobody
+        // drives a car that is not there.
+        for car in &self.ferries.cars {
+            let drivers = workers.iter().filter(|w| w.hands == Hands::Car { car: car.id }).count();
+            let driven = car.spot == ferry::Spot::Driven;
+            if drivers != usize::from(driven) {
+                return Err(format!("car {} has {drivers} drivers", car.id));
+            }
+        }
+        for w in &workers {
+            if let Hands::Car { car } = w.hands
+                && !self.ferries.cars.iter().any(|c| c.id == car && c.spot == ferry::Spot::Driven)
+            {
+                return Err(format!("a worker drives car {car}, which is not being driven"));
+            }
         }
         // Hired or let go during the day takes effect the next morning, so
         // the crew and those at work may differ; each job has one hand.

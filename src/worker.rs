@@ -35,6 +35,8 @@ pub enum Hands {
     Barge,
     /// The extinguisher from the yard's cabinet (M34).
     Extinguisher,
+    /// At the wheel of a car off the ferry (M36).
+    Car { car: u32 },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -71,7 +73,7 @@ pub fn step(worker: &mut Worker, boat: Option<&Boat>, input: &Input, walk: Rect,
         _ => false,
     };
     let way = vec2(input.axis_x(), input.axis_y());
-    if matches!(worker.hands, Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge) {
+    if matches!(worker.hands, Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. }) {
         return;
     }
     if busy || (way.x == 0.0 && way.y == 0.0) {

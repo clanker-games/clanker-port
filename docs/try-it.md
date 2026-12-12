@@ -86,6 +86,11 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 - `goals`: fifteen goals met, the truck gate built, and the board open on the Goals tab.
 - `pier` names the first goal in the hint line.
 
+### Car ferry (M36)
+
+- `ferry`: the ferry at the ramp, a car waiting at its foot; Z, drive to a bay, Z.
+- `ferry_crew`: a whole day at the pier and quay with the ramp built and a hired car driver.
+
 ### Weather, night and reputation (M17 to M23)
 
 - `windy`, `foggy`, `pier_wind`, `pier_fog`.

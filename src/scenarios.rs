@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 65] = [
+pub const NAMES: [&str; 67] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -92,6 +92,8 @@ pub const NAMES: [&str; 65] = [
     "yard_fire",
     "fire_crew",
     "goals",
+    "ferry",
+    "ferry_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -397,6 +399,48 @@ pub fn build(world: &mut World, name: &str) {
             world.day.number =
                 (from..from + 100).find(|&d| crate::fire::starts_at(d, false, length, &world.tuning).is_some()).unwrap_or(from);
             build(world, "berth_crew");
+        }
+        // The car ferry at the pier's ramp (M36), three cars still aboard,
+        // one at the ramp's foot and one parked; you beside the ramp. Nothing
+        // else is due.
+        "ferry" => {
+            open_quay(world);
+            world.quay.due.clear();
+            world.port.ferry = Build::Done;
+            let length = Day::length(&world.tuning);
+            world.day.clock = (world.tuning.ferry.times[0] * length as f32) as u32 + seconds(6.0);
+            let id = world.ids.next_id();
+            world.ferries.ferry = Some(crate::ferry::Ferry {
+                id,
+                name: crate::ferry::NAMES[0].to_string(),
+                pos: crate::layout::ferry::DOCK,
+                phase: crate::ferry::Phase::Docked,
+                aboard: 3,
+                docked_at: world.day.clock - seconds(4.0),
+                ramp: seconds(world.tuning.ferry.ramp),
+                roll: seconds(world.tuning.ferry.roll),
+                late: false,
+            });
+            world.ferries.calls = 1;
+            use crate::ferry::{Car, Spot};
+            use crate::layout::ferry::{BAYS, RAMP_END};
+            let (a, b) = (world.ids.next_id(), world.ids.next_id());
+            world.ferries.cars.push(Car { id: a, pos: RAMP_END, paint: 4, upright: true, spot: Spot::Ramp });
+            let left = seconds(world.tuning.ferry.stay_max);
+            world.ferries.cars.push(Car { id: b, pos: BAYS[1], paint: 0, upright: true, spot: Spot::Parked { bay: 1, left } });
+            world.worker.pos = RAMP_END + vec2(10.0, 4.0);
+        }
+        // A whole day with the ferry ramp built and the quay open, a hand at
+        // every job, the car driver among them.
+        "ferry_crew" => {
+            open_quay(world);
+            world.port.ferry = Build::Done;
+            world.day.schedule = day::plan(&mut world.rng, &world.tuning);
+            for job in world.port.jobs() {
+                world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
+                world.crew.push(crew::candidate(job, 1, &world.tuning));
+            }
+            world.hires = crew::turn_out(&world.crew, world.day.number);
         }
         // Fifteen goals met with the truck gate built, two trucks loaded of
         // the six the next goal asks; the board open on the Goals tab.
@@ -860,6 +904,8 @@ pub fn build(world: &mut World, name: &str) {
             | "yard_fire"
             | "fire_crew"
             | "goals"
+            | "ferry"
+            | "ferry_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

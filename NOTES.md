@@ -56,6 +56,7 @@ v0.3, dated today, and commits nothing. -->
 - From day 4 a quay crane sometimes breaks down. Fix it at the foot of its ladder: press Z each time the needle is in the green. You can hire a fitter to do it.
 - Gate checks, an upgrade after the truck gate: trucks stop at the barrier with a pass. Stand at the gate house, read the pass against the plate, and press Z to wave the truck in or X to turn it away. You can hire a gate clerk.
 - Yard fires, from day 6: now and then a box in the yard catches fire. Take the extinguisher from the red cabinet (Z), hold Z beside the burning box, and put it back with X. Left alone, the box burns away and the line charges $300. You can hire a fire warden.
+- A car ferry: build the Ferry ramp and a ferry calls at the pier twice a day. Press Z at the foot of its ramp to get in a car, drive it to a free bay and press Z to park. A neat car earns a tip, and a quick turnaround earns the ferry's bonus. You can hire a car driver too.
 - Goals: the port board's Goals tab lists a ladder of goals, from tying off your first boat to building the whole port. Each one met pays a bonus. While the pier is quiet, the bottom line names the next goal.
 - A bunker barge on the Build tab once the basin is dredged: ships alongside the big berths may want fuel (a yellow flag). Board the barge at its stair, bring it to the flag, stop and hold Z. You can hire a barge hand too.
 - Hired hands grow steadier for every day they work, on the wage they were hired at; the Crew tab says how long each has been here.

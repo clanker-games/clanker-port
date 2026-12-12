@@ -65,7 +65,8 @@ pub fn berths(hand: &Hand) -> Berths {
 /// `jobs` at `at`, and waiting at `home` when there is nothing to do.
 pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, at: Berths) -> Input {
     let east_open = world.port.east_open();
-    let mounted = matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge);
+    let mounted =
+        matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. });
     if !east_open || (mounted && !worker.east) || (!mounted && at == Berths::West) {
         return work(world, worker, prev_a, jobs, home, false).unwrap_or_else(|| walk_to(worker.pos, home));
     }
@@ -117,6 +118,7 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
         Hands::Stacker => return Some(stacker_work(world, prev_a, jobs.len() > 1)),
         Hands::Barge => return Some(barge_work(world, prev_a, jobs.len() > 1)),
         Hands::Extinguisher => return fire_carry(world, worker, prev_a, berth_only),
+        Hands::Car { car } => return Some(car_work(world, worker, car, prev_a)),
         _ => {}
     }
     if let Some(input) = fire_work(world, worker, &others, jobs, prev_a) {
@@ -129,6 +131,9 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
         return Some(input);
     }
     if !berth_only {
+        if let Some(input) = ferry_work(world, worker, &others, jobs, prev_a) {
+            return Some(input);
+        }
         if let Some(input) = pier_work(world, worker, &others, jobs, reach, prev_a, press) {
             return Some(input);
         }
@@ -167,6 +172,47 @@ fn fitter_work(world: &World, worker: &Worker, others: &[Other], jobs: &[Job], p
     let needle = crate::repair::needle(fault, world.frame, tuning);
     let sure = in_band(needle, tuning.repair.band * 0.5);
     Some(if sure && !prev_a { Input { a: true, ..Input::NONE } } else { Input::NONE })
+}
+
+/// A car waiting at the foot of the ferry's ramp: to it, and Z to get in.
+fn ferry_work(world: &World, worker: &Worker, others: &[Other], jobs: &[Job], prev_a: bool) -> Option<Input> {
+    use crate::layout::ferry::RAMP_END;
+    if worker.hands != Hands::Empty || !jobs.contains(&Job::Ferry) || world.ferries.on_ramp().is_none() {
+        return None;
+    }
+    if world.ferries.free_bays().len() <= world.workers().iter().filter(|w| matches!(w.hands, Hands::Car { .. })).count() {
+        return None;
+    }
+    if nearer(others, worker, Job::Ferry, RAMP_END) {
+        return None;
+    }
+    if worker.pos.distance(RAMP_END) > world.tuning.ferry.reach - 4.0 {
+        return Some(walk_to(worker.pos, RAMP_END));
+    }
+    Some(if prev_a { Input::NONE } else { Input { a: true, ..Input::NONE } })
+}
+
+/// At the wheel: to a free bay, the k-th for the k-th car being driven,
+/// across above it and then straight down into it, nose in; Z once square.
+fn car_work(world: &World, worker: &Worker, car: u32, prev_a: bool) -> Input {
+    use crate::layout::ferry::BAYS;
+    let f = &world.ferries;
+    let Some(c) = f.cars.iter().find(|c| c.id == car) else { return Input::NONE };
+    let mut driven: Vec<u32> = f.cars.iter().filter(|c| c.spot == crate::ferry::Spot::Driven).map(|c| c.id).collect();
+    driven.sort_unstable();
+    let k = driven.iter().position(|&id| id == car).unwrap_or(0);
+    let free = f.free_bays();
+    let Some(&bay) = free.get(k).or(free.last()) else { return Input::NONE };
+    let at = BAYS[bay];
+    let off = at - c.pos;
+    if off.x.abs() <= 1.5 && off.y.abs() <= 2.0 {
+        return if prev_a { Input::NONE } else { Input { a: true, ..Input::NONE } };
+    }
+    let above = vec2(at.x, at.y - 16.0);
+    if off.x.abs() > THERE / 2.0 && c.pos.y <= above.y + 1.0 {
+        return walk_to(worker.pos, above);
+    }
+    walk_to(worker.pos, at)
 }
 
 /// A fire in the yard, here: to the cabinet for the extinguisher.
@@ -353,7 +399,7 @@ fn pier_work(
             }
             return Some(arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press));
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } => {}
     }
 
     if jobs.contains(&Job::Lines)

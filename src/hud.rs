@@ -221,6 +221,35 @@ fn stacker_hint(world: &World) -> String {
     "Nothing waiting. X: climb off.".to_string()
 }
 
+/// What to do next at the wheel of a car off the ferry, or by its ramp
+/// (M36).
+fn ferry_hint(world: &World) -> Option<String> {
+    use crate::layout::ferry::RAMP_END;
+    let w = &world.worker;
+    let f = &world.ferries;
+    if let Hands::Car { car } = w.hands {
+        let at = f.cars.iter().find(|c| c.id == car).map_or(w.pos, |c| c.pos);
+        let hint = if crate::ferry::bay_at(f, at, &world.tuning).is_some() {
+            "Z: park here."
+        } else if f.free_bays().is_empty() {
+            "The car park is full. Wait for one."
+        } else {
+            "Park it in a free bay, Z."
+        };
+        return Some(hint.to_string());
+    }
+    if w.hands != Hands::Empty || f.on_ramp().is_none() {
+        return None;
+    }
+    if w.near(RAMP_END, world.tuning.ferry.reach + 4.0) {
+        return Some("Z: drive the car off.".to_string());
+    }
+    if world.boat().is_none() && w.pos.x < crate::layout::SCREEN_W {
+        return Some("A car waits at the ferry ramp.".to_string());
+    }
+    None
+}
+
 /// What to do next on the bunker barge, or by its stair (M30).
 fn barge_hint(world: &World) -> Option<String> {
     use crate::bunker::{self, Bunker, STAIR};
@@ -723,8 +752,10 @@ fn mastery_columns(world: &World, x: f32, edge: f32, mut y: f32, d: &mut DrawLis
     let jobs = world.port.jobs();
     let half = jobs.len().div_ceil(2);
     let column = (edge - x) / 2.0;
+    // Nine rows a column, with the ferry, sit a pixel closer.
+    let pitch = if half > 8 { 8.0 } else { 9.0 };
     for (k, job) in jobs.iter().copied().enumerate() {
-        let at = vec2(x + column * (k / half) as f32, y + 9.0 * (k % half) as f32);
+        let at = vec2(x + column * (k / half) as f32, y + pitch * (k % half) as f32);
         let hired = world.crew.iter().any(|hand| hand.job == job);
         let name = if hired { pal::GREEN } else { pal::HULL_LIT };
         d.text(at, job.name(), name).tag("summary_job", job.index() as u32);
@@ -790,6 +821,9 @@ pub fn hint(world: &World) -> String {
         return "Z: next day. Enter: the port board.".to_string();
     }
     if let Some(hint) = barge_hint(world) {
+        return hint;
+    }
+    if let Some(hint) = ferry_hint(world) {
         return hint;
     }
     if let Some(hint) = pass_hint(world) {
@@ -858,7 +892,7 @@ pub fn hint(world: &World) -> String {
             }
             return format!("Take the {name} to the crew.");
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } => {}
     }
     for (i, line) in boat.lines.iter().enumerate() {
         match line.state {

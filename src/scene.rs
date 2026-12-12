@@ -100,6 +100,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     }
     tide_board(world, d);
+    let ferries = world.port.ferries() || !world.ferries.idle();
+    if ferries {
+        crate::ferry_scene::ground(world, d);
+        crate::ferry_scene::ferry(world, d);
+    }
     crate::dusk::draw_masts(world, d);
     let lift = world.tide() * world.tuning.tide.shift;
     for boat in &world.boats {
@@ -132,6 +137,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     }
     hose(world, d);
+    if ferries || !world.ferries.cars.is_empty() {
+        crate::ferry_scene::cars(world, d);
+    }
     if quay {
         quay_scene::forklift(world, d);
     }
@@ -504,7 +512,7 @@ fn crane_driver(world: &World, d: &mut DrawList) {
 /// A worker on the pier: you in a yellow hard hat, a hire in white and red.
 /// On the forklift they sit in its cab.
 fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut DrawList) {
-    if w.hands == Hands::Crane {
+    if matches!(w.hands, Hands::Crane | Hands::Car { .. }) {
         return;
     }
     if w.hands == Hands::Stacker {

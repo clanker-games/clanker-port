@@ -84,6 +84,7 @@ bunker = [3, 9, 18]    # ships fuelled from the barge without a bump
 fitter = [2, 5, 10]    # cranes fixed with no part wasted
 clerk = [6, 15, 30]    # passes checked rightly
 fire = [1, 3, 6]        # yard fires put out before half burnt
+ferry = [4, 12, 24]     # cars parked square in their bay off the ferry
 
 [crew]
 care_min = 0.55        # the least careful hand on offer
@@ -132,6 +133,8 @@ bunker_cost = 5000     # the bunker barge and its mooring: ships alongside buy f
 bunker_days = 2
 checks_cost = 3000     # staff for the gate house: trucks show passes to check
 checks_days = 1
+ferry_cost = 5000      # a ramp at the pier's west end and a car park: a car ferry calls
+ferry_days = 2
 lights_days = 1
 
 [coaster]
@@ -414,3 +417,28 @@ douse = 3.0            # seconds of spraying to put it out
 loss = 300             # charged for a box lost
 reach = 12.0           # how near the cabinet to take the extinguisher
 spray_reach = 20.0     # how near the box to spray it
+
+# The car ferry (M36). Once its ramp is built, a ferry calls at `times` of
+# the day. Its cars roll onto the ramp one at a time: Z at the ramp's foot
+# gets in, the arrows drive, Z in a free bay parks it.
+[ferry]
+times = [0.25, 0.6]
+cars_min = 3
+cars_max = 5
+speed = 30.0           # pixels a second, coming and going
+ramp = 1.0             # seconds to lower the ramp
+roll = 2.5             # seconds between one car and the next
+wait = 60.0            # seconds docked before its crew drives the rest off
+quick = 35.0           # cleared within this, it pays the bonus
+fee = 60               # paid as it leaves
+quick_bonus = 40
+pay = 15               # each car parked
+tip = 5                # and a neat one: square in the bay
+reach = 12.0           # how near the ramp's foot to get in
+bay_x = 7.0            # how near a bay's middle to park in it
+bay_y = 9.0
+clean_x = 2.5          # and for a neat one
+clean_y = 3.5
+drive = 60.0           # a car's speed, pixels a second
+stay_min = 40.0        # seconds a parked car waits for its owner
+stay_max = 80.0

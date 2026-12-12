@@ -56,10 +56,13 @@ pub enum Project {
     Lights,
     /// The gate house staffed: trucks show a pass at the barrier (M33).
     Checks,
+    /// A ramp at the pier's west end: a car ferry calls and its cars are
+    /// driven off and parked (M36).
+    Ferry,
 }
 
 impl Project {
-    pub const ALL: [Project; 18] = [
+    pub const ALL: [Project; 19] = [
         Project::Quay,
         Project::Dredge,
         Project::Berth,
@@ -69,6 +72,7 @@ impl Project {
         Project::Rail,
         Project::Warehouse,
         Project::Bunker,
+        Project::Ferry,
         Project::Basin,
         Project::Neo,
         Project::East,
@@ -106,6 +110,7 @@ impl Project {
             Project::Store => "Big warehouse",
             Project::Lights => "Floodlights",
             Project::Bunker => "Bunker barge",
+            Project::Ferry => "Ferry ramp",
         }
     }
 
@@ -129,6 +134,7 @@ impl Project {
             Project::Lights => tuning.build.lights_cost,
             Project::Bunker => tuning.build.bunker_cost,
             Project::Checks => tuning.build.checks_cost,
+            Project::Ferry => tuning.build.ferry_cost,
         }
     }
 
@@ -153,6 +159,7 @@ impl Project {
             Project::Lights => "Work goes on longer after dark.",
             Project::Bunker => "Ships alongside can buy fuel.",
             Project::Checks => "Trucks show passes; check them.",
+            Project::Ferry => "A car ferry calls twice a day.",
         }
     }
 
@@ -176,6 +183,7 @@ impl Project {
             Project::Lights => tuning.build.lights_days,
             Project::Bunker => tuning.build.bunker_days,
             Project::Checks => tuning.build.checks_days,
+            Project::Ferry => tuning.build.ferry_days,
         }
     }
 }
@@ -239,6 +247,9 @@ pub struct Port {
     /// Pass checks at the truck gate (M33).
     #[serde(default)]
     pub checks: Build,
+    /// The ferry ramp (M36).
+    #[serde(default)]
+    pub ferry: Build,
     /// Goals met so far, in order (M35).
     #[serde(default)]
     pub goals: u32,
@@ -274,6 +285,7 @@ impl Port {
             Project::Lights => self.lights,
             Project::Bunker => self.bunker,
             Project::Checks => self.checks,
+            Project::Ferry => self.ferry,
         }
     }
 
@@ -297,6 +309,7 @@ impl Port {
             Project::Lights => &mut self.lights,
             Project::Bunker => &mut self.bunker,
             Project::Checks => &mut self.checks,
+            Project::Ferry => &mut self.ferry,
         }
     }
 
@@ -380,6 +393,11 @@ impl Port {
     }
 
     /// The bunker barge is in the water, and ships come to the box berth.
+    /// The car ferry calls: its ramp is built (M36).
+    pub fn ferries(&self) -> bool {
+        self.ferry == Build::Done
+    }
+
     pub fn bunkers(&self) -> bool {
         self.feeders() && self.bunker == Build::Done
     }
@@ -410,6 +428,7 @@ impl Port {
                 Job::Fitter => self.terminal_open(),
                 Job::Clerk => self.checks(),
                 Job::Fire => self.terminal_open(),
+                Job::Ferry => self.ferries(),
             })
             .collect()
     }
@@ -432,6 +451,7 @@ impl Port {
             Build::Not if project == Project::Trains && self.rail == Build::Not => Some("Build the railhead first."),
             Build::Not if project == Project::Store && self.warehouse == Build::Not => Some("Build the warehouse first."),
             Build::Not if project == Project::Bunker && self.deep == Build::Not => Some("Dredge to 9 m first."),
+            Build::Not if project == Project::Ferry && self.quay == Build::Not => Some("Build the quay first."),
             Build::Not if project == Project::Lights && self.quay == Build::Not => Some("Build the quay first."),
             Build::Not if project == Project::Neo && self.basin == Build::Not => Some("Dredge to 12 m first."),
             Build::Not if project == Project::East && self.basin == Build::Not => Some("Dredge to 12 m first."),

@@ -59,6 +59,14 @@ pub struct DayStats {
     pub fires: u32,
     #[serde(default)]
     pub burnt: u32,
+    /// Cars parked off the ferry, cars its own crew drove off, and ferries
+    /// that called and left (M36).
+    #[serde(default)]
+    pub cars: u32,
+    #[serde(default)]
+    pub cars_lost: u32,
+    #[serde(default)]
+    pub ferries: u32,
     /// Paid for building.
     pub built: i64,
     /// The mastery levels reached today.

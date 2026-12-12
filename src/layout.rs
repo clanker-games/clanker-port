@@ -293,6 +293,35 @@ pub mod gate {
     pub const WAGON_PITCH: f32 = 28.0;
 }
 
+/// The car ferry's ramp at the pier's west end, and the car park its cars
+/// are driven to (M36). The ferry comes down from the north, stern first,
+/// and lies with its stern on the ramp.
+pub mod ferry {
+    use super::at;
+    use engine::prelude::*;
+
+    /// Where the ferry comes in from and goes back to, and where it lies.
+    pub const START: Vec2 = Vec2 { x: 30.0, y: -60.0 };
+    pub const DOCK: Vec2 = Vec2 { x: 30.0, y: 62.0 };
+    /// Its hull's size, across and along.
+    pub const BEAM: f32 = 26.0;
+    pub const LENGTH: f32 = 72.0;
+    /// The foot of the ramp, where each car waits for a driver.
+    pub const RAMP_END: Vec2 = Vec2 { x: 30.0, y: 114.0 };
+    /// The middle of each bay in the car park.
+    pub const BAYS: [Vec2; 6] = [
+        at(92.0, 150.0),
+        at(106.0, 150.0),
+        at(120.0, 150.0),
+        at(134.0, 150.0),
+        at(148.0, 150.0),
+        at(162.0, 150.0),
+    ];
+    /// A bay's lines, across and along.
+    pub const BAY_W: f32 = 12.0;
+    pub const BAY_H: f32 = 18.0;
+}
+
 /// The east berth, once built: a second deep berth cut into the channel's
 /// south side, laid out exactly as the box berth is, `DX` further east. Its
 /// crane, lane, yard and tractor keep the box berth's coordinates in their
