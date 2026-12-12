@@ -230,6 +230,13 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Checks: `tests/full_port.rs`, 2 tests: the start is a working morning with everything built, offers made and ships due, and a whole day there played alone still pays.
 - Picture: `shots-m26/full_port.png`.
 
+### M27, the board's Day tab: done
+
+- At the grown port the evening summary lists twelve jobs and keeps only two rows of figures; its code spoke of a Day tab that did not exist. The port board now has it, after Build: the day so far, or at its end, in full. Boats served and lost; coasters, pallets in the yard and trucked from the warehouse once the quay is open; ships worked and lost and boxes in the yard once the box berth is; boxes out by road and rail once the gate is; earned, wages, building; mishaps when there were any; and the port's stars.
+- Read only: the rows have no buttons. Left and right still turn the tabs, now four.
+- Checks: `tests/board.rs` turns through four tabs, checks every tab's hint fits, and adds a test of the Day tab's rows at the pier alone and at the full port, each column clear of the next.
+- Picture: `shots-m27/day-tab.png`.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

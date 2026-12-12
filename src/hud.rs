@@ -544,7 +544,7 @@ fn summary(world: &World, d: &mut DrawList) {
     let jobs = world.port.jobs().len();
     let ten = jobs > 9;
     let mut rows = if jobs > 10 {
-        // Eleven jobs: the pallets and boxes are on the board's day tab.
+        // Eleven jobs: the pallets and boxes are on the board's Day tab.
         vec![
             ("Boats served, lost", format!("{}, {}", s.served, s.lost)),
             ("Earned, wages", format!("${}, -${}", s.earned, s.wages)),
@@ -579,7 +579,7 @@ fn summary(world: &World, d: &mut DrawList) {
         }
     }
     if jobs > 11 {
-        // Twelve jobs, with the gate: the rest is on the board's day tab.
+        // Twelve jobs, with the gate: the rest is on the board's Day tab.
     } else if s.built > 0 {
         rows.push(("Building", format!("-${}", s.built)));
     } else if s.damaged > 0 {

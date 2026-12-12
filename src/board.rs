@@ -26,16 +26,20 @@ pub enum Tab {
     Ships,
     Crew,
     Build,
+    /// The day's figures in full (M27), which the evening summary has no
+    /// room for once the port has many jobs.
+    Day,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 3] = [Tab::Ships, Tab::Crew, Tab::Build];
+    pub const ALL: [Tab; 4] = [Tab::Ships, Tab::Crew, Tab::Build, Tab::Day];
 
     pub fn name(self) -> &'static str {
         match self {
             Tab::Ships => "Ships",
             Tab::Crew => "Crew",
             Tab::Build => "Build",
+            Tab::Day => "Day",
         }
     }
 
@@ -185,6 +189,7 @@ pub fn rows(world: &World, tab: Tab) -> Vec<Row> {
         Tab::Ships => ships(world),
         Tab::Crew => crew_rows(world),
         Tab::Build => build_rows(world),
+        Tab::Day => day_rows(world),
     }
 }
 
@@ -499,6 +504,53 @@ fn crew_row(world: &World, job: Job, east: bool) -> Row {
     Row { cells, label, act, detail }
 }
 
+/// The day's figures, so far or at its end: the boats, and the coasters,
+/// ships, pallets and boxes once the port works them, the money, and the
+/// port's name. Nothing to press.
+fn day_rows(world: &World) -> Vec<Row> {
+    let s = &world.day.stats;
+    let port = &world.port;
+    let row = |label: &str, middle: String, right: String, detail: &str| Row {
+        // The middle column sits further right than on the other tabs, past
+        // the longest label.
+        cells: vec![(8.0, label.to_string(), pal::YARD_LIT), (82.0, middle, pal::HULL_LIT), (186.0, right, pal::HULL_LIT)],
+        label: String::new(),
+        act: None,
+        detail: detail.to_string(),
+    };
+    let mut out = vec![row("Boats", format!("served {}", s.served), format!("lost {}", s.lost), "Fishing boats at the pier.")];
+    if port.quay_open() || s.coasters > 0 {
+        out.push(row("Coasters", format!("worked {}", s.coasters), String::new(), "Coasters at the small quay."));
+        let out_by = if port.build(Project::Warehouse) == Build::Done { format!("trucked {}", s.warehoused) } else { String::new() };
+        out.push(row("Pallets", format!("in yard {}", s.pallets), out_by, "Pallets set down; out by truck."));
+    }
+    let ships = s.log.iter().filter(|l| l.feeder);
+    let (paid, lost) = ships.fold((0, 0), |(p, l), ship| if ship.paid.is_some() { (p + 1, l) } else { (p, l + 1) });
+    if port.terminal_open() || paid + lost > 0 {
+        out.push(row("Ships", format!("worked {paid}"), format!("lost {lost}"), "Feeders and big ships."));
+        out.push(row("Boxes", format!("in yard {}", s.boxes), String::new(), "Boxes set in their rows."));
+    }
+    if port.build(Project::Gate) == Build::Done || s.trucked + s.railed > 0 {
+        out.push(row("Out", format!("road {}", s.trucked), format!("rail {}", s.railed), "Boxes away by truck and train."));
+    }
+    out.push(row("Earned", format!("${}", s.earned), String::new(), "Paid for the day's work."));
+    out.push(row("Wages", format!("-${}", s.wages), String::new(), "Paid to the crew at day's end."));
+    if s.built > 0 {
+        out.push(row("Building", format!("-${}", s.built), String::new(), "Spent on the Build tab today."));
+    }
+    if s.damaged > 0 || s.spilled > 0 || s.parted > 0 {
+        out.push(row(
+            "Mishaps",
+            format!("damaged {}", s.damaged),
+            format!("spilled {} L", s.spilled),
+            &format!("Lines parted: {}.", s.parted),
+        ));
+    }
+    let stars = crate::reputation::stars(port.reputation.0);
+    out.push(row("Name", format!("{stars} star{}", if stars == 1 { "" } else { "s" }), String::new(), "What skippers and lines say."));
+    out
+}
+
 /// Each project: its cost, how long it takes, and the build button.
 fn build_rows(world: &World) -> Vec<Row> {
     let tuning = &world.tuning;
@@ -535,6 +587,7 @@ pub fn hint(board: &Board) -> String {
         Tab::Ships => "Z: call in or pick berth. X: close.",
         Tab::Crew => "Z: hire or let go. X: close.",
         Tab::Build => "Z: build. Left/right: tab. X: close.",
+        Tab::Day => "The day so far. Left/right: tab.",
     }
     .to_string()
 }

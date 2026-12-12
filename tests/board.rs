@@ -79,6 +79,9 @@ fn tabs_turn_with_the_keys_or_a_click_and_close_shuts_it() {
     assert_eq!(tab(&world), Tab::Build);
     press(&mut world, Input::NONE);
     press(&mut world, RIGHT);
+    assert_eq!(tab(&world), Tab::Day);
+    press(&mut world, Input::NONE);
+    press(&mut world, RIGHT);
     assert_eq!(tab(&world), Tab::Ships);
     click(&mut world, Target::Tab(Tab::Build));
     assert_eq!(tab(&world), Tab::Build);
@@ -236,7 +239,7 @@ fn the_board_draws_its_rows_and_the_cursor_is_drawn_over_it() {
 #[test]
 fn the_board_hints_fit_on_each_tab() {
     let mut world = at("board");
-    for _ in 0..3 {
+    for _ in 0..Tab::ALL.len() {
         let hint = port::hud::hint(&world);
         assert!(hint.len() <= 39, "{hint:?}");
         press(&mut world, RIGHT);
@@ -256,4 +259,38 @@ fn a_day_with_the_board_opened_in_it_still_saves_and_adds_up() {
     events.extend(play_until(&mut world, 60 * 60 * 8, port::autopilot::next_input, |w| !w.day.working()));
     check_saves(&world, &events);
     assert_eq!(world.ledger.money, world.day.stats.earned - world.day.stats.wages);
+}
+
+#[test]
+fn the_day_tab_lists_the_days_figures_as_the_port_grows() {
+    let mut world = at("board");
+    world.day.stats.served = 3;
+    world.day.stats.lost = 1;
+    world.day.stats.earned = 250;
+    let rows = board::rows(&world, Tab::Day);
+    let labels: Vec<&str> = rows.iter().map(|r| r.cells[0].1.as_str()).collect();
+    assert_eq!(labels, ["Boats", "Earned", "Wages", "Name"], "the pier alone");
+    assert_eq!(rows[0].cells[1].1, "served 3");
+    assert_eq!(rows[0].cells[2].1, "lost 1");
+    assert_eq!(rows[1].cells[1].1, "$250");
+    assert!(rows.iter().all(|r| r.act.is_none()), "nothing to press");
+
+    // The grown port has a row for each kind of work.
+    let mut full = at("full_port");
+    full.day.stats.railed = 4;
+    full.day.stats.built = 7000;
+    let rows = board::rows(&full, Tab::Day);
+    let labels: Vec<&str> = rows.iter().map(|r| r.cells[0].1.as_str()).collect();
+    for want in ["Boats", "Coasters", "Pallets", "Ships", "Boxes", "Out", "Earned", "Wages", "Building", "Name"] {
+        assert!(labels.contains(&want), "{want} in {labels:?}");
+    }
+    let out = rows.iter().find(|r| r.cells[0].1 == "Out").unwrap();
+    assert_eq!(out.cells[2].1, "rail 4");
+    for row in &rows {
+        assert!(row.detail.len() <= 39, "{}", row.detail);
+        // Each column clear of the next, at 8 px a letter.
+        assert!(8.0 + 8.0 * row.cells[0].1.len() as f32 <= row.cells[1].0 - 6.0, "{}", row.cells[0].1);
+        assert!(row.cells[1].0 + 8.0 * row.cells[1].1.len() as f32 <= row.cells[2].0 - 4.0, "{}", row.cells[1].1);
+    }
+    assert_eq!(rows.last().unwrap().cells[1].1, "5 stars");
 }
