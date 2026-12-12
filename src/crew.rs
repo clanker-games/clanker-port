@@ -38,6 +38,9 @@ pub struct Hand {
     /// Hired for the east berth's crane or tractor.
     #[serde(default)]
     pub east: bool,
+    /// Days they have worked here. Each one makes them a little steadier.
+    #[serde(default)]
+    pub days: u32,
 }
 
 /// A change of `a` a hire is slow to make: kept back `left` more steps, then
@@ -116,7 +119,7 @@ fn offer(name: String, job: Job, east: bool, rng: &mut Rng, tuning: &Tuning) -> 
     let crew = &tuning.crew;
     let care = rng.range_f32(crew.care_min, crew.care_max);
     let wage = crew.wage_base + (care * crew.wage_care as f32).round() as i64;
-    Hand { name, job, care, wage, east }
+    Hand { name, job, care, wage, east, days: 0 }
 }
 
 /// Whether a job can be hired for: mastered to the top.
@@ -158,6 +161,19 @@ pub fn fumble(hire: &mut Hire, wanted: Input, tuning: &Tuning) -> Input {
     }
     hire.prev_a = input.a;
     input
+}
+
+/// At the end of a day, each hand who worked it is a day older in the job
+/// and a little steadier, up to `care_top`. Their wage stays what was agreed.
+pub fn learn(crew: &mut [Hand], hires: &[Hire], tuning: &Tuning) {
+    for hand in crew.iter_mut() {
+        if hires.iter().any(|hire| hire.hand.name == hand.name && hire.hand.job == hand.job && hire.hand.east == hand.east) {
+            hand.days += 1;
+            if hand.care < tuning.crew.care_top {
+                hand.care = (hand.care + tuning.crew.learn).min(tuning.crew.care_top);
+            }
+        }
+    }
 }
 
 /// The day's wages of the hands who worked.

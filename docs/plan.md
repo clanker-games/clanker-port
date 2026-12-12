@@ -2,7 +2,7 @@
 
 ## Status (2026-12-12)
 
-M1 to M28 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 229 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M28 are on `main` in msholmesdev/clanker-port.
+M1 to M29 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 231 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M29 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -242,6 +242,14 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - With ten jobs or more the summary had dropped most of its figures to fit the mastery list. The list now goes in two columns, each job's name with its level as marks (green if it rose that day, the name green if the job is hired), so the figures stay: boats served and lost, earned and wages, pallets and boxes, boxes out by road and rail once the gate is built, building, and the weather's lines parted.
 - Checks: `tests/full_port.rs` plays the full port's day to its summary and checks every figure row is there and every job is listed once, inside the panel and above its buttons.
 - Picture: `shots-m28/summary.png`.
+
+### M29, hands who learn on the job: done
+
+- Until now a hand's care never changed, so letting one go for the next day's offer cost nothing. Now each day a hand works makes them a little steadier (care +1%, up to 97%), on the wage they were hired at. The Crew tab says how many days each has been here, and "as steady as any" once they reach the top.
+- Old saves load with every hand at 0 days.
+- Tuning: `[crew] learn` and `care_top`.
+- Checks: `tests/crew.rs`, 2 tests: care rises by `learn` each day worked up to `care_top` and the wage stays; a whole day worked to its summary counts for every hand, and the Crew tab says so in a line that fits.
+- Picture: `shots-m29/crew-tab.png`.
 
 ## Open questions
 

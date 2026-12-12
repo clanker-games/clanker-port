@@ -75,7 +75,7 @@ fn a_careful_hand_is_never_late_and_a_careless_one_often_is() {
 #[test]
 fn a_late_press_still_comes() {
     let tuning = Tuning::default();
-    let hand = Hand { name: "Test".into(), job: Job::Lines, care: 0.0, wage: 0, east: false };
+    let hand = Hand { name: "Test".into(), job: Job::Lines, care: 0.0, wage: 0, east: false, days: 0 };
     let mut hire: Hire = crew::turn_out(&[hand], 1).remove(0);
     hire.late = Some(crew::Late { a: true, left: 3 });
     let got: Vec<bool> = (0..5).map(|_| crew::fumble(&mut hire, Input::NONE, &tuning).a).collect();
@@ -153,4 +153,52 @@ fn step_in_and_the_hire_leaves_the_job_to_you() {
     assert_eq!(world.hires[fuel_hand].worker.hands, Hands::Empty);
     let worker: &Worker = &world.hires[fuel_hand].worker;
     assert!(worker.pos.distance(crew::home(Job::Fuel)) < 2.0, "{:?}", worker.pos);
+}
+
+#[test]
+fn hands_grow_steadier_for_each_day_they_work() {
+    let mut world = at("hiring");
+    let job = world.port.jobs()[0];
+    if !world.crew.iter().any(|h| h.job == job) {
+        world.crew.push(crew::candidate(job, world.day.number, &world.tuning));
+    }
+    let tuning = world.tuning.clone();
+    let start = world.crew.iter().find(|h| h.job == job).unwrap().care;
+    let hires = crew::turn_out(&world.crew, world.day.number);
+    crew::learn(&mut world.crew, &hires, &tuning);
+    let hand = world.crew.iter().find(|h| h.job == job).unwrap();
+    assert_eq!(hand.days, 1);
+    assert!((hand.care - (start + tuning.crew.learn).min(tuning.crew.care_top)).abs() < 1e-6);
+    let wage = hand.wage;
+    // A long time on: as steady as any, never perfect, on the same wage.
+    for _ in 0..100 {
+        crew::learn(&mut world.crew, &hires, &tuning);
+    }
+    let hand = world.crew.iter().find(|h| h.job == job).unwrap();
+    assert_eq!(hand.days, 101);
+    assert_eq!(hand.care, tuning.crew.care_top);
+    assert_eq!(hand.wage, wage);
+    // A hand who did not work that day does not learn from it.
+    let mut idle = world.crew.clone();
+    crew::learn(&mut idle, &[], &tuning);
+    assert_eq!(idle[0].days, world.crew[0].days);
+}
+
+#[test]
+fn a_whole_day_worked_counts_for_the_hands() {
+    let tuning = Tuning { start: "hired".to_string(), ..Tuning::default() };
+    let mut world = World::new(1, tuning);
+    let before = world.crew.clone();
+    assert!(!before.is_empty() && !world.hires.is_empty(), "hands at work");
+    let limit = port::day::Day::length(&world.tuning) * 3;
+    play_until(&mut world, limit, |_| Input::NONE, |w| matches!(w.day.stage, port::day::Stage::Summary { .. }));
+    for (was, now) in before.iter().zip(&world.crew) {
+        assert_eq!(now.days, was.days + 1, "{}", now.name);
+        assert!(now.care > was.care, "{} steadier", now.name);
+    }
+    // The Crew tab says how long each has been here.
+    let rows = port::board::rows(&world, port::board::Tab::Crew);
+    let said: Vec<&str> = rows.iter().map(|r| r.detail.as_str()).filter(|d| d.contains("1 day here")).collect();
+    assert_eq!(said.len(), world.crew.len(), "{said:?}");
+    assert!(said.iter().all(|d| d.len() <= 39), "{said:?}");
 }

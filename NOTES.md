@@ -53,6 +53,7 @@ v0.3, dated today, and commits nothing. -->
 - Rail haulage deals on the Ships tab, once the railhead is built: take one and put enough boxes on the trains each day for a few days for a bonus. A day short costs you.
 - A "full port" start: set `start = "full_port"` in tuning.toml to begin on a morning with everything built, to try the later parts of the game straight away.
 - A Day tab on the port board with all of the day's figures: boats, coasters, ships, pallets, boxes by road and rail, money and stars.
+- Hired hands grow steadier for every day they work, on the wage they were hired at; the Crew tab says how long each has been here.
 - At a grown port the evening summary keeps all of the day's figures and lists the jobs' mastery in two columns, with hired jobs in green.
 - At night every boat, coaster and ship shows its lights, so you can pick them out away from the floodlights.
 

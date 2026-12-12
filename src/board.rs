@@ -482,7 +482,14 @@ fn crew_row(world: &World, job: Job, east: bool) -> Row {
             ("Let go".to_string(), Some(hire), format!("{} starts tomorrow.", hand.name))
         }
         Some(hand) => {
-            let detail = format!("{}, care {}%, ${} a day.", hand.name, (hand.care * 100.0).round(), hand.wage);
+            let days = if hand.days == 1 { "1 day".to_string() } else { format!("{} days", hand.days) };
+            let detail = if hand.days == 0 {
+                format!("{}, care {}%, ${} a day.", hand.name, (hand.care * 100.0).round(), hand.wage)
+            } else if hand.care >= tuning.crew.care_top {
+                format!("{}, {days} here, as steady as any.", hand.name)
+            } else {
+                format!("{}, {days} here, steadier each day.", hand.name)
+            };
             ("Let go".to_string(), Some(hire), detail)
         }
         None if can => {

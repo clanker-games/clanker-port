@@ -162,6 +162,9 @@ pub struct CrewTuning {
     pub fumble: f32,
     pub late_min: f32,
     pub late_max: f32,
+    /// How much a hand's care rises for each day they work, up to `care_top`.
+    pub learn: f32,
+    pub care_top: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -1470,6 +1473,7 @@ impl World {
             self.day.stats.wages = wages;
             events.push(Event::WagesPaid { amount: wages });
         }
+        crew::learn(&mut self.crew, &self.hires, &self.tuning);
         if let Some(bonus) = self.port.contracts.evening(self.day.number) {
             self.ledger.money += bonus;
             self.day.stats.earned += bonus;

@@ -89,6 +89,8 @@ wage_care = 60         # this much more for a perfectly careful hand
 fumble = 0.6           # the chance a careless hand (care 0) is late to press or let go
 late_min = 0.15        # seconds late, at least
 late_max = 1.0         # and at most
+learn = 0.01           # a hand's care rises this much for each day they work
+care_top = 0.97        # up to this: nobody is perfect
 
 [build]
 quay_cost = 2500       # dollars for the small quay, right of the pier
