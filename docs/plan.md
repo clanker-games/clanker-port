@@ -6,7 +6,7 @@ M1 to M8 are done and tested headless; M8 added sound, reefers, customs, the Neo
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
-Next: M9 is not planned yet. A second deep berth (for the ULCV and real scheduling) is the natural next step once the game has been played in a window.
+Next: M9 to M11, below: a second deep berth, the harbor master's work, and a warehouse where trucks and trains take the cargo away. Matthew picked the harbor master work on 2026-12-12 and asked for the warehouse the same day.
 
 ## Milestones
 
@@ -89,6 +89,30 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Neo-Panamax: done. Dredge on to 15 m ($16000, three days, after 12 m) and every other big ship is a Neo-Panamax: a longer, deeper hull with ten bays of two or three boxes, berthed a little east so the tug's mooring stays clear, its bays closer together so all ten lie within the crane's rails. It answers the helm and the tug at three quarters of a Panamax's rate, comes earlier in the day, and pays $4400 in full. Alone you bring it in cleanly but clear only part of it before overtime; a full crew clears it all. `cargo sim run --set start=neo --input "$(cat out/neo.script)"` (after `cargo test`) is that day alone. Checks: `tests/neo.rs`. The ULCV waits for a second deep berth.
 - Scheduling: with one berth of each kind there is nothing to assign, so the harbor master's work stays as it is: the Ships tab calls a waiting ship in next, and each berth takes its ships in turn. Assigning ships and crews to berths comes with a second berth of the same kind.
 - Art pass: done. A sheet of every start was looked at; the Build tab's costs moved right so "Dredge to 15 m" no longer runs into its price. Nothing else looked wrong at 320 by 180.
+
+### M9, the east berth
+
+- A second deep berth, so there is something to manage. Build it on the board: "East berth" ($24,000, 4 days, after dredging to 12 m). It is cut into the channel's south side east of the box berth, with its own quay crane, lane, two yard rows and tractor, laid out like the box berth. The port runs on to 1600 px and the channel's mouth moves out east with it.
+- From then ships wait their turn at the outer anchorage off the mouth (off screen; the board lists them). Each day brings a big ship (a Panamax, or a Neo-Panamax on the days it would be one) and two feeders. Each goes to a free berth as soon as there is one, the box berth (west) first. Only one big ship moves in the channel at a time: one comes in once the last is alongside and none is leaving.
+- A ship at the east berth narrows the channel: a ship for the box berth has to pass it on the north side. Touching it costs what a bank does. A big ship leaving the box berth backs out north first, then runs out along the north side.
+- The crane and the tractor at each berth are their own: a second crane driver and a second trucker can be hired for the east berth (the Crew tab has a row for each). You work either berth; a hire works the berth they were hired for. The reefer tech and the inspector work both yards.
+- Checks: `tests/east.rs` (building it after 12 m, the wider port and an older save; the anchorage queue and dispatch to both berths; one big ship in the channel at a time; a big ship brought to the east berth by the pilot and the tug and unloaded there; passing a ship at the east berth, and touching it; leaving north first; your mounting and driving the east crane and tractor; east hands on the Crew tab; a day worked by a full crew of both berths on three seeds; the scene draws the east berth).
+
+### M10, the harbor master
+
+- The Ships tab is where the harbor master works: each ship at the outer anchorage has its berth (Auto, West or East) to pick, and any one can be called in next.
+- Ships are expected: each has a window, and one kept waiting at the anchorage past its window pays less for every minute more, so the order matters.
+- The Crew tab moves a crane driver or trucker to the other berth for the next day.
+- The ULCV, the largest container ship: dredge the east berth to 17 m and lengthen its crane rails ("Megaberth"). A ULCV is longer than a Neo-Panamax, has twelve bays and comes only to the east berth.
+- Checks: `tests/harbor.rs`.
+
+### M11, the warehouse and the railhead
+
+- Boxes and pallets no longer vanish from the yard. They leave by road or by rail, and getting them there is work.
+- A truck gate: 18-wheelers come in on a schedule for boxes marked for the road and wait at the yard row; the tractor or a reach stacker loads them.
+- A rail siding behind the yards ("Railhead"): a train calls at set times for boxes marked for rail. Boxes not on the wagons when it leaves wait for the next train, and fill the yard.
+- A warehouse by the small quay ("Warehouse"): the coasters' pallets go in by forklift, and trucks take them from its door. Without it a full yard turns ships away.
+- Checks: `tests/warehouse.rs`.
 
 ## Open questions
 
