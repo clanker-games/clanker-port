@@ -114,3 +114,97 @@ pub fn offer(day: u32, tuning: &Tuning) -> Contract {
     let days = (t.min_days + rng.index((t.max_days.saturating_sub(t.min_days) + 1) as usize) as u32).max(1);
     Contract { line, days, from: 0, to: 0, bonus: t.per_day * i64::from(days), forfeit: t.forfeit, on_time: 0 }
 }
+
+/// The rail freight firms that offer haulage deals (M24).
+pub const FIRMS: [&str; 5] = ["Northern Rail", "Iron Valley", "Midland Freight", "Coastway Rail", "Kestrel Haul"];
+
+/// A rail freight firm's haulage deal (M24), offered once the railhead is
+/// built: from tomorrow, put at least `boxes` on the trains each day for a
+/// few days, for a bonus paid at the end of the last of them. A day that
+/// rails fewer breaks it, and breaking it costs a forfeit.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Freight {
+    /// Which of `FIRMS`.
+    pub firm: usize,
+    pub days: u32,
+    /// Boxes to rail each day.
+    pub boxes: u32,
+    /// The first and last day it covers, once taken.
+    pub from: u32,
+    pub to: u32,
+    pub bonus: i64,
+    pub forfeit: i64,
+}
+
+impl Freight {
+    pub fn name(&self) -> &'static str {
+        FIRMS[self.firm % FIRMS.len()]
+    }
+
+    pub fn covers(&self, day: u32) -> bool {
+        (self.from..=self.to).contains(&day)
+    }
+}
+
+/// How a day's end went for a haulage deal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Haul {
+    /// Its last day, kept: the bonus.
+    Kept(i64),
+    /// Too few boxes railed: the forfeit.
+    Lost(i64),
+}
+
+/// The haulage deal on offer and running, kept from day to day.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Haulage {
+    pub offer: Option<Freight>,
+    pub running: Option<Freight>,
+    /// How the last one ended, until the next morning. `Settled`'s line is
+    /// the firm here.
+    pub settled: Option<Settled>,
+}
+
+impl Haulage {
+    /// Morning of day `day`: a fresh offer when none is running.
+    pub fn morning(&mut self, day: u32, tuning: &Tuning) {
+        self.settled = None;
+        self.offer = if self.running.is_none() { Some(freight_offer(day, tuning)) } else { None };
+    }
+
+    /// Takes the offer, from tomorrow. False if there is none to take.
+    pub fn take(&mut self, today: u32) -> bool {
+        if self.running.is_some() {
+            return false;
+        }
+        let Some(mut deal) = self.offer.take() else { return false };
+        deal.from = today + 1;
+        deal.to = today + deal.days;
+        self.running = Some(deal);
+        true
+    }
+
+    /// The end of day `day`, with `railed` boxes put on its trains.
+    pub fn evening(&mut self, day: u32, railed: u32) -> Option<Haul> {
+        let deal = self.running.as_ref().filter(|d| d.covers(day))?;
+        if railed < deal.boxes {
+            let deal = self.running.take()?;
+            self.settled = Some(Settled::Lost { line: deal.firm, forfeit: deal.forfeit });
+            return Some(Haul::Lost(deal.forfeit));
+        }
+        let deal = self.running.take_if(|d| d.to <= day)?;
+        self.settled = Some(Settled::Kept { line: deal.firm, bonus: deal.bonus });
+        Some(Haul::Kept(deal.bonus))
+    }
+}
+
+/// Day `day`'s haulage offer: the same for the same day.
+pub fn freight_offer(day: u32, tuning: &Tuning) -> Freight {
+    let t = &tuning.freight;
+    let mut rng = Rng::new(u64::from(day) * 4_256_233 + 91);
+    let firm = rng.index(FIRMS.len());
+    let days = (t.min_days + rng.index((t.max_days.saturating_sub(t.min_days) + 1) as usize) as u32).max(1);
+    let boxes = (t.min_boxes + rng.index((t.max_boxes.saturating_sub(t.min_boxes) + 1) as usize) as u32).max(1);
+    let bonus = t.per_box_day * i64::from(boxes * days);
+    Freight { firm, days, boxes, from: 0, to: 0, bonus, forfeit: t.forfeit }
+}

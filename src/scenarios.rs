@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 52] = [
+pub const NAMES: [&str; 53] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -79,6 +79,7 @@ pub const NAMES: [&str; 52] = [
     "dusk",
     "night_yard",
     "night_pier",
+    "freight",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -100,6 +101,13 @@ pub fn build(world: &mut World, name: &str) {
         "contract" => {
             build(world, "anchorage");
             world.port.contracts.offer = Some(crate::contracts::offer(world.day.number, &world.tuning));
+        }
+        // The railhead built and a rail freight firm's haulage deal on offer,
+        // the board open at the Ships tab.
+        "freight" => {
+            build(world, "rail");
+            world.port.haulage.offer = Some(crate::contracts::freight_offer(world.day.number, &world.tuning));
+            world.board = Some(Board::open(Tab::Ships));
         }
         // The boat's lines waiting on a windy day: a thrown line blows east.
         "pier_wind" => {
@@ -682,6 +690,7 @@ pub fn build(world: &mut World, name: &str) {
             | "foggy"
             | "contract"
             | "night_yard"
+            | "freight"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

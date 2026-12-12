@@ -49,7 +49,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::TruckArriving { .. } => "truck_horn",
         Event::TrainArriving { .. } | Event::TrainLeft { .. } => "train_horn",
         Event::Fog => "foghorn",
-        Event::ContractKept { .. } => "coin",
+        Event::ContractKept { .. } | Event::FreightKept { .. } => "coin",
         Event::Reputation { up: true, .. } => "coin",
         Event::PalletStored { .. } | Event::DockLoaded { .. } => "pallet_down",
         Event::DockTruckArriving { .. } => "truck_horn",

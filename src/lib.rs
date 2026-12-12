@@ -378,6 +378,20 @@ pub struct ContractTuning {
     pub max_days: u32,
 }
 
+/// Rail freight firms' haulage deals (M24): the boxes a day each asks, what
+/// each pays, and what breaking one costs.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FreightTuning {
+    /// Paid for each box asked of each day, at the end of the last.
+    pub per_box_day: i64,
+    pub forfeit: i64,
+    pub min_boxes: u32,
+    pub max_boxes: u32,
+    pub min_days: u32,
+    pub max_days: u32,
+}
+
 /// The port's reputation (M22): how fast it follows each day's service, and
 /// how much it changes the pier's traffic.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -604,6 +618,7 @@ pub struct Tuning {
     pub upgrade: UpgradeTuning,
     pub weather: WeatherTuning,
     pub contract: ContractTuning,
+    pub freight: FreightTuning,
     pub dusk: DuskTuning,
     pub reputation: ReputationTuning,
 }
@@ -667,6 +682,12 @@ pub enum Event {
     ContractLost { forfeit: i64 },
     /// A contract kept to its last day, and its bonus paid.
     ContractKept { bonus: i64 },
+    /// A rail freight firm's haulage deal taken, from tomorrow.
+    FreightTaken,
+    /// A haulage deal broken by a day with too few boxes railed.
+    FreightLost { forfeit: i64 },
+    /// A haulage deal kept to its last day, and its bonus paid.
+    FreightKept { bonus: i64 },
     /// The port's reputation went up or down to a new number of stars.
     Reputation { stars: u32, up: bool },
     DayEnded { day: u32, earned: i64 },
@@ -1450,6 +1471,18 @@ impl World {
             self.day.stats.earned += bonus;
             events.push(Event::ContractKept { bonus });
         }
+        match self.port.haulage.evening(self.day.number, self.day.stats.railed) {
+            Some(contracts::Haul::Kept(bonus)) => {
+                self.ledger.money += bonus;
+                self.day.stats.earned += bonus;
+                events.push(Event::FreightKept { bonus });
+            }
+            Some(contracts::Haul::Lost(forfeit)) => {
+                self.ledger.money -= forfeit;
+                events.push(Event::FreightLost { forfeit });
+            }
+            None => {}
+        }
         let was = self.port.reputation.0;
         let now = reputation::after_day(was, &self.day.stats, &self.tuning);
         self.port.reputation.0 = now;
@@ -1470,6 +1503,9 @@ impl World {
         self.port.morning(events);
         if self.port.east_open() {
             self.port.contracts.morning(number, &self.tuning);
+        }
+        if self.port.rail() {
+            self.port.haulage.morning(number, &self.tuning);
         }
         self.quay = Quay::for_day(number, &self.port, &self.tuning);
         self.terminal = Terminal::for_day(number, &self.port, &self.tuning);
@@ -1594,6 +1630,11 @@ impl World {
                     events.push(Event::ContractTaken);
                 }
             }
+            Act::TakeFreight => {
+                if self.port.haulage.take(self.day.number) {
+                    events.push(Event::FreightTaken);
+                }
+            }
             Act::Buy(project) => {
                 let before = self.ledger.money;
                 self.port.buy(project, &mut self.ledger.money, &self.tuning, events);
@@ -1656,6 +1697,12 @@ impl World {
                 Event::WarehouseFull => Some("The warehouse is full.".to_string()),
                 Event::ContractTaken => Some("From tomorrow: every ship on time.".to_string()),
                 Event::ContractLost { forfeit } => Some(format!("Contract lost. -${forfeit}")),
+                Event::FreightTaken => {
+                    let boxes = self.port.haulage.running.as_ref().map_or(0, |d| d.boxes);
+                    Some(format!("From tomorrow: {boxes} boxes a day by rail."))
+                }
+                Event::FreightLost { forfeit } => Some(format!("Too few boxes by rail. -${forfeit}")),
+                Event::FreightKept { bonus } => Some(format!("Haulage deal kept! +${bonus}")),
                 Event::DockTruckLeft { pallets: 1.., paid, .. } => Some(format!("Pallets off to town. +${paid}")),
                 Event::TrainLeft { boxes, paid, .. } => Some(format!("The train left with {boxes}. +${paid}")),
                 Event::PanamaxArriving { ship } => {

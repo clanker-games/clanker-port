@@ -224,6 +224,9 @@ pub struct Port {
     /// The shipping lines' contracts on offer and running (M18).
     #[serde(default)]
     pub contracts: crate::contracts::Contracts,
+    /// The rail freight firms' haulage deals on offer and running (M24).
+    #[serde(default)]
+    pub haulage: crate::contracts::Haulage,
 }
 
 impl Port {

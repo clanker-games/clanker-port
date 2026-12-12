@@ -77,6 +77,8 @@ pub enum Act {
     Buy(Project),
     /// Take the shipping line's contract on offer.
     Take,
+    /// Take the rail freight firm's haulage deal on offer.
+    TakeFreight,
 }
 
 /// One row of a tab: its text in columns, its button's label, what the button
@@ -197,6 +199,7 @@ fn ships(world: &World) -> Vec<Row> {
         vec![(8.0, kind.to_string(), pal::YARD_LIT), (70.0, name.to_string(), pal::HULL_LIT), (186.0, state, tone)]
     };
     out.extend(contract_row(world));
+    out.extend(freight_row(world));
     let first_boat = world.boats.iter().find(|b| b.phase == BoatPhase::Waiting).map(|b| b.id);
     for b in &world.boats {
         let (state, tone, detail) = match b.phase {
@@ -338,6 +341,39 @@ fn contract_row(world: &World) -> Option<Row> {
     let days = offer.days;
     let detail = format!("From tmrw, {days} day{} on time. Late -${}", if days == 1 { "" } else { "s" }, offer.forfeit);
     Some(Row { cells: cells(offer.name(), format!("+${}", offer.bonus), pal::HULL_LIT), label: "Take".to_string(), act: Some(Act::Take), detail })
+}
+
+/// The rail freight firm's haulage deal on offer, running, or just settled,
+/// under the line's contract once the railhead is built.
+fn freight_row(world: &World) -> Option<Row> {
+    use crate::contracts::{FIRMS, Settled};
+    let h = &world.port.haulage;
+    let cells = |name: &str, state: String, tone: Color| {
+        vec![(8.0, "Rail".to_string(), pal::YARD_LIT), (70.0, name.to_string(), pal::HULL_LIT), (186.0, state, tone)]
+    };
+    if let Some(run) = &h.running {
+        let day = world.day.number;
+        let (state, detail) = if day < run.from {
+            ("Tomorrow".to_string(), format!("{} by rail each day {} to {}: +${}", run.boxes, run.from, run.to, run.bonus))
+        } else {
+            (
+                format!("{} of {} today", world.day.stats.railed.min(run.boxes), run.boxes),
+                format!("Day {} of {}. To day {}: +${}", day + 1 - run.from, run.days, run.to, run.bonus),
+            )
+        };
+        return Some(Row { cells: cells(run.name(), state, pal::YELLOW), label: String::new(), act: None, detail });
+    }
+    if let Some(settled) = h.settled {
+        let (firm, state, tone, detail) = match settled {
+            Settled::Kept { line, bonus } => (line, format!("Kept +${bonus}"), pal::GREEN, "All days met: the bonus is paid.".to_string()),
+            Settled::Lost { line, forfeit } => (line, format!("Lost -${forfeit}"), pal::RED, "A day railed too few boxes.".to_string()),
+        };
+        return Some(Row { cells: cells(FIRMS[firm % FIRMS.len()], state, tone), label: String::new(), act: None, detail });
+    }
+    let offer = h.offer.as_ref()?;
+    let days = offer.days;
+    let detail = format!("{} by rail a day, {days} day{}. Short -${}", offer.boxes, if days == 1 { "" } else { "s" }, offer.forfeit);
+    Some(Row { cells: cells(offer.name(), format!("+${}", offer.bonus), pal::HULL_LIT), label: "Take".to_string(), act: Some(Act::TakeFreight), detail })
 }
 
 /// A waiting ship's button: Call in, or Next for the one that comes next

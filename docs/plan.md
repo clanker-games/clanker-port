@@ -208,6 +208,13 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Checks: `tests/dusk.rs` adds a test: no lights by day, the moored boat's masthead at closing, and two lights per box ship in the late yard, each with its bright lamp.
 - Pictures: `shots-m23/night_pier.png`, `shots-m23/night_yard.png`.
 
+### M24, rail haulage deals: done
+
+- Once the railhead is built, each morning with no deal running a rail freight firm offers one on the Ships tab, a "Rail" row under the line's contract: from tomorrow, put at least 2 to 4 boxes on the trains each day for 2 or 3 days, for $150 a box a day paid at the end of the last. A day that rails fewer breaks it for $600. Z takes it; the row then shows the day's boxes against the deal's.
+- Toasts: "From tomorrow: 4 boxes a day by rail.", "Too few boxes by rail. -$600", "Haulage deal kept! +$1800", with a coin when kept. Kept in the save; an older save starts with none.
+- Checks: `tests/freight.rs`, 5 tests: the offer, taking it from tomorrow, kept and lost; the Ships tab's row and Z; the last day's bonus and a short day's forfeit in play; none before the railhead. The 44-day run takes each deal offered: the early ones, with one berth's trains, are lost, and most are kept once the east berth is open.
+- Start: `freight` (the railhead with a deal on offer, the board open). Picture: `shots-m24/ships-tab.png`.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

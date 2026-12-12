@@ -50,6 +50,8 @@ v0.3, dated today, and commits nothing. -->
 - Your port's reputation in stars on the port board: serve every boat and ship and it rises, bringing more boats, an extra coaster at four stars and an extra feeder at five; turn them away and it falls.
 - Evening: the light goes late in the day and the port's lamps come on. Floodlights on the Build tab light the berths and give you twice as long to finish after closing.
 - Shipping-line contracts on the Ships tab, once the east berth is open: take one and send every ship in on time for the next few days for a bonus. A late ship costs you.
+- Rail haulage deals on the Ships tab, once the railhead is built: take one and put enough boxes on the trains each day for a few days for a bonus. A day short costs you.
+- At night every boat, coaster and ship shows its lights, so you can pick them out away from the floodlights.
 
 ## Interface
 

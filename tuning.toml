@@ -333,6 +333,14 @@ forfeit = 2000         # what breaking one costs
 min_days = 1           # the days a line's offer covers, from tomorrow
 max_days = 3
 
+[freight]
+per_box_day = 150      # a haulage deal pays this for each box it asks each day, at the end of its last
+forfeit = 600          # what breaking one costs
+min_boxes = 2          # boxes a day by rail that a firm's offer asks
+max_boxes = 4
+min_days = 2           # the days it covers, from tomorrow
+max_days = 3
+
 [dusk]
 from = 0.7             # the share of the working day after which the light starts to go
 dusk_color = "#f0c4a0" # the light at closing

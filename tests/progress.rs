@@ -15,7 +15,7 @@ use port::{Tuning, World};
 
 /// What the owner does each evening: hire each mastered job nobody does
 /// yet, while the money covers a few days' wages, take a shipping line's
-/// contract when one is offered, then start the next project in the board's
+/// contract and a rail freight firm's haulage deal when offered, then start the next project in the board's
 /// order once it can be paid for with a little left.
 fn evening(world: &mut World, log: &mut Vec<String>) {
     let tuning = world.tuning.clone();
@@ -45,6 +45,15 @@ fn evening(world: &mut World, log: &mut Vec<String>) {
     let today = world.day.number;
     if world.port.contracts.take(today) {
         log.push("take contract".to_string());
+    }
+    // The same for the rail freight firms' haulage deals.
+    match world.port.haulage.settled {
+        Some(Settled::Kept { bonus, .. }) => log.push(format!("freight kept +${bonus}")),
+        Some(Settled::Lost { forfeit, .. }) => log.push(format!("freight lost -${forfeit}")),
+        None => {}
+    }
+    if world.port.haulage.take(today) {
+        log.push("take freight".to_string());
     }
     if Project::ALL.iter().any(|p| matches!(world.port.build(*p), Build::Building { .. })) {
         return;
