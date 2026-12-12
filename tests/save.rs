@@ -37,7 +37,7 @@ fn only_the_end_of_a_day_saves() {
 
 #[test]
 fn a_save_of_day_zero_is_refused() {
-    let kept = Kept { day: 0, money: 10, mastery: Default::default() };
+    let kept = Kept { day: 0, money: 10, mastery: Default::default(), crew: Vec::new() };
     assert!(World::load(1, Tuning::default(), &Save::of(&kept)).is_err());
 }
 

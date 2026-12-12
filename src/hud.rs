@@ -117,8 +117,9 @@ fn gauges(world: &World, d: &mut DrawList) {
             }
         }
     }
-    if fuel::at_fuel_point(&world.worker, boat, &world.tuning) || boat.filling {
-        let at = world.worker.pos + vec2(8.0, -16.0);
+    let filler = world.nozzle_holder().filter(|w| fuel::at_fuel_point(w, boat, &world.tuning));
+    if let Some(w) = filler {
+        let at = w.pos + vec2(8.0, -16.0);
         let full = boat.tank_full;
         let bar = Rect::new(at.x, at.y, 5.0, 22.0);
         d.rect(bar, pal::INK).tag("hud", 3);
@@ -130,49 +131,69 @@ fn gauges(world: &World, d: &mut DrawList) {
     }
 }
 
-/// The end of the day: what it came to, and the mastery of each job.
+/// The end of the day: what it came to, the mastery of each job, and who is
+/// hired for it. Up and down pick a job, X hires for it or lets the hand go.
 fn summary(world: &World, d: &mut DrawList) {
-    let panel = Rect::new(40.0, 14.0, 240.0, 152.0);
-    d.rect(Rect::new(0.0, 0.0, W, H), pal::INK).blend(Blend::Darker).tag("hud", 6);
+    let Stage::Summary { pick, .. } = world.day.stage else { return };
+    let panel = Rect::new(40.0, 14.0, 240.0, 162.0);
+    d.rect(Rect::new(0.0, 11.0, W, H - 11.0), pal::INK).blend(Blend::Darker).tag("hud", 6);
     d.rect(panel, pal::INK).tag("hud", 6);
     d.rect_outline(panel, pal::PLANK_LIT).tag("hud", 6);
     let s = &world.day.stats;
     let x = panel.x + 12.0;
+    let edge = panel.right() - 12.0;
     let mut y = panel.y + 8.0;
     d.text(vec2(x, y), format!("END OF DAY {}", world.day.number), pal::YELLOW).tag("hud", 6);
-    y += 16.0;
+    y += 14.0;
     let rows = [
         ("Boats served", s.served.to_string()),
         ("Boats lost", s.lost.to_string()),
         ("Earned", format!("${}", s.earned)),
+        ("Wages", format!("-${}", s.wages)),
         ("Spilled", format!("{} L", s.spilled)),
         ("Lines parted", s.parted.to_string()),
     ];
     for (label, value) in rows {
         d.text(vec2(x, y), label, pal::HULL_LIT).tag("hud", 6);
-        d.text(vec2(panel.right() - 12.0 - 8.0 * value.len() as f32, y), &value, pal::HULL_LIT)
-            .tag("hud", 6);
+        d.text(vec2(edge - 8.0 * value.len() as f32, y), &value, pal::HULL_LIT).tag("hud", 6);
         y += 10.0;
     }
-    y += 6.0;
+    y += 2.0;
     d.text(vec2(x, y), "MASTERY", pal::YELLOW).tag("hud", 6);
+    d.text(vec2(edge - 8.0 * 5.0, y), "HIRED", pal::YELLOW).tag("hud", 6);
     y += 12.0;
-    for job in Job::ALL {
+    for (k, job) in Job::ALL.into_iter().enumerate() {
         let level = world.mastery.level(job, &world.tuning);
         let up = s.mastered.iter().any(|(j, _)| *j == job);
         let color = if up { pal::GREEN } else { pal::HULL_LIT };
+        if k == pick {
+            d.text(vec2(x - 9.0, y), ">", pal::YELLOW).tag("hud", 7);
+        }
         d.text(vec2(x, y), job.name(), color).tag("hud", 6);
         d.text(vec2(x + 80.0, y), stars(level), pal::YELLOW).tag("hud", 6);
-        let (done, next) = world.mastery.progress(job, &world.tuning);
-        let count = match next {
-            Some(next) => format!("{done}/{next}"),
-            None => "TOP".to_string(),
+        let (right, tone) = match world.crew.iter().find(|hand| hand.job == job) {
+            Some(hand) => (hand.name.clone(), pal::GREEN),
+            None => match world.mastery.progress(job, &world.tuning) {
+                (done, Some(next)) => (format!("{done}/{next}"), pal::YARD_LIT),
+                (_, None) => ("-".to_string(), pal::YARD_LIT),
+            },
         };
-        d.text(vec2(panel.right() - 12.0 - 8.0 * count.len() as f32, y), &count, pal::YARD_LIT)
-            .tag("hud", 6);
+        d.text(vec2(edge - 8.0 * right.len() as f32, y), &right, tone).tag("hud", 6);
         y += 10.0;
     }
-    let next = format!("Z: start day {}", world.day.number + 1);
+    y += 4.0;
+    let job = Job::ALL[pick];
+    let hired = world.crew.iter().find(|hand| hand.job == job);
+    let offer = crate::crew::candidate(job, world.day.number, &world.tuning);
+    let (about, keys) = match hired {
+        Some(hand) => (format!("{}: ${} a day", hand.name, hand.wage), "X: let go"),
+        None if crate::crew::can_hire(world.mastery.level(job, &world.tuning)) => {
+            (format!("{}, care {}%, ${}/day", offer.name, (offer.care * 100.0).round(), offer.wage), "X: hire")
+        }
+        None => (format!("Master {} to hire.", job.name()), ""),
+    };
+    d.text(vec2(x, y), &about, pal::HULL_LIT).tag("hud", 7);
+    let next = format!("{keys}{}Z: day {}", if keys.is_empty() { "" } else { "  " }, world.day.number + 1);
     d.text(vec2(x, panel.bottom() - 14.0), &next, pal::GREEN).tag("hud", 6);
 }
 
@@ -185,7 +206,7 @@ pub fn stars(level: u8) -> String {
 /// The next thing to do, in a line of at most 39 characters.
 pub fn hint(world: &World) -> String {
     if let Stage::Summary { .. } = world.day.stage {
-        return format!("Z: start day {}.", world.day.number + 1);
+        return format!("Up/down: a job. Z: start day {}.", world.day.number + 1);
     }
     let Some(boat) = world.boat() else {
         if let Some(coming) = world.boats.iter().find(|b| b.phase == Phase::Arriving) {

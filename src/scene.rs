@@ -7,7 +7,7 @@ use engine::prelude::*;
 use crate::boat::{Boat, LineState, Phase};
 use crate::layout::{BINS, BOLLARDS, FUEL_POINT, FUEL_SPOT, HANDOFF, PUMP, QUAY_BOTTOM, QUAY_EDGE, SHED, TIDE_BOARD};
 use crate::stores::Item;
-use crate::worker::Hands;
+use crate::worker::{Hands, Worker};
 use crate::{World, seconds};
 
 /// The palette's colors that code draws with, by their keys in palette.txt.
@@ -211,7 +211,11 @@ fn lines(world: &World, boat: &Boat, lift: f32, d: &mut DrawList) {
                 Some(from + (to - from) * t - vec2(0.0, lift))
             }
             LineState::OnQuay { at } => Some(at),
-            LineState::Carried => Some(world.worker.pos - vec2(0.0, 5.0)),
+            LineState::Carried => world
+                .workers()
+                .into_iter()
+                .find(|w| w.hands == Hands::Line { line: i })
+                .map(|w| w.pos - vec2(0.0, 5.0)),
             LineState::Wrapping { .. } | LineState::Fast => Some(BOLLARDS[i]),
         };
         if let Some(end) = end {
@@ -233,8 +237,8 @@ fn lines(world: &World, boat: &Boat, lift: f32, d: &mut DrawList) {
 /// The hose from the pump, to the worker's hand or back on its hook.
 fn hose(world: &World, d: &mut DrawList) {
     let hook = PUMP + vec2(5.0, -6.0);
-    if world.worker.hands == Hands::Nozzle {
-        let hand = world.worker.pos + vec2(if world.worker.facing_left { -4.0 } else { 4.0 }, -5.0);
+    if let Some(w) = world.nozzle_holder() {
+        let hand = w.pos + vec2(if w.facing_left { -4.0 } else { 4.0 }, -5.0);
         // The hose sags a little between pump and hand.
         let mid = (hook + hand) * 0.5 + vec2(0.0, 6.0);
         d.line(hook, mid, pal::INK).tag("hose", 0);
@@ -252,7 +256,14 @@ fn hose(world: &World, d: &mut DrawList) {
 }
 
 fn worker(world: &World, d: &mut DrawList) {
-    let w = &world.worker;
+    for (k, hire) in world.hires.iter().enumerate() {
+        figure(&hire.worker, "hire", "hire", k as u32, d);
+    }
+    figure(&world.worker, "worker", "worker", 0, d);
+}
+
+/// A worker on the pier: you in a yellow hard hat, a hire in white and red.
+fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut DrawList) {
     let busy = matches!(w.hands, Hands::Line { .. } | Hands::Item { .. });
     let frame = if w.walked > 0 {
         [1, 2, 1, 0][(w.walked / 8 % 4) as usize]
@@ -263,7 +274,7 @@ fn worker(world: &World, d: &mut DrawList) {
     };
     // A shadow under the feet, then the figure.
     d.rect(Rect::new(w.pos.x - 3.0, w.pos.y - 1.0, 7.0, 2.0), pal::INK).blend(Blend::Darker);
-    d.sprite("worker", w.pos).frame(frame).flip_x(w.facing_left).tag("worker", 0);
+    d.sprite(sprite, w.pos).frame(frame).flip_x(w.facing_left).tag(tag, id);
     if let Hands::Item { item } = w.hands {
         draw_item(item, w.pos - vec2(0.0, 14.0), d);
     }

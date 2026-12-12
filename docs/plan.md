@@ -2,11 +2,11 @@
 
 ## Status (2026-12-12)
 
-M2 is done and tested headless: 61 tests pass and `cargo lint` is clean. A whole day plays in `cargo sim` (`cargo sim run --input "$(cat out/day.script)" --sheet every:1000`): the autopilot serves 10 boats, loses none, earns $1,678 and reaches level 1 in all three jobs. M1 and M2 are on `main` in msholmesdev/clanker-port.
+M3 is done and tested headless: 70 tests pass and `cargo lint` is clean. `cargo sim run --set start=hired --frames 3200 --sheet every:200` shows three hires working the pier while you stand still. M1, M2 and M3 are on `main` in msholmesdev/clanker-port.
 
-Not checked yet: playing either in the window with `cargo play` (only headless runs were possible where they were built), how the controls feel at full speed, and whether a day of 4 minutes is too busy or too slow for a person rather than the autopilot. No sound yet.
+Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, and whether hires feel worth their wage. No sound yet.
 
-Next: M3.
+Next: M4.
 
 ## Milestones
 
@@ -31,10 +31,14 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Mastery: Linesman, Fuel and Chandler, 0 to 3 stars from clean work (lines caught and wrapped without a slip, fills without a spill, stores with no wrong offer).
 - Checks: `tests/day.rs` (schedule, queue order, patience, closing, summary, the whole day as a script ends the same), `tests/stores.rs`, `tests/tide.rs` (taut, ease, part, a tended day parts nothing), `tests/mastery.rs` (levels, only clean work, not level 2 in one day), `tests/save.rs` (the day's end saves the next morning; the per-step save check passes).
 
-### M3, the first hire
+### M3, the first hire: done
 
 - Mastery 3 in a job opens hiring for it. A hire walks the pier and does the job by the same rules, with a care rating that sets how often they slip or spill.
-- Checks: a pier with a hired linesman and fuel attendant serves a day alone; a careless hire costs money the way you would.
+- Built: at the end of a day, the summary lists each job with its stars and who is hired. Up and down pick a job; X hires the one person on offer for it (a name, a care rating and a day wage, the same for the same day) if the job is at 3 stars, or lets the hand go. Hires turn out the next morning in white hats and red vests.
+- A hire works their job by the autopilot's plan and the same job rules as you. Care sets how often they are late to press or to let go: a late press slips a wrap or misses a catch, a late let-go spills. Wages are paid at the end of each day.
+- Step in: a hire leaves a task to anyone already on it, and to you once you stand within 24 px of it. Only one worker holds the nozzle.
+- Past closing (30 s), a moored boat stops waiting for fuel and stores, so a day always ends once its lines are cast off.
+- Checks: `tests/crew.rs` (a pier of hires serves every boat of a day with you standing still; careless hands earn less on the same days; care 1 is never late; a late press still comes; hiring only at 3 stars; letting go; the offer is fixed per day; the save keeps the crew; stepping in).
 
 ### M4, the small quay
 

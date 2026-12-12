@@ -40,6 +40,15 @@ impl Job {
         }
     }
 
+    /// The hand you hire for it.
+    pub fn hand_name(self) -> &'static str {
+        match self {
+            Job::Lines => "Linesman",
+            Job::Fuel => "Fuel hand",
+            Job::Stores => "Chandler",
+        }
+    }
+
     /// The clean jobs each level takes, in total.
     pub fn levels(self, tuning: &Tuning) -> [u32; 3] {
         match self {

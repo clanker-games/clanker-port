@@ -98,3 +98,10 @@ pub fn keep_script(name: &str, text: &str) {
     let _ = std::fs::create_dir_all(&out);
     let _ = std::fs::write(out.join(name), text);
 }
+
+/// The engine's per-step save check, on a step's events.
+pub fn check_saves(world: &World, events: &[Event]) {
+    if let Err(problem) = engine::prelude::check_saves::<World>(world, events) {
+        panic!("{problem:?}");
+    }
+}

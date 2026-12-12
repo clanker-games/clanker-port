@@ -3,12 +3,14 @@
 //! tank, hand up its stores, cast it off, get paid. Clean work earns mastery.
 //!
 //! `step` calls each system in a fixed order: the day's clock and arrivals, the
-//! boats' motion and pay, the worker's walk, the tide on the lines, then the
-//! jobs: mooring, stores, fuel. `draw` draws the world, then the HUD.
+//! boats' motion and pay, the tide on the lines, then each worker in turn (you
+//! first, then your hires): their walk and their jobs, mooring, stores, fuel.
+//! `draw` draws the world, then the HUD.
 //! docs/design.md is the whole game, docs/plan.md the milestones and status.
 
 pub mod autopilot;
 pub mod boat;
+pub mod crew;
 pub mod day;
 pub mod economy;
 pub mod fuel;
@@ -25,6 +27,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use boat::{Boat, LineState, Phase};
+use crew::{Hand, Hire};
 use day::{Day, Stage};
 use economy::Ledger;
 use mastery::{Job, Mastery};
@@ -103,6 +106,7 @@ pub struct DayTuning {
     pub patience: f32,
     pub start_hour: u32,
     pub end_hour: u32,
+    pub overtime: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -121,6 +125,18 @@ pub struct StoresTuning {
     pub two_chance: f32,
     pub price: [i64; 3],
     pub pace: [f32; 3],
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CrewTuning {
+    pub care_min: f32,
+    pub care_max: f32,
+    pub wage_base: i64,
+    pub wage_care: i64,
+    pub fumble: f32,
+    pub late_min: f32,
+    pub late_max: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -146,6 +162,7 @@ pub struct Tuning {
     pub tide: TideTuning,
     pub stores: StoresTuning,
     pub mastery: MasteryTuning,
+    pub crew: CrewTuning,
 }
 
 impl Default for Tuning {
@@ -195,6 +212,9 @@ pub enum Event {
     MasteryUp { job: Job, level: u8 },
     DayStarted { day: u32 },
     DayEnded { day: u32, earned: i64 },
+    Hired { job: Job },
+    Fired { job: Job },
+    WagesPaid { amount: i64 },
 }
 
 /// What the game keeps between launches: the day to play next, the money and
@@ -204,6 +224,16 @@ pub struct Kept {
     pub day: u32,
     pub money: i64,
     pub mastery: Mastery,
+    /// The hands hired, who turn out each morning.
+    #[serde(default)]
+    pub crew: Vec<Hand>,
+}
+
+/// Who acts: you, or a hire by index.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Who {
+    You,
+    Hire(usize),
 }
 
 /// A short message over the pier, for `left` more steps.
@@ -227,6 +257,9 @@ pub struct World {
     pub boats: Vec<Boat>,
     pub ledger: Ledger,
     pub mastery: Mastery,
+    /// The hands hired, and those at work today.
+    pub crew: Vec<Hand>,
+    pub hires: Vec<Hire>,
     pub toast: Option<Toast>,
     /// The input of the last step, for `newly_pressed`.
     pub prev_input: Input,
@@ -246,6 +279,8 @@ impl World {
             boats: Vec::new(),
             ledger: Ledger::default(),
             mastery: Mastery::default(),
+            crew: Vec::new(),
+            hires: Vec::new(),
             toast: None,
             prev_input: Input::NONE,
             tuning,
@@ -278,12 +313,44 @@ impl World {
             Stage::Working => self.day.number,
             Stage::Summary { .. } => self.day.number + 1,
         };
-        Kept { day, money: self.ledger.money, mastery: self.mastery.clone() }
+        Kept { day, money: self.ledger.money, mastery: self.mastery.clone(), crew: self.crew.clone() }
+    }
+
+    /// Everyone on the pier: you first, then the hires in order.
+    pub fn workers(&self) -> Vec<&Worker> {
+        let mut all = vec![&self.worker];
+        all.extend(self.hires.iter().map(|hire| &hire.worker));
+        all
+    }
+
+    /// Everyone on the pier with the jobs they do, and whether it is you.
+    pub fn crews(&self) -> Vec<(&Worker, &[Job], bool)> {
+        let mut all: Vec<(&Worker, &[Job], bool)> = vec![(&self.worker, &Job::ALL, true)];
+        all.extend(self.hires.iter().map(|hire| (&hire.worker, std::slice::from_ref(&hire.hand.job), false)));
+        all
+    }
+
+    /// Who holds the nozzle, if anyone.
+    pub fn nozzle_holder(&self) -> Option<&Worker> {
+        self.workers().into_iter().find(|w| w.hands == Hands::Nozzle)
+    }
+
+    /// Hires the hand on offer for `job` today, or lets the one hired go.
+    pub fn toggle_hire(&mut self, job: Job, events: &mut Vec<Event>) {
+        if let Some(k) = self.crew.iter().position(|hand| hand.job == job) {
+            self.crew.remove(k);
+            events.push(Event::Fired { job });
+        } else if crew::can_hire(self.mastery.level(job, &self.tuning)) {
+            self.crew.push(crew::candidate(job, self.day.number, &self.tuning));
+            self.crew.sort_by_key(|hand| hand.job.index());
+            events.push(Event::Hired { job });
+        }
     }
 
     /// A step of the working day.
     fn work(&mut self, input: &Input, newly: Input, events: &mut Vec<Event>) {
         let closing = self.day.closing(&self.tuning);
+        let overtime = self.day.clock >= Day::length(&self.tuning) + seconds(self.tuning.day.overtime);
         self.day.clock += 1;
         for _ in 0..day::due(&mut self.day) {
             boat::arrive(&mut self.boats, &mut self.ids, &mut self.rng, &self.tuning, events);
@@ -296,6 +363,7 @@ impl World {
             &mut self.day.stats,
             self.frame,
             closing,
+            overtime,
             &self.tuning,
             events,
         );
@@ -307,16 +375,68 @@ impl World {
 
         let tide = self.tide();
         let berth = self.berth();
-        worker::step(&mut self.worker, berth.map(|i| &self.boats[i]), input, &self.tuning);
         if let Some(i) = berth {
             mooring::fly(&mut self.boats[i], events);
             mooring::strain(&mut self.boats[i], tide, &self.tuning, events);
         }
 
+        // Each hire's input is what a good hand at their job would do, now
+        // and then late by their care.
+        let wanted: Vec<Input> = self
+            .hires
+            .iter()
+            .map(|hire| {
+                autopilot::drive(self, &hire.worker, hire.prev_a, &[hire.hand.job], crew::home(hire.hand.job))
+            })
+            .collect();
+        let mut hire_inputs = Vec::with_capacity(wanted.len());
+        for (k, want) in wanted.into_iter().enumerate() {
+            let was = self.hires[k].prev_a;
+            let input = crew::fumble(&mut self.hires[k], want, &self.tuning);
+            let newly = Input { a: input.a && !was, b: input.b, ..Input::NONE };
+            hire_inputs.push((input, newly));
+        }
+
+        let mut holding = None;
+        self.act(Who::You, input, newly, tide, events, &mut holding);
+        for (k, (input, newly)) in hire_inputs.iter().enumerate() {
+            self.act(Who::Hire(k), input, *newly, tide, events, &mut holding);
+        }
+        if let Some(i) = berth {
+            let holder = self.nozzle_holder().cloned();
+            match holder {
+                Some(worker) => fuel::pump(&worker, &mut self.boats[i], holding.unwrap_or(false), &self.tuning, events),
+                None => fuel::pump(&self.worker, &mut self.boats[i], false, &self.tuning, events),
+            }
+        }
+
+        if closing && self.boats.is_empty() {
+            self.end_day(events);
+        }
+    }
+
+    /// One worker's step: their walk, then their presses for each job in turn.
+    /// Records the `a` of whoever holds the nozzle in `holding`, for the pump.
+    fn act(
+        &mut self,
+        who: Who,
+        input: &Input,
+        newly: Input,
+        tide: f32,
+        events: &mut Vec<Event>,
+        holding: &mut Option<bool>,
+    ) {
+        let berth = self.berth();
+        let nozzle_free = self.nozzle_holder().is_none();
+        let worker = match who {
+            Who::You => &mut self.worker,
+            Who::Hire(k) => &mut self.hires[k].worker,
+        };
+        worker::step(worker, berth.map(|i| &self.boats[i]), input, &self.tuning);
         let mut used = false;
         if let Some(i) = berth {
             used = mooring::press(
-                &mut self.worker,
+                worker,
                 &mut self.boats[i],
                 newly.a,
                 newly.b,
@@ -329,30 +449,36 @@ impl World {
         }
         if !used {
             let boat = berth.map(|i| &mut self.boats[i]);
-            used = stores::press(&mut self.worker, boat, newly.a, newly.b, events);
+            used = stores::press(worker, boat, newly.a, newly.b, events);
         }
-        if !used {
-            fuel::press(&mut self.worker, newly.a, newly.b, events);
+        if !used && (nozzle_free || worker.hands == Hands::Nozzle) {
+            fuel::press(worker, newly.a, newly.b, events);
         }
-        if let Some(i) = berth {
-            fuel::pump(&self.worker, &mut self.boats[i], input.a, &self.tuning, events);
-        }
-
-        if closing && self.boats.is_empty() {
-            self.end_day(events);
+        if worker.hands == Hands::Nozzle {
+            *holding = Some(input.a);
         }
     }
 
-    /// The last boat has gone after closing: hang up what is held, show the
-    /// summary, and save.
+    /// The last boat has gone after closing: hang up what is held, pay the
+    /// hands, show the summary, and save.
     fn end_day(&mut self, events: &mut Vec<Event>) {
-        match self.worker.hands {
-            Hands::Nozzle => events.push(Event::NozzleHung),
-            Hands::Item { item } => events.push(Event::ItemReturned { item }),
-            _ => {}
+        let mut all: Vec<&mut Worker> = vec![&mut self.worker];
+        all.extend(self.hires.iter_mut().map(|hire| &mut hire.worker));
+        for worker in all {
+            match worker.hands {
+                Hands::Nozzle => events.push(Event::NozzleHung),
+                Hands::Item { item } => events.push(Event::ItemReturned { item }),
+                _ => {}
+            }
+            worker.hands = Hands::Empty;
         }
-        self.worker.hands = Hands::Empty;
-        self.day.stage = Stage::Summary { since: 0 };
+        let wages = crew::wages(&self.hires);
+        if wages > 0 {
+            self.ledger.money -= wages;
+            self.day.stats.wages = wages;
+            events.push(Event::WagesPaid { amount: wages });
+        }
+        self.day.stage = Stage::Summary { since: 0, pick: 0 };
         events.push(Event::DayEnded { day: self.day.number, earned: self.day.stats.earned });
     }
 
@@ -360,6 +486,7 @@ impl World {
     fn start_day(&mut self, number: u32, events: &mut Vec<Event>) {
         self.day = Day::new(number, &mut self.rng, &self.tuning);
         self.worker = Worker::at(layout::WORKER_START);
+        self.hires = crew::turn_out(&self.crew, number);
         events.push(Event::DayStarted { day: number });
     }
 
@@ -378,6 +505,8 @@ impl World {
                 Event::WrongItem { .. } => Some("They didn't order that.".to_string()),
                 Event::MasteryUp { job, level } => Some(format!("{} mastery {level}!", job.name())),
                 Event::DayStarted { day } => Some(format!("Day {day}. Boats are due.")),
+                Event::Hired { job } => Some(format!("Hired a {}.", job.hand_name().to_lowercase())),
+                Event::Fired { job } => Some(format!("Let the {} go.", job.hand_name().to_lowercase())),
                 _ => continue,
             };
         }
@@ -419,8 +548,19 @@ impl Game for World {
         let newly = input.newly_pressed(&self.prev_input);
         match self.day.stage {
             Stage::Working => self.work(input, newly, events),
-            Stage::Summary { since } => {
-                self.day.stage = Stage::Summary { since: since + 1 };
+            Stage::Summary { since, pick } => {
+                let rows = Job::ALL.len();
+                let pick = if newly.up {
+                    (pick + rows - 1) % rows
+                } else if newly.down {
+                    (pick + 1) % rows
+                } else {
+                    pick
+                };
+                self.day.stage = Stage::Summary { since: since + 1, pick };
+                if since >= seconds(1.0) && newly.b {
+                    self.toggle_hire(Job::ALL[pick], events);
+                }
                 if since >= seconds(1.0) && (newly.a || newly.start) {
                     self.start_day(self.day.number + 1, events);
                 }
@@ -442,14 +582,23 @@ impl Game for World {
     }
 
     fn check_invariants(&self) -> Result<(), String> {
-        let w = &self.worker;
         let walk = layout::WALK;
-        if w.pos.x < walk.x - 0.01
-            || w.pos.x > walk.right() + 0.01
-            || w.pos.y < walk.y - 0.01
-            || w.pos.y > walk.bottom() + 0.01
-        {
-            return Err(format!("the worker is off the quay at {:.1},{:.1}", w.pos.x, w.pos.y));
+        let workers = self.workers();
+        for (k, w) in workers.iter().enumerate() {
+            if w.pos.x < walk.x - 0.01
+                || w.pos.x > walk.right() + 0.01
+                || w.pos.y < walk.y - 0.01
+                || w.pos.y > walk.bottom() + 0.01
+            {
+                return Err(format!("worker {k} is off the quay at {:.1},{:.1}", w.pos.x, w.pos.y));
+            }
+        }
+        let nozzles = workers.iter().filter(|w| w.hands == Hands::Nozzle).count();
+        if nozzles > 1 {
+            return Err(format!("{nozzles} workers hold the one nozzle"));
+        }
+        if self.hires.len() != self.crew.len() && self.day.working() {
+            return Err(format!("{} hands hired and {} at work", self.crew.len(), self.hires.len()));
         }
         let taking = self
             .boats
@@ -460,10 +609,12 @@ impl Game for World {
             return Err(format!("{taking} boats are at or coming into the one berth"));
         }
         let berth = self.berth();
-        if berth.is_none()
-            && let Hands::Line { line } = w.hands
-        {
-            return Err(format!("the worker holds line {line} with no boat at the berth"));
+        for w in &workers {
+            if berth.is_none()
+                && let Hands::Line { line } = w.hands
+            {
+                return Err(format!("a worker holds line {line} with no boat at the berth"));
+            }
         }
         for (k, boat) in self.boats.iter().enumerate() {
             if boat.tank > boat.tank_full + 0.001 || boat.tank < 0.0 {
@@ -473,13 +624,11 @@ impl Game for World {
                 ));
             }
             for (i, line) in boat.lines.iter().enumerate() {
-                let held = berth == Some(k) && w.hands == Hands::Line { line: i };
+                let holders =
+                    workers.iter().filter(|w| berth == Some(k) && w.hands == Hands::Line { line: i }).count();
                 let in_hand = matches!(line.state, LineState::Carried | LineState::Wrapping { .. });
-                if held != in_hand {
-                    return Err(format!(
-                        "boat {} line {i} is {:?} but the worker's hands are {:?}",
-                        boat.id, line.state, w.hands
-                    ));
+                if holders != usize::from(in_hand) {
+                    return Err(format!("boat {} line {i} is {:?} and {holders} workers hold it", boat.id, line.state));
                 }
             }
             if boat.phase == Phase::Departing
@@ -522,6 +671,8 @@ impl Game for World {
         let mut world = World::morning(seed, tuning, kept.day);
         world.ledger.money = kept.money;
         world.mastery = kept.mastery;
+        world.crew = kept.crew;
+        world.hires = crew::turn_out(&world.crew, world.day.number);
         Ok(world)
     }
 }

@@ -45,6 +45,50 @@ pose stride 0 8 body 0 5 head 0 1
 pose pass 0 8 body 0 4 head 0 0
 pose stand 0 8 arms_up 0 4 head 0 0
 
+# A hire: a white hard hat and a red vest, so you can tell them from you.
+sprite hire
+origin 4 11
+shade topleft
+outline ramp k
+
+part head
+..wwww..
+.wwwwww.
+..sssks.
+..ssss..
+
+part body
+..rrrr..
+.rrrrrr.
+.srrrrs.
+..bbbb..
+
+part arms_up
+.s....s.
+.rrrrrr.
+.rrrrrr.
+..bbbb..
+
+part stand
+..b..b..
+..b..b..
+.kk..kk.
+
+part stride
+.bb..bb.
+.b....b.
+kk....kk
+
+part pass
+...bb...
+...bb...
+..kkk...
+
+pose stand 0 8 body 0 4 head 0 0
+pose stride 0 8 body 0 5 head 0 1
+pose pass 0 8 body 0 4 head 0 0
+pose stand 0 8 arms_up 0 4 head 0 0
+
 # A deckhand on the boat in red oilskins, seen from above: frame 0 waits,
 # frame 1 throws.
 sprite crew

@@ -17,6 +17,8 @@ v0.3, dated today, and commits nothing. -->
 - The tide rises and falls. Ease a taut line before it parts.
 - Earn up to three stars in each job by doing it cleanly.
 - The game saves at the end of each day, with a summary of how it went.
+- Master a job to three stars and hire someone for it from the day's summary. Hires work beside you, paid by the day; a careless one slips and spills.
+- Step up to a job a hire is doing and they leave it to you.
 
 ## Interface
 

@@ -156,3 +156,8 @@ See docs/plan.md for the status. In short:
 | Do the stores run out? (M2) | No, the bins are endless; X anywhere puts an item back |
 | How fast does mastery come? (M2) | Lines 10/30/60, fuel and stores 5/14/28 clean jobs: level 1 on the first day, level 3 after about a week |
 | When does the game save? (M2) | At the end of each day; loading starts the next morning |
+| Where do you hire before the port board exists? (M3) | On the day's summary: one person on offer per job each day, X to hire or let go |
+| Do hires have a speed as well as care and wage? (M3) | Not yet: care and wage only; speed and experience can come with the board |
+| How do you take over a task from a hire? (M3) | Stand within 24 px of it, or already hold it; the hire goes back to their place |
+| Does a hire's clean work count toward your mastery? (M3) | Yes, for now: the port's mastery, not only yours (only matters for jobs not yet at 3) |
+| What if wages take money below zero? (M3) | Allowed; no game over, as the money question above says |

@@ -28,7 +28,8 @@ fn every_start_draws_the_pier_the_worker_and_the_hud() {
         assert!(list.tagged("hud").count() >= 2, "{start}");
         let boats = list.tagged("boat").count();
         assert_eq!(boats, world.boats.len(), "{start}");
-        assert_eq!(boats == 0, matches!(start, "pier" | "summary"), "{start}");
+        assert_eq!(boats == 0, matches!(start, "pier" | "summary" | "hiring" | "hired" | "careless"), "{start}");
+        assert_eq!(list.tagged("hire").count(), world.hires.len(), "{start}");
         // The frame renders, and its top-left is the HUD's dark bar.
         let frame = render(&world, Overlay::Off);
         assert_eq!(frame.pixel(0, 0), port::scene::pal::INK, "{start}");

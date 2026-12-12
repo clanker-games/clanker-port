@@ -2,7 +2,7 @@
 
 # Where the game starts: "pier" (the morning of day 1), or a scenario of
 # src/scenarios.rs: "lines_waiting", "moored", "fueled", "stores_order",
-# "taut", "two_waiting", "closing", "summary".
+# "taut", "two_waiting", "closing", "summary", "hiring", "hired", "careless".
 start = "pier"
 bg_color = "#202838"
 
@@ -53,6 +53,7 @@ last_at = 0.8          # the share of the day after which no boat is due
 patience = 50.0        # seconds a boat waits at anchor before it gives up
 start_hour = 6         # the port's clock at opening
 end_hour = 18          # and at closing
+overtime = 30.0        # seconds past closing a moored boat still waits for fuel and stores
 
 [tide]
 period = 180.0         # seconds from high water to high water
@@ -70,3 +71,12 @@ pace = [0.7, 1.0, 0.8] # the share of walking speed carrying each
 lines = [10, 30, 60]   # clean lines for mastery 1, 2 and 3
 fuel = [5, 14, 28]     # clean fills
 stores = [5, 14, 28]   # stores handed up with no wrong item
+
+[crew]
+care_min = 0.55        # the least careful hand on offer
+care_max = 0.95        # and the most
+wage_base = 30         # dollars a day, plus
+wage_care = 60         # this much more for a perfectly careful hand
+fumble = 0.6           # the chance a careless hand (care 0) is late to press or let go
+late_min = 0.15        # seconds late, at least
+late_max = 1.0         # and at most

@@ -1,8 +1,9 @@
 //! A worker who knows the pier's jobs: the input a good hand would give next.
 //!
-//! The tests play whole days with it, and a hire (M3) works by the same plan,
-//! limited to the jobs they were hired for, so the job rules judge a hire
-//! exactly as they judge you.
+//! The tests play whole days with it, and a hire works by the same plan,
+//! limited to the job they were hired for, so the job rules judge a hire
+//! exactly as they judge you. A worker leaves a task to anyone already on it,
+//! or nearer to it: step in, and a hire steps out.
 
 use engine::prelude::*;
 
@@ -22,7 +23,7 @@ const THERE: f32 = 1.5;
 
 /// The player's input for the next step: every job, and the summary passed.
 pub fn next_input(world: &World) -> Input {
-    if let Stage::Summary { since } = world.day.stage {
+    if let Stage::Summary { since, .. } = world.day.stage {
         let ready = since > seconds(1.0) && !world.prev_input.a;
         return if ready { Input { a: true, ..Input::NONE } } else { Input::NONE };
     }
@@ -38,6 +39,12 @@ pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: V
         if prev_a { towards } else { Input { a: true, ..towards } }
     };
     let reach = tuning.worker.reach - 2.0;
+    let others: Vec<Other> = world
+        .crews()
+        .into_iter()
+        .filter(|(other, _, _)| !std::ptr::eq(*other, worker))
+        .map(|(worker, jobs, you)| Other { worker, jobs, you })
+        .collect();
     let Some(boat) = world.boat() else {
         return match worker.hands {
             Hands::Nozzle => arrive(worker.pos, PUMP, PUMP_REACH - 2.0, press),
@@ -83,25 +90,35 @@ pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: V
     }
 
     if jobs.contains(&Job::Lines)
-        && let Some(input) = lines_work(world, worker, boat, reach, press)
+        && let Some(input) = lines_work(world, worker, &others, boat, reach, press)
     {
         return input;
     }
     if !boat.moored() {
         return walk_to(worker.pos, home);
     }
-    if jobs.contains(&Job::Fuel) && boat.needs_fuel() {
+    let nozzle_free = others.iter().all(|other| other.worker.hands != Hands::Nozzle);
+    if jobs.contains(&Job::Fuel) && boat.needs_fuel() && nozzle_free && !boat.settled {
         return arrive(worker.pos, PUMP, PUMP_REACH - 2.0, press);
     }
-    if jobs.contains(&Job::Stores)
-        && let Some(item) = boat.stores_left().first().copied()
-    {
-        return arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press);
+    if jobs.contains(&Job::Stores) && !boat.settled {
+        // The stores still wanted that nobody else is carrying.
+        let mut left = boat.stores_left();
+        for other in &others {
+            if let Hands::Item { item } = other.worker.hands
+                && let Some(k) = left.iter().position(|wanted| *wanted == item)
+            {
+                left.remove(k);
+            }
+        }
+        if let Some(item) = left.first().copied() {
+            return arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press);
+        }
     }
     if jobs.contains(&Job::Lines) && boat.ready_to_go() {
         // Cast off: once one line is free the boat is no longer moored.
         for (i, line) in boat.lines.iter().enumerate() {
-            if line.state == LineState::Fast {
+            if line.state == LineState::Fast && !nearer(&others, worker, Job::Lines, BOLLARDS[i]) {
                 return arrive(worker.pos, BOLLARDS[i], reach, press);
             }
         }
@@ -114,6 +131,7 @@ pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: V
 fn lines_work(
     world: &World,
     worker: &Worker,
+    others: &[Other],
     boat: &Boat,
     reach: f32,
     press: impl Fn(Input) -> Input + Copy,
@@ -121,6 +139,7 @@ fn lines_work(
     let tuning = &world.tuning;
     for (i, line) in boat.lines.iter().enumerate() {
         match line.state {
+            LineState::Thrown { to, .. } | LineState::OnQuay { at: to } if nearer(others, worker, Job::Lines, to) => {}
             LineState::Thrown { to, left } => {
                 // Stand where it comes down and catch it at the last moment.
                 if worker.pos.distance(to) > THERE {
@@ -135,24 +154,50 @@ fn lines_work(
             LineState::OnQuay { at } => return Some(arrive(worker.pos, at, reach, press)),
             LineState::Aboard if boat.phase == Phase::AtBerth => {
                 let spot = quay_below(boat.line_origin(i));
+                if nearer(others, worker, Job::Lines, spot) {
+                    continue;
+                }
                 return Some(arrive(worker.pos, spot, mooring::CALL_REACH - 4.0, press));
             }
             _ => {}
         }
     }
     for (i, bollard) in BOLLARDS.iter().enumerate() {
-        if mooring::taut(boat, i) {
+        if mooring::taut(boat, i) && !nearer(others, worker, Job::Lines, *bollard) {
             return Some(arrive(worker.pos, *bollard, reach, press));
         }
     }
     if boat.ready_to_go() && boat.lines.iter().any(|line| line.state == LineState::Released) {
         for (i, line) in boat.lines.iter().enumerate() {
-            if line.state == LineState::Fast {
+            if line.state == LineState::Fast && !nearer(others, worker, Job::Lines, BOLLARDS[i]) {
                 return Some(arrive(worker.pos, BOLLARDS[i], reach, press));
             }
         }
     }
     None
+}
+
+/// Another worker on the pier, and the jobs they do.
+struct Other<'a> {
+    worker: &'a Worker,
+    jobs: &'a [Job],
+    you: bool,
+}
+
+/// How near a task you stand to take it over from a hire.
+pub const STEP_IN: f32 = 24.0;
+
+/// Someone else free for `job` is nearer `point`, so it is theirs. You count
+/// only once you stand at it: a hire carries on while you are elsewhere.
+fn nearer(others: &[Other], worker: &Worker, job: Job, point: Vec2) -> bool {
+    let mine = worker.pos.distance(point);
+    others.iter().any(|other| {
+        let theirs = other.worker.pos.distance(point);
+        other.worker.hands == Hands::Empty
+            && other.jobs.contains(&job)
+            && theirs < mine
+            && (!other.you || theirs <= STEP_IN)
+    })
 }
 
 /// Walk to `target`; once within `reach`, press `a`.

@@ -1,19 +1,32 @@
 //! The starts that tests and `sim` begin from, named by the tuning's `start`.
 //!
 //! `cargo sim run --set start=moored --shot end` shows one. Each clears the
-//! day's schedule, so no other boat comes in unless the scenario says so.
+//! day's schedule, so no other boat comes in unless the scenario says so:
+//! "hired" and "careless" keep a whole day's boats, for the hands to work.
 
 use engine::prelude::*;
 
-use crate::World;
+use crate::mastery::Job;
+use crate::{World, crew, day, seconds};
 use crate::boat::{self, Boat, LineState, Phase};
 use crate::day::{Day, Stage};
 use crate::layout::{ANCHORAGE, BERTH, BOLLARDS, PUMP, quay_below};
 use crate::stores::Item;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 8] =
-    ["lines_waiting", "moored", "fueled", "stores_order", "taut", "two_waiting", "closing", "summary"];
+pub const NAMES: [&str; 11] = [
+    "lines_waiting",
+    "moored",
+    "fueled",
+    "stores_order",
+    "taut",
+    "two_waiting",
+    "closing",
+    "summary",
+    "hiring",
+    "hired",
+    "careless",
+];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
 pub fn build(world: &mut World, name: &str) {
@@ -83,11 +96,31 @@ pub fn build(world: &mut World, name: &str) {
             world.day.stats.lost = 1;
             world.day.stats.earned = 412;
             world.ledger.money = 412;
-            world.day.stage = Stage::Summary { since: 0 };
+            world.day.stage = Stage::Summary { since: 0, pick: 0 };
+        }
+        "hiring" => {
+            world.mastery.done[Job::Lines.index()] = world.tuning.mastery.lines[2];
+            world.mastery.done[Job::Fuel.index()] = world.tuning.mastery.fuel[1];
+            world.day.clock = Day::length(&world.tuning);
+            world.day.stage = Stage::Summary { since: seconds(1.0), pick: 0 };
+        }
+        // A whole day with a hand at every job, and the boats due as usual.
+        "hired" | "careless" => {
+            world.day.schedule = day::plan(&mut world.rng, &world.tuning);
+            for job in Job::ALL {
+                world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
+                let mut hand = crew::candidate(job, 1, &world.tuning);
+                if name == "careless" {
+                    hand.care = 0.1;
+                }
+                world.crew.push(hand);
+            }
+            world.hires = crew::turn_out(&world.crew, world.day.number);
         }
         other => panic!("no scenario named {other:?}: the starts are \"pier\" and {NAMES:?}"),
     }
-    debug_assert!(boat::at_berth(&world.boats).is_some() || name == "summary");
+    let empty = matches!(name, "summary" | "hiring" | "hired" | "careless");
+    debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }
 
 /// A boat already at the berth, its lines aboard.

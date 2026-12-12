@@ -107,6 +107,8 @@ pub struct Boat {
     pub waited: u32,
     /// It pays when it is gone; false for a boat that gave up.
     pub served: bool,
+    /// Past closing, it stopped waiting for the fuel and stores still to come.
+    pub settled: bool,
     /// The frame it reached the berth, and the frame its last line was cast off.
     pub berthed_at: u64,
     pub cast_off_at: u64,
@@ -145,6 +147,7 @@ impl Boat {
             parted: 0,
             waited: 0,
             served: true,
+            settled: false,
             berthed_at: 0,
             cast_off_at: 0,
         }
@@ -186,8 +189,7 @@ impl Boat {
     /// Every job is done and it can be cast off.
     pub fn ready_to_go(&self) -> bool {
         self.phase == Phase::AtBerth
-            && !self.needs_fuel()
-            && self.stores_left().is_empty()
+            && (self.settled || (!self.needs_fuel() && self.stores_left().is_empty()))
             && !self.filling
     }
 }
@@ -245,6 +247,7 @@ pub fn step(
     stats: &mut DayStats,
     frame: u64,
     closing: bool,
+    overtime: bool,
     tuning: &Tuning,
     events: &mut Vec<Event>,
 ) {
@@ -272,6 +275,11 @@ pub fn step(
                 // A boat nobody has started on by closing time goes elsewhere.
                 if closing && b.lines.iter().all(|line| line.state == LineState::Aboard) {
                     give_up(b, stats, events);
+                }
+                // Well past closing, a moored boat takes what it has had and
+                // waits only to be cast off.
+                if overtime && b.moored() && !b.filling {
+                    b.settled = true;
                 }
             }
             Phase::Departing => {
