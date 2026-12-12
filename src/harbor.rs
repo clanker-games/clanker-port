@@ -52,8 +52,9 @@ impl Harbor {
         let last = tuning.day.last_at;
         let jitter = tuning.feeder.jitter;
         let mut due = Vec::new();
-        let gap = if e.feeders > 1 { (last - e.feeder_first_at) / (e.feeders - 1) as f32 } else { 0.0 };
-        for k in 0..e.feeders {
+        let feeders = e.feeders + crate::reputation::extra_feeders(port.reputation.0);
+        let gap = if feeders > 1 { (last - e.feeder_first_at) / (feeders - 1) as f32 } else { 0.0 };
+        for k in 0..feeders {
             let at = (e.feeder_first_at + gap * k as f32) * length + rng.range_f32(-jitter, jitter);
             due.push((seconds(at.clamp(0.0, last * length)), Class::Feeder));
         }

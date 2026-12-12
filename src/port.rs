@@ -218,6 +218,9 @@ pub struct Port {
     /// Floodlights over the port (M20).
     #[serde(default)]
     pub lights: Build,
+    /// The port's name among skippers and lines (M22).
+    #[serde(default)]
+    pub reputation: crate::reputation::Reputation,
     /// The shipping lines' contracts on offer and running (M18).
     #[serde(default)]
     pub contracts: crate::contracts::Contracts,

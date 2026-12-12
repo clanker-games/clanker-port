@@ -133,7 +133,8 @@ impl Quay {
 
     pub fn for_day(number: u32, port: &Port, tuning: &Tuning) -> Quay {
         let mut rng = Rng::new(u64::from(number) * 2_654_435 + 11);
-        let due = if port.coasters() { plan(&mut rng, tuning) } else { Vec::new() };
+        let extra = crate::reputation::extra_coasters(port.reputation.0);
+        let due = if port.coasters() { plan(&mut rng, extra, tuning) } else { Vec::new() };
         Quay {
             due,
             coasters: Vec::new(),
@@ -168,17 +169,20 @@ impl Quay {
     }
 }
 
-/// The day's coaster arrivals, as clocks.
-pub fn plan(rng: &mut Rng, tuning: &Tuning) -> Vec<u32> {
+/// The day's coaster arrivals, as clocks: the usual number and `extra` more,
+/// spread over the same part of the day.
+pub fn plan(rng: &mut Rng, extra: u32, tuning: &Tuning) -> Vec<u32> {
     let c = &tuning.coaster;
     let length = tuning.day.seconds;
     let last = tuning.day.last_at * length;
     let mut due = Vec::new();
     let mut at = c.first_at * length;
-    for _ in 0..c.per_day {
+    let count = c.per_day + extra;
+    let gap = c.gap * c.per_day.max(1) as f32 / count.max(1) as f32;
+    for _ in 0..count {
         let t = (at + rng.range_f32(-c.jitter, c.jitter)).clamp(0.0, last);
         due.push(seconds(t));
-        at += c.gap * length;
+        at += gap * length;
     }
     due.sort();
     due

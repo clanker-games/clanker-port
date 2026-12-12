@@ -195,6 +195,13 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Fog at the quay: coasters come in and go out at 60% of their speed, as big ships do in the channel.
 - Checks: `tests/weather.rs` adds a press just inside the calm band that frees a lock on a calm day and misses on a windy one, and a coaster's speed in fog.
 
+### M22, the port's reputation: done
+
+- The port has a name among skippers and lines, shown as five stars on the port board's title. It starts at three, and each evening moves a fifth of the way toward the share of the day's vessels that were worked and paid (boats, coasters, feeders and big ships alike). A week of every vessel paid takes a new port to five stars; one lost in five holds it at four.
+- A good name brings trade: the pier's boats come up to a fifth closer together at the top and up to a fifth further apart at the bottom, another coaster comes each day from four stars, and another feeder joins the outer anchorage at five.
+- A toast and a coin when the stars change ("Word gets round: 4 stars.", "Your name slips: 2 stars."). Kept in the save; an older save starts at three stars.
+- Checks: `tests/reputation.rs`, 5 tests: the stars, the evening's move, the day's end with its toast and the save, the extra boats, coaster and feeder, and the board's stars. The 44-day run logs the stars each evening: three on day 1, four by day 2, five by day 7 under the autopilot.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

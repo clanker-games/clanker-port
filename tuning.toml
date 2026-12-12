@@ -343,3 +343,7 @@ lantern_radius = 24.0
 flood_color = "#e8eeff" # floodlights on their masts
 flood_radius = 76.0
 lit_overtime = 60.0    # seconds past closing work goes on under floodlights
+
+[reputation]
+pull = 0.2             # each evening it moves this share of the way to the day's paid share
+gap_swing = 0.3        # the pier's boats come this much closer together at 100, further apart at 0

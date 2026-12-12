@@ -83,8 +83,11 @@ pub struct Day {
 
 impl Day {
     /// Day `number`, its boats drawn from the RNG.
-    pub fn new(number: u32, rng: &mut Rng, tuning: &Tuning) -> Day {
-        Day { number, clock: 0, schedule: plan(rng, tuning), stage: Stage::Working, stats: DayStats::default() }
+    /// Day `number`, its boats due at the usual gaps times `gaps`: closer
+    /// for a port with a good name (`reputation::gaps`).
+    pub fn new(number: u32, rng: &mut Rng, gaps: f32, tuning: &Tuning) -> Day {
+        let schedule = plan_at(rng, gaps, tuning);
+        Day { number, clock: 0, schedule, stage: Stage::Working, stats: DayStats::default() }
     }
 
     /// The day's length in steps.
@@ -127,17 +130,23 @@ pub fn time_at(clock: u32, tuning: &Tuning) -> String {
 /// When the day's boats come in: one after another at random gaps, sometimes
 /// two close together, none after the last share of the day.
 pub fn plan(rng: &mut Rng, tuning: &Tuning) -> Vec<u32> {
+    plan_at(rng, 1.0, tuning)
+}
+
+/// As `plan`, with every gap between boats times `gaps`.
+pub fn plan_at(rng: &mut Rng, gaps: f32, tuning: &Tuning) -> Vec<u32> {
     let day = &tuning.day;
     let last = day.seconds * day.last_at;
     let mut at = day.first_at;
     let mut out = Vec::new();
     while at <= last {
         out.push(seconds(at));
-        at += if rng.chance(day.pair_chance) {
-            day.pair_gap
-        } else {
-            rng.range_f32(day.gap_min, day.gap_max.max(day.gap_min + 0.1))
-        };
+        at += gaps.max(0.1)
+            * if rng.chance(day.pair_chance) {
+                day.pair_gap
+            } else {
+                rng.range_f32(day.gap_min, day.gap_max.max(day.gap_min + 0.1))
+            };
     }
     out
 }

@@ -28,6 +28,7 @@ pub mod mooring;
 pub mod port;
 pub mod quay;
 pub mod quay_scene;
+pub mod reputation;
 pub mod scenarios;
 pub mod sounds;
 pub mod scene;
@@ -377,6 +378,17 @@ pub struct ContractTuning {
     pub max_days: u32,
 }
 
+/// The port's reputation (M22): how fast it follows each day's service, and
+/// how much it changes the pier's traffic.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReputationTuning {
+    /// The share of the way toward the day's paid share it moves each evening.
+    pub pull: f32,
+    /// The pier's boats' gaps are this share shorter at 100, and longer at 0.
+    pub gap_swing: f32,
+}
+
 /// Evening (M20): when the light goes, the lamps, and the floodlights.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -590,6 +602,7 @@ pub struct Tuning {
     pub weather: WeatherTuning,
     pub contract: ContractTuning,
     pub dusk: DuskTuning,
+    pub reputation: ReputationTuning,
 }
 
 impl Default for Tuning {
@@ -651,6 +664,8 @@ pub enum Event {
     ContractLost { forfeit: i64 },
     /// A contract kept to its last day, and its bonus paid.
     ContractKept { bonus: i64 },
+    /// The port's reputation went up or down to a new number of stars.
+    Reputation { stars: u32, up: bool },
     DayEnded { day: u32, earned: i64 },
     Hired { job: Job },
     Fired { job: Job },
@@ -801,7 +816,7 @@ impl World {
     /// The morning of day `number`: an empty pier, its boats due.
     pub fn morning(seed: u64, tuning: Tuning, number: u32) -> World {
         let mut rng = Rng::new(seed);
-        let day = Day::new(number, &mut rng, &tuning);
+        let day = Day::new(number, &mut rng, 1.0, &tuning);
         World {
             rng,
             ids: Ids::default(),
@@ -1432,13 +1447,21 @@ impl World {
             self.day.stats.earned += bonus;
             events.push(Event::ContractKept { bonus });
         }
+        let was = self.port.reputation.0;
+        let now = reputation::after_day(was, &self.day.stats, &self.tuning);
+        self.port.reputation.0 = now;
+        let stars = reputation::stars(now);
+        if stars != reputation::stars(was) {
+            events.push(Event::Reputation { stars, up: now > was });
+        }
         self.day.stage = Stage::Summary { since: 0 };
         events.push(Event::DayEnded { day: self.day.number, earned: self.day.stats.earned });
     }
 
     /// The next morning.
     fn start_day(&mut self, number: u32, events: &mut Vec<Event>) {
-        self.day = Day::new(number, &mut self.rng, &self.tuning);
+        let gaps = reputation::gaps(self.port.reputation.0, &self.tuning);
+        self.day = Day::new(number, &mut self.rng, gaps, &self.tuning);
         self.worker = Worker::at(layout::WORKER_START);
         self.hires = crew::turn_out(&self.crew, number);
         self.port.morning(events);
@@ -1598,6 +1621,14 @@ impl World {
                     _ => format!("Day {day}. Boats are due."),
                 }),
                 Event::Hired { job } => Some(format!("Hired a {}.", job.hand_name().to_lowercase())),
+                Event::Reputation { stars, up } => {
+                    let plural = if *stars == 1 { "" } else { "s" };
+                    Some(if *up {
+                        format!("Word gets round: {stars} star{plural}.")
+                    } else {
+                        format!("Your name slips: {stars} star{plural}.")
+                    })
+                }
                 Event::Fired { job } => Some(format!("Let the {} go.", job.hand_name().to_lowercase())),
                 Event::BuildStarted { project } => Some(format!("{} started.", project.name())),
                 Event::BuildDone { project } => Some(format!("{} {} ready!", project.name(), if project.name().ends_with('s') { "are" } else { "is" })),

@@ -502,6 +502,21 @@ pub fn summary_ready(world: &World) -> bool {
     matches!(world.day.stage, Stage::Summary { since } if since >= seconds(1.0))
 }
 
+/// The port's reputation as five small stars, lit up to its count (M22).
+pub fn reputation_stars(world: &World, at: Vec2, d: &mut DrawList) {
+    let lit = crate::reputation::stars(world.port.reputation.0);
+    // A five-pixel star: a point, arms, a body and two feet.
+    const STAR: [(f32, f32, f32); 6] =
+        [(2.0, 0.0, 1.0), (2.0, 1.0, 1.0), (0.0, 2.0, 5.0), (1.0, 3.0, 3.0), (1.0, 4.0, 1.0), (3.0, 4.0, 1.0)];
+    for k in 0..5u32 {
+        let x = at.x + k as f32 * 8.0;
+        let (color, kind) = if k < lit { (pal::YELLOW, "rep_star") } else { (pal::IRON, "rep_star_off") };
+        for (dx, dy, w) in STAR {
+            d.rect(Rect::new(x + dx, at.y + dy, w, 1.0), color).tag(kind, k);
+        }
+    }
+}
+
 pub fn draw(world: &World, board: &Board, d: &mut DrawList) {
     d.camera(Vec2::ZERO);
     let hover = target_at(world, world.prev_input.pointer);
@@ -513,6 +528,7 @@ pub fn draw(world: &World, board: &Board, d: &mut DrawList) {
     d.rect_outline(PANEL, pal::IRON_DARK).tag("board", 0);
     d.rect_outline(Rect::new(PANEL.x + 1.0, PANEL.y + 1.0, PANEL.w - 2.0, PANEL.h - 2.0), pal::PLANK).tag("board", 0);
     d.text(vec2(8.0, 15.0), "PORT BOARD", pal::YELLOW).tag("board", 1);
+    reputation_stars(world, vec2(100.0, 15.0), d);
     let note = if world.day.working() { "Day paused" } else { "Day over" };
     d.text(vec2(PANEL.right() - 6.0 - 8.0 * note.len() as f32, 15.0), note, pal::YARD_LIT).tag("board", 1);
     for tab in Tab::ALL {

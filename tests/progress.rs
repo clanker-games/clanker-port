@@ -64,13 +64,13 @@ fn evening(world: &mut World, log: &mut Vec<String>) {
 /// each day, its number, the money at its end and what the owner did.
 fn run(days: u32) -> (World, Vec<(u32, i64, i64, String)>) {
     let mut world = World::empty(7, Tuning::default());
-    let mut rows = Vec::new();
+    let mut rows: Vec<(u32, i64, i64, String)> = Vec::new();
     while world.day.number <= days {
         let number = world.day.number;
         while world.day.stage == Stage::Working {
             play(&mut world, 1, autopilot::next_input);
         }
-        let mut log = Vec::new();
+        let mut log = vec![format!("{}*", port::reputation::stars(world.port.reputation.0))];
         evening(&mut world, &mut log);
         rows.push((number, world.ledger.money, world.day.stats.earned - world.day.stats.wages, log.join(", ")));
         while world.day.number == number {
