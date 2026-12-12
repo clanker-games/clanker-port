@@ -79,6 +79,7 @@ pub fn home(job: Job) -> Vec2 {
         Job::Customs => crate::layout::terminal::slot(0, 9) + vec2(0.0, -12.0),
         Job::Stacker => crate::layout::gate::STACKER_HOME + vec2(0.0, -14.0),
         Job::Bunker => crate::bunker::STAIR + vec2(-12.0, 4.0),
+        Job::Fitter => vec2(crate::layout::terminal::CRANE_HOME - 40.0, 116.0),
     }
 }
 

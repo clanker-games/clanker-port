@@ -43,6 +43,9 @@ pub struct DayStats {
     /// Ships fuelled from the bunker barge.
     #[serde(default)]
     pub bunkered: u32,
+    /// Broken cranes fixed (M31).
+    #[serde(default)]
+    pub repairs: u32,
     /// Paid for building.
     pub built: i64,
     /// The mastery levels reached today.

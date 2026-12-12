@@ -81,6 +81,7 @@ reefer = [4, 12, 24]   # reefers plugged in before they warmed
 customs = [3, 10, 20]  # flagged boxes inspected and cleared
 stacker = [6, 18, 36]  # boxes put on a truck before it waited long
 bunker = [3, 9, 18]    # ships fuelled from the barge without a bump
+fitter = [2, 5, 10]    # cranes fixed with no part wasted
 
 [crew]
 care_min = 0.55        # the least careful hand on offer
@@ -375,3 +376,16 @@ bump = 12.0            # into a hull faster than this is a bump
 bump_cost = 120
 mount_reach = 14.0
 home_reach = 10.0
+
+# Crane breakdowns and the fitter (M31). From `from_day`, on about `share` of
+# days, each quay crane breaks down once, mid-morning to mid-afternoon. At the
+# foot of its ladder a gauge's needle sweeps there and back in `period`
+# seconds; Z with the needle in the middle `band` of it is a step, and
+# `steps` of them fix the crane. Z out of the green wastes a part.
+[repair]
+from_day = 4
+share = 0.3
+period = 1.4
+band = 0.24
+steps = 3
+part_cost = 40

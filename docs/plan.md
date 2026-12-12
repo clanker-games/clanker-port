@@ -2,7 +2,7 @@
 
 ## Status (2026-12-12)
 
-M1 to M30 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 239 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M30 are on `main` in msholmesdev/clanker-port.
+M1 to M31 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 245 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M31 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -259,6 +259,14 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Tuning: `[bunker]`, `[build] bunker_cost` and `bunker_days`, `[mastery] bunker`.
 - Checks: `tests/bunker.rs`, 8 tests: built only after dredging, about 60% of ships want fuel, a whole fuelling by hand (paid, mastered, refilled, climbing off), letting go and moving off, a fuelled ship waiting and an unfuelled one not, a hard bump, boarding only at the mooring, and a hired hand fuelling a ship alone.
 - Pictures: `shots-m30/bunker_pumping.png`, `shots-m30/bunker_crew.png`.
+
+### M31, the fitter: done
+
+- The design's maintenance job. From day 4, on about 3 days in 10, a quay crane breaks down once, somewhere in the middle of the day and never with a box on its spreader. It stops where it is: whoever is in the cab can only climb down, and a red light blinks at the cab. At the foot of its ladder a gauge's needle sweeps across; press Z with the needle in the green three times to fix it. A press out of the green wastes a part ($40) and starts the sweep again. Each crane, at either berth, has its own days.
+- Fitter is a 14th job, there from the box berth on, with its own mastery for fixes with no part wasted. A hired fitter walks to a broken crane and fixes it; a hired crane driver climbs down for them. The Day tab counts cranes fixed.
+- Tuning: `[repair]`, `[mastery] fitter`.
+- Checks: `tests/repair.rs`, 6 tests: which days cranes break and when, three presses in the green, a press out of it, a broken crane in the cab, never breaking with a box hanging and once a day, and a day where the crane breaks and a hired fitter fixes it with every ship still worked.
+- Picture: `shots-m31/broken_crane.png`.
 
 ## Open questions
 

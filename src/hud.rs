@@ -350,6 +350,7 @@ fn terminal_hint(world: &World) -> String {
     let c = &t.crane;
     let steady = c.steady(tuning);
     match w.hands {
+        Hands::Crane if c.fault.is_some() => "The crane has broken down. X: climb down.".to_string(),
         Hands::Crane => {
             if t.on_spreader().is_some() {
                 let at = c.spreader();
@@ -417,6 +418,13 @@ fn terminal_hint(world: &World) -> String {
             let held: Vec<_> = t.boxes.iter().filter(|b| b.held()).collect();
             if w.hands == Hands::Empty && held.iter().any(|b| w.near(terminal::box_at(t, b), tuning.customs.reach)) {
                 return "Hold Z to inspect it for customs.".to_string();
+            }
+            if c.fault.is_some() && w.hands == Hands::Empty {
+                return if w.near(c.ladder(), tuning.crane.mount_reach) {
+                    "Z when the needle is in the green.".to_string()
+                } else {
+                    "The crane is broken. Fix it at its ladder.".to_string()
+                };
             }
             if w.near(c.ladder(), tuning.crane.mount_reach) {
                 return "Z: climb up to the crane.".to_string();

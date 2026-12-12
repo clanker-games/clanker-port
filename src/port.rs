@@ -387,6 +387,7 @@ impl Port {
                 Job::Reefer => self.reefers(),
                 Job::Stacker => self.gate(),
                 Job::Bunker => self.bunkers(),
+                Job::Fitter => self.terminal_open(),
             })
             .collect()
     }

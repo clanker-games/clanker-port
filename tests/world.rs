@@ -76,6 +76,8 @@ fn every_start_draws_the_pier_the_worker_and_the_hud() {
             "bunker",
             "bunker_pumping",
             "bunker_crew",
+            "broken_crane",
+            "fitter_crew",
         ];
         assert_eq!(boats == 0, empty.contains(&start), "{start}");
         assert_eq!(list.tagged("coaster").count() > 0, !world.quay.coasters.is_empty(), "{start}");

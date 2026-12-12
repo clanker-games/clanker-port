@@ -34,10 +34,12 @@ pub enum Job {
     Stacker,
     /// The bunker barge: fuel for the ships at the berths (M30).
     Bunker,
+    /// The fitter: quay cranes that break down (M31).
+    Fitter,
 }
 
 impl Job {
-    pub const ALL: [Job; 13] = [
+    pub const ALL: [Job; 14] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -51,10 +53,11 @@ impl Job {
         Job::Customs,
         Job::Stacker,
         Job::Bunker,
+        Job::Fitter,
     ];
 
     /// With the deep basin and no reefer points.
-    pub const DEEP: [Job; 10] = [
+    pub const DEEP: [Job; 11] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -65,14 +68,24 @@ impl Job {
         Job::Pilot,
         Job::Tug,
         Job::Customs,
+        Job::Fitter,
     ];
 
     /// The container berth's, with reefer points and no deep basin.
-    pub const TERMINAL_REEFER: [Job; 8] =
-        [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift, Job::Crane, Job::Tractor, Job::Reefer];
+    pub const TERMINAL_REEFER: [Job; 9] = [
+        Job::Lines,
+        Job::Fuel,
+        Job::Stores,
+        Job::Lashing,
+        Job::Forklift,
+        Job::Crane,
+        Job::Tractor,
+        Job::Reefer,
+        Job::Fitter,
+    ];
     /// Every job up to the container berth, before the deep basin.
-    pub const TERMINAL: [Job; 7] =
-        [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift, Job::Crane, Job::Tractor];
+    pub const TERMINAL: [Job; 8] =
+        [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift, Job::Crane, Job::Tractor, Job::Fitter];
     /// The pier's and the small quay's jobs, before the container berth.
     pub const QUAY: [Job; 5] = [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift];
     /// The pier's jobs, the only ones until the small quay is built.
@@ -93,6 +106,7 @@ impl Job {
             Job::Customs => 10,
             Job::Stacker => 11,
             Job::Bunker => 12,
+            Job::Fitter => 13,
         }
     }
 
@@ -127,6 +141,7 @@ impl Job {
             Job::Customs => "Customs",
             Job::Stacker => "Stacker",
             Job::Bunker => "Bunker",
+            Job::Fitter => "Fitter",
         }
     }
 
@@ -146,6 +161,7 @@ impl Job {
             Job::Customs => "Inspector",
             Job::Stacker => "Stacker driver",
             Job::Bunker => "Barge hand",
+            Job::Fitter => "Fitter",
         }
     }
 
@@ -165,6 +181,7 @@ impl Job {
             Job::Customs => tuning.mastery.customs,
             Job::Stacker => tuning.mastery.stacker,
             Job::Bunker => tuning.mastery.bunker,
+            Job::Fitter => tuning.mastery.fitter,
         }
     }
 }

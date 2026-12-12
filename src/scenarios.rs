@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 58] = [
+pub const NAMES: [&str; 60] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -85,6 +85,8 @@ pub const NAMES: [&str; 58] = [
     "bunker",
     "bunker_pumping",
     "bunker_crew",
+    "broken_crane",
+    "fitter_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -355,6 +357,28 @@ pub fn build(world: &mut World, name: &str) {
             world.crew.push(crew::candidate(Job::Bunker, 1, &world.tuning));
             world.hires = crew::turn_out(&world.crew, world.day.number);
             world.worker.pos = world.terminal.crane.ladder() + vec2(-8.0, 6.0);
+        }
+        // A feeder alongside and the crane broken down over it (M31), its
+        // gauge sweeping; you at the foot of its ladder.
+        "broken_crane" => {
+            open_berth(world);
+            world.quay.due.clear();
+            world.terminal.due.clear();
+            let f = feeder_alongside(world);
+            world.terminal.crane.x = f.bay_x(0);
+            world.terminal.feeders.push(f);
+            world.terminal.crane.broke = true;
+            world.terminal.crane.fault = Some(crate::repair::Fault { steps: 0, missed: 0, since: world.frame });
+            world.worker.pos = world.terminal.crane.ladder() + vec2(-4.0, 2.0);
+        }
+        // "berth_crew" on the first day the crane breaks down, a fitter
+        // among the hands.
+        "fitter_crew" => {
+            let length = Day::length(&world.tuning);
+            let from = world.tuning.repair.from_day;
+            world.day.number =
+                (from..from + 100).find(|&d| crate::repair::breaks_at(d, false, length, &world.tuning).is_some()).unwrap_or(from);
+            build(world, "berth_crew");
         }
         // A feeder alongside, full; you in the crane's cab.
         "feeder" => {
@@ -764,6 +788,8 @@ pub fn build(world: &mut World, name: &str) {
             | "bunker"
             | "bunker_pumping"
             | "bunker_crew"
+            | "broken_crane"
+            | "fitter_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

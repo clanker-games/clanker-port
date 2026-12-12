@@ -66,7 +66,7 @@ fn an_older_save_loads_with_no_berth_and_its_jobs_unmastered() {
     }
     let old = Save::of(&OldKept { day: 9, money: 4000, mastery: OldMastery { done: [40, 30, 20, 10, 5] } });
     let loaded = World::load(1, Tuning::default(), &old).unwrap();
-    assert_eq!(loaded.mastery.done, [40, 30, 20, 10, 5, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(loaded.mastery.done, [40, 30, 20, 10, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert_eq!(loaded.port.berth, Build::Not);
     assert!(loaded.terminal.due.is_empty());
 }

@@ -118,6 +118,9 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
         Hands::Barge => return Some(barge_work(world, prev_a, jobs.len() > 1)),
         _ => {}
     }
+    if let Some(input) = fitter_work(world, worker, &others, jobs, prev_a) {
+        return Some(input);
+    }
     if !berth_only {
         if let Some(input) = pier_work(world, worker, &others, jobs, reach, prev_a, press) {
             return Some(input);
@@ -136,6 +139,27 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
         return None;
     }
     bunker_work(world, worker, &others, jobs, press)
+}
+
+/// A broken crane, here: to the foot of its ladder, and Z each time the
+/// gauge's needle swings through the middle of the green.
+fn fitter_work(world: &World, worker: &Worker, others: &[Other], jobs: &[Job], prev_a: bool) -> Option<Input> {
+    let t = &world.terminal;
+    let fault = t.crane.fault.as_ref()?;
+    if worker.hands != Hands::Empty || !jobs.contains(&Job::Fitter) {
+        return None;
+    }
+    let tuning = &world.tuning;
+    let ladder = t.crane.ladder();
+    if nearer(others, worker, Job::Fitter, ladder) {
+        return None;
+    }
+    if worker.pos.distance(ladder) > tuning.crane.mount_reach - 3.0 {
+        return Some(walk_to(worker.pos, ladder));
+    }
+    let needle = crate::repair::needle(fault, world.frame, tuning);
+    let sure = in_band(needle, tuning.repair.band * 0.5);
+    Some(if sure && !prev_a { Input { a: true, ..Input::NONE } } else { Input::NONE })
 }
 
 /// The ships alongside either deep berth that want fuel, by the point the
@@ -616,7 +640,7 @@ fn terminal_work(
     let room = t.free_ground_near(t.crane.x).is_some();
     let aboard = t.alongside().is_some_and(|f| f.left() > 0) || t.on_spreader().is_some();
     let ladder = t.crane.ladder();
-    if jobs.contains(&Job::Crane) && !taken(Hands::Crane) && aboard && room && !nearer(others, worker, Job::Crane, ladder)
+    if jobs.contains(&Job::Crane) && !taken(Hands::Crane) && t.crane.fault.is_none() && aboard && room && !nearer(others, worker, Job::Crane, ladder)
     {
         return Some(arrive(worker.pos, ladder, tuning.crane.mount_reach - 3.0, press));
     }
@@ -726,6 +750,10 @@ fn crane_work(world: &World, prev_a: bool, leave: bool) -> Input {
     let t = &world.terminal;
     let tuning = &world.tuning;
     let c = &t.crane;
+    if c.fault.is_some() {
+        // Broken down: climb down for the fitter.
+        return if prev_a || c.vx.abs() >= 1.0 { Input::NONE } else { Input { b: true, ..Input::NONE } };
+    }
     let target = match t.on_spreader() {
         Some(_) => {
             let tr = &t.tractor;

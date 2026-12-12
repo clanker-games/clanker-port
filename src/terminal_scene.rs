@@ -269,6 +269,33 @@ pub fn crane(world: &World, d: &mut DrawList) {
     let foot = c.ladder();
     d.line(foot, foot - vec2(0.0, 12.0), pal::HULL_LIT).tag("ladder", 0);
     d.line(foot + vec2(3.0, 0.0), foot - vec2(-3.0, 12.0), pal::HULL_LIT).tag("ladder", 0);
+    if let Some(fault) = &c.fault {
+        fault_gauge(world, fault, foot, d);
+    }
+}
+
+/// A broken crane (M31): a red light blinking at its cab, and over the foot
+/// of its ladder the fitter's gauge, its green middle, the needle sweeping
+/// and a pip for each step done.
+fn fault_gauge(world: &World, fault: &crate::repair::Fault, foot: Vec2, d: &mut DrawList) {
+    let tuning = &world.tuning;
+    if (world.frame / 20).is_multiple_of(2) {
+        let cab = vec2(world.terminal.crane.x + 8.0, CAB_Y);
+        d.rect(Rect::new(cab.x - 1.0, cab.y - 2.0, 3.0, 3.0), pal::RED).tag("crane_fault", 0);
+    }
+    // On the quay left of the leg, clear of the ship and the lattice.
+    let gauge = Rect::new(foot.x - 36.0, foot.y - 14.0, 32.0, 5.0);
+    d.rect(Rect::new(gauge.x - 1.0, gauge.y - 1.0, gauge.w + 2.0, gauge.h + 2.0), pal::INK).tag("repair_gauge", 0);
+    d.rect(gauge, pal::RED).tag("repair_gauge", 0);
+    let green = (gauge.w * tuning.repair.band).round();
+    d.rect(Rect::new(gauge.x + ((gauge.w - green) / 2.0).round(), gauge.y, green, gauge.h), pal::GREEN).tag("repair_gauge", 0);
+    let n = crate::repair::needle(fault, world.frame, tuning);
+    let x = (gauge.x + n * (gauge.w - 1.0)).round();
+    d.rect(Rect::new(x, gauge.y - 2.0, 1.0, gauge.h + 4.0), pal::YELLOW).tag("repair_needle", 0);
+    for k in 0..tuning.repair.steps {
+        let color = if k < u32::from(fault.steps) { pal::GREEN } else { pal::INK };
+        d.rect(Rect::new(gauge.x + k as f32 * 5.0, gauge.y - 6.0, 3.0, 3.0), color).tag("repair_step", k);
+    }
 }
 
 /// Where a crane driver is drawn: in its cab.

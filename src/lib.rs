@@ -13,6 +13,7 @@ pub mod autopilot;
 pub mod board;
 pub mod boat;
 pub mod bunker;
+pub mod repair;
 pub mod crew;
 pub mod day;
 pub mod economy;
@@ -184,6 +185,7 @@ pub struct MasteryTuning {
     pub customs: [u32; 3],
     pub stacker: [u32; 3],
     pub bunker: [u32; 3],
+    pub fitter: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -400,6 +402,22 @@ pub struct FreightTuning {
     pub max_boxes: u32,
     pub min_days: u32,
     pub max_days: u32,
+}
+
+/// Crane breakdowns and the fitter (M31).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RepairTuning {
+    /// Cranes start breaking down on this day, on about `share` of days.
+    pub from_day: u32,
+    pub share: f32,
+    /// Seconds for the gauge's needle to sweep there and back, the share of
+    /// it that is green, and the presses in the green a fix takes.
+    pub period: f32,
+    pub band: f32,
+    pub steps: u32,
+    /// What a press out of the green costs.
+    pub part_cost: i64,
 }
 
 /// The bunker barge (M30).
@@ -655,6 +673,7 @@ pub struct Tuning {
     pub contract: ContractTuning,
     pub freight: FreightTuning,
     pub bunker: BunkerTuning,
+    pub repair: RepairTuning,
     pub dusk: DuskTuning,
     pub reputation: ReputationTuning,
 }
@@ -752,6 +771,11 @@ pub enum Event {
     BargeBumped { cost: i64 },
     /// The barge filled again at its mooring.
     BargeFilled,
+    /// A quay crane broke down (M31), and was fixed.
+    CraneBroke { east: bool },
+    CraneFixed { east: bool, clean: bool },
+    RepairStep { step: u8 },
+    PartWasted { cost: i64 },
     BoardOpened,
     BoardClosed,
     /// A ship waiting at anchor moved to the head of the queue.
@@ -1185,6 +1209,15 @@ impl World {
         if self.port.bunkers() {
             bunker::tend(&self.barge, &mut self.terminal, &mut self.east, &self.tuning);
         }
+        let length = Day::length(&self.tuning);
+        if self.port.terminal_open() {
+            let at = repair::breaks_at(self.day.number, false, length, &self.tuning);
+            repair::wear(&mut self.terminal, at, self.day.clock, self.frame, false, events);
+        }
+        if self.port.east_open() {
+            let at = repair::breaks_at(self.day.number, true, length, &self.tuning);
+            repair::wear(&mut self.east, at, self.day.clock, self.frame, true, events);
+        }
         if self.port.east_open() || !self.east.feeders.is_empty() || !self.east.boxes.is_empty() {
             terminal::step(
                 &mut self.east,
@@ -1444,6 +1477,20 @@ impl World {
                 events,
             );
         }
+        if !used && self.terminal.crane.fault.is_some() {
+            used = repair::press(
+                worker,
+                &mut self.terminal,
+                newly.a,
+                self.frame,
+                false,
+                &mut self.ledger,
+                &mut self.mastery,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+        }
         if !used && self.port.terminal_open() {
             used = terminal::mount(worker, &self.terminal, crane_taken, tractor_taken, newly.a, &self.tuning, events);
             worker.east = false;
@@ -1485,6 +1532,20 @@ impl World {
                 );
             }
             let (crane, tractor, tug) = east_taken;
+            if !used && t.crane.fault.is_some() {
+                used = repair::press(
+                    worker,
+                    t,
+                    newly.a,
+                    self.frame,
+                    true,
+                    &mut self.ledger,
+                    &mut self.mastery,
+                    &mut self.day.stats,
+                    &self.tuning,
+                    events,
+                );
+            }
             if !used {
                 used = terminal::mount(worker, t, crane, tractor, newly.a, &self.tuning, events);
                 worker.east = used;
@@ -1804,6 +1865,10 @@ impl World {
                 Event::Bunkered { pay, .. } => Some(format!("Fuelled from the barge. +${pay}")),
                 Event::BargeBumped { cost } => Some(format!("Bumped the hull! -${cost}")),
                 Event::BargeFilled => Some("The barge is full again.".to_string()),
+                Event::CraneBroke { east: false } => Some("The crane has broken down!".to_string()),
+                Event::CraneBroke { east: true } => Some("The east crane has broken down!".to_string()),
+                Event::CraneFixed { .. } => Some("The crane is working again.".to_string()),
+                Event::PartWasted { cost } => Some(format!("A part wasted. -${cost}")),
                 Event::DockTruckLeft { pallets: 1.., paid, .. } => Some(format!("Pallets off to town. +${paid}")),
                 Event::TrainLeft { boxes, paid, .. } => Some(format!("The train left with {boxes}. +${paid}")),
                 Event::PanamaxArriving { ship } => {

@@ -372,6 +372,11 @@ pub struct Crane {
     pub sv: Vec2,
     /// Steps the hoist has left to run; the crane holds still meanwhile.
     pub hoist: u32,
+    /// Broken down and not fixed yet (M31), and whether it broke today.
+    #[serde(default)]
+    pub fault: Option<crate::repair::Fault>,
+    #[serde(default)]
+    pub broke: bool,
 }
 
 impl Crane {
@@ -384,6 +389,8 @@ impl Crane {
             swing: Vec2::ZERO,
             sv: Vec2::ZERO,
             hoist: 0,
+            fault: None,
+            broke: false,
         }
     }
 
@@ -1090,6 +1097,10 @@ pub fn drive(
     let c = &tuning.crane;
     let crane = &mut terminal.crane;
     let (mut wx, mut wy) = (input.axis_x(), input.axis_y());
+    let broken = crane.fault.is_some();
+    if broken {
+        (wx, wy) = (0.0, 0.0);
+    }
     if crane.hoist > 0 {
         crane.hoist -= 1;
         (wx, wy) = (0.0, 0.0);
@@ -1103,7 +1114,7 @@ pub fn drive(
     driver.pos = crane.ladder();
     driver.walked = 0;
 
-    if newly.a && crane.hoist == 0 {
+    if newly.a && crane.hoist == 0 && !broken {
         match terminal.on_spreader() {
             None => pick(terminal, ids, tuning, events),
             Some(k) => set_down(terminal, k, mastery, stats, tuning, events),
