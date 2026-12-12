@@ -200,5 +200,8 @@ See docs/plan.md for the status. In short:
 | What does keeping a ship waiting cost? (M10) | Its window is 30 s from anchoring; after that 5% off its fee for every 10 s, at most half |
 | Can two big ships use the channel at once? (M9) | No: the next comes in only once the last is alongside and none is leaving, as a port's traffic service would have it |
 | Who works the east berth? (M9) | Its own crane driver and trucker, hired as a second hand for those jobs; the reefer tech and inspector cover both yards |
-| Do the yards still empty themselves? (M11) | Until M11, yes: a truck takes each box after 30 s. M11 gives boxes a road or rail mark and real trucks and trains |
-| Who loads the trains and the trucks? (M11) | The yard tractor, at first; a reach stacker can come later |
+| Do the yards still empty themselves? (M11) | Until the truck gate is built, yes: a truck takes each box after 30 s. With the gate, only real trucks take boxes, loaded by the reach stacker |
+| Who loads the trucks? (M11) | The reach stacker, a machine of its own that comes with the gate, and a job you can master and hire for at each berth |
+| How often do trucks come, and how long do they wait? (M11) | One every 5 s while there are more boxes in the yard than trucks for them, five bays a berth; each waits 60 s, then leaves empty |
+| What does a truck pay? (M11) | $30 a box on top of the box's pay when it was stacked; a damaged box pays $30 less half the damage cost |
+| Where does the gate go? (M11) | On new land south of the yards: the view scrolls down once you go below the yard, and trucks come along a road from the west |

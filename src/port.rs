@@ -32,15 +32,19 @@ pub enum Project {
     East,
     /// The east berth dredged to 17 m, for the ULCV.
     Mega,
+    /// A road and truck bays below the yards, with a reach stacker: trucks
+    /// come in for the boxes, and pay for each one put on them.
+    Gate,
 }
 
 impl Project {
-    pub const ALL: [Project; 9] = [
+    pub const ALL: [Project; 10] = [
         Project::Quay,
         Project::Dredge,
         Project::Berth,
         Project::Deep,
         Project::Reefer,
+        Project::Gate,
         Project::Basin,
         Project::Neo,
         Project::East,
@@ -58,6 +62,7 @@ impl Project {
             Project::Reefer => "Reefer points",
             Project::East => "East berth",
             Project::Mega => "Megaberth",
+            Project::Gate => "Truck gate",
         }
     }
 
@@ -72,6 +77,7 @@ impl Project {
             Project::Reefer => tuning.build.reefer_cost,
             Project::East => tuning.build.east_cost,
             Project::Mega => tuning.build.mega_cost,
+            Project::Gate => tuning.build.gate_cost,
         }
     }
 
@@ -87,6 +93,7 @@ impl Project {
             Project::Reefer => "Power in the yard: reefers.",
             Project::East => "A second deep berth: more ships.",
             Project::Mega => "17 m at the east berth: ULCVs come.",
+            Project::Gate => "Trucks come for the boxes.",
         }
     }
 
@@ -101,6 +108,7 @@ impl Project {
             Project::Reefer => tuning.build.reefer_days,
             Project::East => tuning.build.east_days,
             Project::Mega => tuning.build.mega_days,
+            Project::Gate => tuning.build.gate_days,
         }
     }
 }
@@ -139,6 +147,9 @@ pub struct Port {
     /// The east berth dredged to 17 m.
     #[serde(default)]
     pub mega: Build,
+    /// The truck gate, its road and bays.
+    #[serde(default)]
+    pub gate: Build,
 }
 
 impl Port {
@@ -153,6 +164,7 @@ impl Port {
             Project::Reefer => self.reefer,
             Project::East => self.east,
             Project::Mega => self.mega,
+            Project::Gate => self.gate,
         }
     }
 
@@ -167,6 +179,7 @@ impl Port {
             Project::Reefer => &mut self.reefer,
             Project::East => &mut self.east,
             Project::Mega => &mut self.mega,
+            Project::Gate => &mut self.gate,
         }
     }
 
@@ -213,28 +226,32 @@ impl Port {
         self.east_open() && self.neo() && self.mega == Build::Done
     }
 
+    /// The truck gate is open beside the box berth: trucks come for the
+    /// boxes, and the reach stacker loads them.
+    pub fn gate(&self) -> bool {
+        self.terminal_open() && self.gate == Build::Done
+    }
+
     /// The yard has power points: some boxes come as reefers.
     pub fn reefers(&self) -> bool {
         self.terminal_open() && self.reefer == Build::Done
     }
 
-    /// The jobs there are now: the pier's, the quay's once it is open, and
-    /// the container berth's once that is.
-    pub fn jobs(&self) -> &'static [crate::mastery::Job] {
+    /// The jobs there are now: the pier's, the quay's once it is open, the
+    /// container berth's once that is, and each one its building brings.
+    pub fn jobs(&self) -> Vec<crate::mastery::Job> {
         use crate::mastery::Job;
-        if self.panamax() && self.reefers() {
-            &Job::ALL
-        } else if self.panamax() {
-            &Job::DEEP
-        } else if self.reefers() {
-            &Job::TERMINAL_REEFER
-        } else if self.terminal_open() {
-            &Job::TERMINAL
-        } else if self.quay_open() {
-            &Job::QUAY
-        } else {
-            &Job::PIER
-        }
+        Job::ALL
+            .into_iter()
+            .filter(|job| match job {
+                Job::Lines | Job::Fuel | Job::Stores => true,
+                Job::Lashing | Job::Forklift => self.quay_open(),
+                Job::Crane | Job::Tractor => self.terminal_open(),
+                Job::Pilot | Job::Tug | Job::Customs => self.panamax(),
+                Job::Reefer => self.reefers(),
+                Job::Stacker => self.gate(),
+            })
+            .collect()
     }
 
     /// Why `project` cannot be bought with `money`, or None if it can.
@@ -247,6 +264,7 @@ impl Port {
             Build::Not if project == Project::Deep && self.berth == Build::Not => Some("Build the berth first."),
             Build::Not if project == Project::Basin && self.deep == Build::Not => Some("Dredge to 9 m first."),
             Build::Not if project == Project::Reefer && self.berth == Build::Not => Some("Build the berth first."),
+            Build::Not if project == Project::Gate && self.berth == Build::Not => Some("Build the berth first."),
             Build::Not if project == Project::Neo && self.basin == Build::Not => Some("Dredge to 12 m first."),
             Build::Not if project == Project::East && self.basin == Build::Not => Some("Dredge to 12 m first."),
             Build::Not if project == Project::Mega && self.east == Build::Not => Some("Build the east berth first."),

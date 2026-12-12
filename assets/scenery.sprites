@@ -920,6 +920,75 @@ outline k
 ...kkkkk.........kkkkk..kkkkk..
 ....kkk...........kkk....kkk...
 
+# A road truck and trailer, facing right.
+sprite truck
+origin 16 11
+outline k
+..............................M...EEEEEEEE
+..............................M...ErrrrrrR
+.............................rMrrrErrKKwKR
+.............................rRRRRErrKKKwR
+.............................rRRRRErrKKKKR
+.............................rRRRRErrKKKKR
+.............................rRRRRErrrrrrR
+.............................rRRRRErrrrrrR
+.jj.......................KKKrRRRRErrrrrrR
+mmmmmmmmmmmmmmmmmmmmmmmmmmKKKrRRRRRRRRRRRR
+mKKKKKKKKKKKKKKKKKKKKKKKKKKKKrRRRRErrrrrjj
+mkkkkkkkkkkkkkkkkkkkkkkkkkkkkrkkkkERRRRRjj
+..kkkkkkkkkk............kkkkk..kkkkkkkkkk.
+..kkMkkkkMkk............kkMkk..kkMkkkkMkk.
+..kkkkkkkkkk............kkkkk..kkkkkkkkkk.
+...kkk..kkk..............kkk....kkk..kkk..
+
+# The reach stacker, facing right, boom up.
+sprite stacker
+origin 17 17
+outline k
+...................WWWWWWWWWWWWWWW
+...................JjjjjjjjjjjjjjJ
+.........................KKK......
+.........................KKK......
+........jjjjjjjj.......mmmM.......
+........jjjjjjjJ....mmmMMMM.......
+........jjKKKwKJ.mmmMMMM..........
+........jjKKKKmmmMMMM.............
+........jjKmmmMMMM................
+........mmmMMMMJ..................
+....mmmmMMMMjjjJ..................
+....MMMMMjjjjjjJ..................
+.jjjjjjjjJJJJJJJjjjjjjjjjjjjjjjjj.
+.mMMMMjjjjjjjjjjjjjjjjjjjjjjjjjjJ.
+.mMMMMjjjjjjjjjjjjjjjjjjjjjjjjjjJ.
+.mMMMMjjJjjjjJjjjjJjjjjJjjjjJjjjJ.
+.mMMMMjjjjjjjjjjjjjjjjjjjjjjjjjjJ.
+.mMMMMJJJJJJJJJJJJJJJJJJJJJJJJJJJ.
+...kkkkkkkkkkkkk.....kkkkkkkkkkkk.
+....kkkkk.kkkkk.......kkkkkkkkkk..
+....kkkkk.kkkkk.......kkkkkkkkkk..
+......k.....k...........k....k....
+
+# The gate house by the road.
+sprite gate_booth
+origin 7 15
+outline k
+rrrrrrrrrrrrrr
+RRRRRRRRRRRRRR
+RRRRRRRRRRRRRR
+kkkkkkkkkkkkkk
+WWWWWWWWWWWWWW
+WwwwwwwwwwwwwH
+WwwnnnnnnnnwwH
+WwwLLLLLLLLwwH
+WwwLLLLLLLLwwH
+WwwLLLLLLLLwwH
+WwwwwwwwwwwwwH
+WwwwwMMMMwwwwH
+WwwwwMMMMwwwwH
+WwwwwMMMMwwwwH
+WwwwwMMMMwwwwH
+WHHHHMMMMHHHHH
+
 # Box ships from above, bow to the right.
 sprite feeder
 origin 110 13

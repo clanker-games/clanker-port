@@ -297,3 +297,16 @@ preset = "bell"
 pitch = 0.7
 stretch = 1.5
 energy = -28.0
+
+# A truck's air horn at the gate, two short notes, higher than a ship's.
+[truck_horn]
+energy = -30.0
+
+[[truck_horn.layer]]
+kind = "modes"
+hz = 330
+modes = [[1.0, 1.0, 0.4], [1.26, 0.7, 0.35], [2.0, 0.3, 0.2]]
+attack = 0.01
+hold = 0.16
+release = 0.06
+level = 0.6

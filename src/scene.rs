@@ -8,7 +8,7 @@ use crate::boat::{Boat, LineState, Phase};
 use crate::layout::{BINS, BOLLARDS, FUEL_POINT, FUEL_SPOT, HANDOFF, PUMP, QUAY_BOTTOM, QUAY_EDGE, SHED, TIDE_BOARD};
 use crate::stores::Item;
 use crate::worker::{Hands, Worker};
-use crate::{World, deep_scene, quay_scene, seconds, terminal_scene};
+use crate::{World, deep_scene, gate_scene, quay_scene, seconds, terminal_scene};
 
 /// The palette's colors that code draws with, by their keys in palette.txt.
 pub mod pal {
@@ -39,8 +39,13 @@ pub mod pal {
 const W: f32 = CANVAS_W as f32;
 
 pub fn draw(world: &World, d: &mut DrawList) {
-    d.camera(vec2(world.camera_x(), 0.0));
+    let cy = world.camera_y();
+    d.camera(vec2(world.camera_x(), cy));
     ground(world.frame, d);
+    let gate = world.port.gate();
+    if gate {
+        gate_scene::land(world, d);
+    }
     let quay = world.port.quay_open();
     let berth = world.port.terminal_open();
     if quay {
@@ -51,9 +56,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let east = world.port.east_open().then(|| world.east_view());
     let at_east = |d: &mut DrawList, draw: &dyn Fn(&World, &mut DrawList)| {
         if let Some(view) = &east {
-            d.camera(vec2(world.camera_x() - crate::layout::east::DX, 0.0));
+            d.camera(vec2(world.camera_x() - crate::layout::east::DX, cy));
             draw(view, d);
-            d.camera(vec2(world.camera_x(), 0.0));
+            d.camera(vec2(world.camera_x(), cy));
         }
     };
     if berth {
@@ -68,11 +73,19 @@ pub fn draw(world: &World, d: &mut DrawList) {
             deep_scene::berth_mark(world, d);
         }
         terminal_scene::feeders(world, d);
+        if gate {
+            gate_scene::bays(world, d);
+            at_east(d, &gate_scene::bays);
+        }
         terminal_scene::boxes(world, d);
         at_east(d, &|v, d| {
             terminal_scene::feeders(v, d);
             terminal_scene::boxes(v, d);
         });
+        if gate {
+            gate_scene::trucks(world, d);
+            at_east(d, &gate_scene::trucks);
+        }
     }
     tide_board(world, d);
     let lift = world.tide() * world.tuning.tide.shift;
@@ -108,6 +121,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if berth {
         terminal_scene::tractor(world, d);
         at_east(d, &terminal_scene::tractor);
+    }
+    if gate {
+        gate_scene::stacker(world, d);
+        at_east(d, &gate_scene::stacker);
     }
     if world.port.panamax() {
         deep_scene::tug(world, d);
@@ -191,9 +208,14 @@ pub fn water(frame: u64, x0: f32, x1: f32, bottom: f32, seed: u32, d: &mut DrawL
 
 /// The yard's paving from `x0` to `x1`, from `top` to the bottom of the canvas.
 pub fn paving(x0: f32, x1: f32, top: f32, d: &mut DrawList) {
+    paving_to(x0, x1, top, CANVAS_H as f32, d);
+}
+
+/// Paving from `top` down to `bottom`.
+pub fn paving_to(x0: f32, x1: f32, top: f32, bottom: f32, d: &mut DrawList) {
     let mut row = 0u32;
     let mut y = top;
-    while y < CANVAS_H as f32 {
+    while y < bottom {
         // Every other row sits half a slab along, as laid.
         let mut x = x0 - if row % 2 == 1 { 16.0 } else { 0.0 };
         while x < x1 {
@@ -404,6 +426,11 @@ fn crane_driver(world: &World, d: &mut DrawList) {
 /// On the forklift they sit in its cab.
 fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut DrawList) {
     if w.hands == Hands::Crane {
+        return;
+    }
+    if w.hands == Hands::Stacker {
+        let back = if w.facing_left { 5.0 } else { -5.0 };
+        d.sprite(sprite, w.pos + vec2(back, -10.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
         return;
     }
     if matches!(w.hands, Hands::Forklift | Hands::Tractor | Hands::Tug) {

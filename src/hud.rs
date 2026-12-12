@@ -47,11 +47,12 @@ pub fn draw(world: &World, d: &mut DrawList) {
     } else if let Some(boat) = world.boat() {
         jobs_bar(world, boat, d);
     }
-    d.camera(vec2(world.camera_x(), 0.0));
+    d.camera(vec2(world.camera_x(), world.camera_y()));
     gauges(world, d);
     quay_gauges(world, d);
-    d.camera(vec2(here.camera_x(), 0.0));
+    d.camera(vec2(here.camera_x(), world.camera_y()));
     tractor_gauge(here, d);
+    stacker_gauge(here, d);
     pilot_gauge(here, d);
     d.camera(Vec2::ZERO);
     if let Some(toast) = &world.toast {
@@ -69,7 +70,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
 /// You are at the east berth, or on its crane, tractor, ship or tug.
 pub fn east_focus(world: &World) -> bool {
     let w = &world.worker;
-    let mounted = matches!(w.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug);
+    let mounted = matches!(w.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker);
     world.port.east_open() && if mounted { w.east } else { w.pos.x > crate::layout::east::QUAY_X0 - 2.0 }
 }
 
@@ -106,7 +107,7 @@ fn top_bar(world: &World, d: &mut DrawList) {
 /// You are at the container berth, or working its crane or tractor.
 pub fn on_terminal(world: &World) -> bool {
     let w = &world.worker;
-    world.port.terminal_open() && (w.pos.x > QUAY_END - 10.0 || matches!(w.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug))
+    world.port.terminal_open() && (w.pos.x > QUAY_END - 10.0 || matches!(w.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker))
 }
 
 /// The feeder alongside: its name and the boxes still aboard.
@@ -138,6 +139,50 @@ fn tractor_gauge(world: &World, d: &mut DrawList) {
     let share = (tr.speed() / t.top).clamp(0.0, 1.0);
     let color = if tr.speed() <= t.slow { pal::GREEN } else { pal::RED };
     d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
+}
+
+/// The reach stacker's speed, green when slow enough to lift or set down.
+fn stacker_gauge(world: &World, d: &mut DrawList) {
+    if !world.workers().iter().any(|w| w.hands == Hands::Stacker && !w.east) {
+        return;
+    }
+    let s = &world.terminal.stacker;
+    let t = &world.tuning.stacker;
+    let at = s.pos + vec2(-10.0, -28.0);
+    d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 9);
+    let share = (s.speed() / t.top).clamp(0.0, 1.0);
+    let color = if s.speed() <= t.slow { pal::GREEN } else { pal::RED };
+    d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
+}
+
+/// What to do next on the reach stacker.
+fn stacker_hint(world: &World) -> String {
+    let t = &world.terminal;
+    let tuning = &world.tuning;
+    let s = &t.stacker;
+    let slow = s.speed() <= tuning.stacker.slow;
+    let at = s.load_at();
+    let reach = tuning.stacker.reach;
+    if t.on_stacker().is_some() {
+        let truck = t.trucks.iter().find(|truck| truck.waiting());
+        let Some(truck) = truck else {
+            return "No truck yet. Wait, or set it back in its row.".to_string();
+        };
+        if truck.parked_at().distance(at) > reach + 4.0 {
+            return format!("Take it to the truck in bay {}.", truck.bay + 1);
+        }
+        return if slow { "Z: set it on the truck.".to_string() } else { "Slow down to set it on.".to_string() };
+    }
+    let near = t.boxes.iter().any(|b| {
+        matches!(b.spot, crate::terminal::Spot::Yard { .. }) && !b.held() && terminal::box_at(t, b).distance(at) <= reach
+    });
+    if near {
+        return if slow { "Z: lift the box.".to_string() } else { "Slow down to lift it.".to_string() };
+    }
+    if t.trucks.iter().any(|truck| truck.waiting()) {
+        return "A truck waits. Drive to a box in the yard.".to_string();
+    }
+    "No trucks waiting. X: climb off.".to_string()
 }
 
 /// The ship's way under its pilot, green when slow enough to stop on the
@@ -281,6 +326,7 @@ fn terminal_hint(world: &World) -> String {
             }
             "Nothing to move. X: climb off.".to_string()
         }
+        Hands::Stacker => stacker_hint(world),
         _ => {
             let reefers: Vec<_> = t.boxes.iter().filter(|b| b.needs_power()).collect();
             if w.hands == Hands::Empty
@@ -298,6 +344,9 @@ fn terminal_hint(world: &World) -> String {
             if w.near(t.tractor.pos, tuning.tractor.mount_reach) {
                 return "Z: climb on the tractor.".to_string();
             }
+            if t.gate && w.near(t.stacker.pos, tuning.stacker.mount_reach) {
+                return "Z: climb on the reach stacker.".to_string();
+            }
             if !reefers.is_empty() {
                 return "A reefer in the yard needs power.".to_string();
             }
@@ -306,6 +355,9 @@ fn terminal_hint(world: &World) -> String {
             }
             if (0..GROUND.len()).any(|g| t.on_ground(g).is_some()) {
                 return "Boxes are down. Get the tractor.".to_string();
+            }
+            if t.trucks.iter().any(|truck| truck.waiting()) {
+                return "A truck waits. Get the stacker.".to_string();
             }
             if t.alongside().is_some_and(|f| f.left() > 0) {
                 return "A feeder is in. Climb the crane.".to_string();
@@ -487,7 +539,9 @@ fn summary(world: &World, d: &mut DrawList) {
             rows.push(("Spilled", format!("{} L", s.spilled)));
         }
     }
-    if s.built > 0 {
+    if jobs > 11 {
+        // Twelve jobs, with the gate: the rest is on the board's day tab.
+    } else if s.built > 0 {
         rows.push(("Building", format!("-${}", s.built)));
     } else if s.damaged > 0 {
         rows.push(("Damaged", s.damaged.to_string()));
@@ -624,7 +678,7 @@ pub fn hint(world: &World) -> String {
             }
             return format!("Take the {name} to the crew.");
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker => {}
     }
     for (i, line) in boat.lines.iter().enumerate() {
         match line.state {

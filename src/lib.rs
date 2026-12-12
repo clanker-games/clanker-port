@@ -16,6 +16,8 @@ pub mod crew;
 pub mod day;
 pub mod economy;
 pub mod forklift;
+pub mod gate;
+pub mod gate_scene;
 pub mod fuel;
 pub mod harbor;
 pub mod hud;
@@ -170,6 +172,7 @@ pub struct MasteryTuning {
     pub tug: [u32; 3],
     pub reefer: [u32; 3],
     pub customs: [u32; 3],
+    pub stacker: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -193,6 +196,8 @@ pub struct BuildTuning {
     pub east_days: u32,
     pub mega_cost: i64,
     pub mega_days: u32,
+    pub gate_cost: i64,
+    pub gate_days: u32,
 }
 
 /// Once the east berth is built: how many ships come.
@@ -307,6 +312,33 @@ pub struct TractorTuning {
     pub reach: f32,
     pub mount_reach: f32,
     pub truck_seconds: f32,
+}
+
+/// The truck gate: trucks come in for the yard's boxes.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GateTuning {
+    /// Seconds between trucks through the gate.
+    pub truck_gap: f32,
+    pub truck_speed: f32,
+    /// Seconds a truck waits in its bay before it leaves empty.
+    pub patience: f32,
+    /// Loaded within this many seconds of parking earns stacker mastery.
+    pub quick: f32,
+    /// Paid for each box loaded on a truck.
+    pub fee: i64,
+}
+
+/// The reach stacker: drives like the tractor, lifts boxes off the yard.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StackerTuning {
+    pub accel: f32,
+    pub drag: f32,
+    pub top: f32,
+    pub slow: f32,
+    pub reach: f32,
+    pub mount_reach: f32,
 }
 
 /// The Neo-Panamax, once the basin is 15 m: longer, deeper, slower to answer.
@@ -426,6 +458,8 @@ pub struct Tuning {
     pub reefer: ReeferTuning,
     pub customs: CustomsTuning,
     pub east: EastTuning,
+    pub gate: GateTuning,
+    pub stacker: StackerTuning,
 }
 
 impl Default for Tuning {
@@ -524,6 +558,14 @@ pub enum Event {
     CustomsCleared { container: u32 },
     /// A ship came to the outer anchorage, to wait for a berth.
     ShipAnchored { ship: u32 },
+    /// A truck came through the gate for a box.
+    TruckArriving { truck: u32 },
+    /// The reach stacker lifted a box from the yard.
+    BoxLifted { container: u32 },
+    /// The reach stacker set a box on a truck; `quick` if soon after it parked.
+    TruckLoaded { truck: u32, container: u32, quick: bool },
+    /// A truck went out through the gate, empty if nobody loaded it in time.
+    TruckLeft { truck: u32, empty: bool },
 }
 
 /// What the game keeps between launches: the day to play next, the money and
@@ -658,6 +700,15 @@ impl World {
 
     /// Where workers may stand: the pier, and the small quay once it is open.
     pub fn walk(&self) -> Rect {
+        let walk = self.walk_quay();
+        if self.port.gate() {
+            Rect::new(walk.x, walk.y, walk.w, layout::gate::WALK_BOTTOM - walk.y)
+        } else {
+            walk
+        }
+    }
+
+    fn walk_quay(&self) -> Rect {
         if self.port.east_open() {
             layout::east::WALK
         } else if self.port.terminal_open() {
@@ -697,6 +748,22 @@ impl World {
             _ => self.worker.pos.x,
         };
         (x - layout::SCREEN_W / 2.0).clamp(0.0, self.width() - layout::SCREEN_W)
+    }
+
+    /// How far down the view is scrolled: once the gate is built, it follows
+    /// you down to the bays and the road when you walk or drive there.
+    pub fn camera_y(&self) -> f32 {
+        if !self.port.gate() {
+            return 0.0;
+        }
+        let (t, _) = self.berth_of(&self.worker);
+        let y = match self.worker.hands {
+            Hands::Crane | Hands::Pilot | Hands::Tug => return 0.0,
+            Hands::Stacker => t.stacker.pos.y,
+            Hands::Tractor => t.tractor.pos.y,
+            _ => self.worker.pos.y,
+        };
+        (y - 130.0).clamp(0.0, layout::gate::LAND_BOTTOM - layout::SCREEN_H)
     }
 
     /// The berth whose crane, tractor, ship or tug `worker` is on, and how
@@ -782,7 +849,7 @@ impl World {
     /// Sends the one hand of `job` to the other berth, from tomorrow: only a
     /// crane driver or trucker, and only where that berth has none.
     pub fn move_hand(&mut self, job: Job) {
-        if !self.port.east_open() || !crew::EAST_JOBS.contains(&job) {
+        if !self.port.east_open() || !crew::east_jobs(&self.port).contains(&job) {
             return;
         }
         let hands: Vec<usize> = (0..self.crew.len()).filter(|&k| self.crew[k].job == job).collect();
@@ -794,7 +861,7 @@ impl World {
 
     /// The same, for the box berth's job or, with `east`, the east berth's.
     pub fn toggle_hand(&mut self, job: Job, east: bool, events: &mut Vec<Event>) {
-        if east && (!crew::EAST_JOBS.contains(&job) || !self.port.east_open()) {
+        if east && (!crew::east_jobs(&self.port).contains(&job) || !self.port.east_open()) {
             return;
         }
         if let Some(k) = self.crew.iter().position(|hand| hand.job == job && hand.east == east) {
@@ -917,7 +984,7 @@ impl World {
         }
         // On foot, nobody is on a machine of either berth.
         for worker in std::iter::once(&mut self.worker).chain(self.hires.iter_mut().map(|h| &mut h.worker)) {
-            if !matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Tug | Hands::Pilot) {
+            if !matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Tug | Hands::Pilot | Hands::Stacker) {
                 worker.east = false;
             }
         }
@@ -963,6 +1030,8 @@ impl World {
         let tractor_taken = on(Hands::Tractor, false);
         let tug_taken = on(Hands::Tug, false);
         let east_taken = (on(Hands::Crane, true), on(Hands::Tractor, true), on(Hands::Tug, true));
+        let stacker_taken = (on(Hands::Stacker, false), on(Hands::Stacker, true));
+        let clock = self.day.clock;
         let pilot_taken = self.workers().iter().any(|w| w.hands == Hands::Pilot);
         let east_open = self.port.east_open();
         let walk = self.walk();
@@ -985,7 +1054,7 @@ impl World {
             );
             return;
         }
-        if matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug) {
+        if matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker) {
             // The east berth's machines work in its own coordinates.
             let (t, dx) = if worker.east { (&mut self.east, layout::east::DX) } else { (&mut self.terminal, 0.0) };
             worker.pos.x -= dx;
@@ -1006,6 +1075,18 @@ impl World {
                     t,
                     input,
                     newly,
+                    &mut self.ledger,
+                    &mut self.mastery,
+                    &mut self.day.stats,
+                    &self.tuning,
+                    events,
+                ),
+                Hands::Stacker => gate::drive(
+                    worker,
+                    t,
+                    input,
+                    newly,
+                    clock,
                     &mut self.ledger,
                     &mut self.mastery,
                     &mut self.day.stats,
@@ -1074,6 +1155,10 @@ impl World {
             used = terminal::mount(worker, &self.terminal, crane_taken, tractor_taken, newly.a, &self.tuning, events);
             worker.east = false;
         }
+        if !used && self.terminal.gate {
+            used = gate::mount(worker, &self.terminal, stacker_taken.0, newly.a, &self.tuning, events);
+            worker.east = false;
+        }
         if !used && self.port.panamax() {
             used = deep::mount(worker, &self.terminal, pilot_taken, tug_taken, newly.a, &self.tuning, events);
             worker.east = false;
@@ -1112,6 +1197,10 @@ impl World {
                 worker.east = used;
             }
             if !used {
+                used = gate::mount(worker, t, stacker_taken.1, newly.a, &self.tuning, events);
+                worker.east = used;
+            }
+            if !used {
                 used = deep::mount(worker, t, pilot_taken, tug, newly.a, &self.tuning, events);
                 worker.east = used;
             }
@@ -1131,7 +1220,7 @@ impl World {
             match worker.hands {
                 Hands::Nozzle => events.push(Event::NozzleHung),
                 Hands::Item { item } => events.push(Event::ItemReturned { item }),
-                Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug => {
+                Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker => {
                     events.push(Event::Dismounted)
                 }
                 _ => {}

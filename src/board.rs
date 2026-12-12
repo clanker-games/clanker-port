@@ -335,9 +335,9 @@ fn crew_rows(world: &World) -> Vec<Row> {
     let mut rows: Vec<Row> = world.port.jobs().iter().map(|job| crew_row(world, *job, false)).collect();
     // The east berth has its own crane driver and trucker.
     if world.port.east_open() {
-        rows.extend(crew::EAST_JOBS.iter().map(|job| crew_row(world, *job, true)));
+        rows.extend(crew::east_jobs(&world.port).iter().map(|job| crew_row(world, *job, true)));
         // The one hand of a job can go to the other berth.
-        for job in crew::EAST_JOBS {
+        for job in crew::east_jobs(&world.port) {
             let hands: Vec<&crew::Hand> = world.crew.iter().filter(|h| h.job == job).collect();
             if let [hand] = hands[..] {
                 let (to, berth) = if hand.east { ("W", "box") } else { ("E", "east") };

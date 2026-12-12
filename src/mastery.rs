@@ -30,10 +30,12 @@ pub enum Job {
     Tug,
     Reefer,
     Customs,
+    /// The reach stacker: boxes from the yard onto the trucks at the gate.
+    Stacker,
 }
 
 impl Job {
-    pub const ALL: [Job; 11] = [
+    pub const ALL: [Job; 12] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -45,6 +47,7 @@ impl Job {
         Job::Tug,
         Job::Reefer,
         Job::Customs,
+        Job::Stacker,
     ];
 
     /// With the deep basin and no reefer points.
@@ -85,6 +88,7 @@ impl Job {
             Job::Tug => 8,
             Job::Reefer => 9,
             Job::Customs => 10,
+            Job::Stacker => 11,
         }
     }
 
@@ -95,7 +99,7 @@ impl Job {
 
     /// Work at the container berth.
     pub fn at_terminal(self) -> bool {
-        matches!(self, Job::Crane | Job::Tractor | Job::Reefer | Job::Customs)
+        matches!(self, Job::Crane | Job::Tractor | Job::Reefer | Job::Customs | Job::Stacker)
     }
 
     /// Work on the water, bringing a Panamax in.
@@ -117,6 +121,7 @@ impl Job {
             Job::Tug => "Tug",
             Job::Reefer => "Reefer",
             Job::Customs => "Customs",
+            Job::Stacker => "Stacker",
         }
     }
 
@@ -134,6 +139,7 @@ impl Job {
             Job::Tug => "Tug skipper",
             Job::Reefer => "Reefer tech",
             Job::Customs => "Inspector",
+            Job::Stacker => "Stacker driver",
         }
     }
 
@@ -151,6 +157,7 @@ impl Job {
             Job::Tug => tuning.mastery.tug,
             Job::Reefer => tuning.mastery.reefer,
             Job::Customs => tuning.mastery.customs,
+            Job::Stacker => tuning.mastery.stacker,
         }
     }
 }

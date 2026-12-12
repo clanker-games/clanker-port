@@ -53,8 +53,8 @@ pub enum Berths {
 /// each berth; every other hand works both.
 pub fn berths(hand: &Hand) -> Berths {
     match hand.job {
-        Job::Crane | Job::Tractor if hand.east => Berths::East,
-        Job::Crane | Job::Tractor => Berths::West,
+        Job::Crane | Job::Tractor | Job::Stacker if hand.east => Berths::East,
+        Job::Crane | Job::Tractor | Job::Stacker => Berths::West,
         _ => Berths::Both,
     }
 }
@@ -63,7 +63,7 @@ pub fn berths(hand: &Hand) -> Berths {
 /// `jobs` at `at`, and waiting at `home` when there is nothing to do.
 pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, at: Berths) -> Input {
     let east_open = world.port.east_open();
-    let mounted = matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug);
+    let mounted = matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker);
     if !east_open || (mounted && !worker.east) || (!mounted && at == Berths::West) {
         return work(world, worker, prev_a, jobs, home, false).unwrap_or_else(|| walk_to(worker.pos, home));
     }
@@ -112,6 +112,7 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
         Hands::Tractor => return Some(tractor_work(world, prev_a, jobs.len() > 1, home)),
         Hands::Pilot => return Some(pilot_work(world)),
         Hands::Tug => return Some(tug_work(world, prev_a, jobs.len() > 1)),
+        Hands::Stacker => return Some(stacker_work(world, prev_a, jobs.len() > 1)),
         _ => {}
     }
     if !berth_only {
@@ -180,7 +181,7 @@ fn pier_work(
             }
             return Some(arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press));
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker => {}
     }
 
     if jobs.contains(&Job::Lines)
@@ -520,7 +521,75 @@ fn terminal_work(
     if jobs.contains(&Job::Tractor) && !taken(Hands::Tractor) && lane && !nearer(others, worker, Job::Tractor, tr) {
         return Some(arrive(worker.pos, tr, tuning.tractor.mount_reach - 3.0, press));
     }
+    let st = t.stacker.pos;
+    if jobs.contains(&Job::Stacker)
+        && t.gate
+        && !taken(Hands::Stacker)
+        && (trucks_want(world) || t.on_stacker().is_some())
+        && !nearer(others, worker, Job::Stacker, st)
+    {
+        return Some(arrive(worker.pos, st, tuning.stacker.mount_reach - 3.0, press));
+    }
     None
+}
+
+/// Trucks are in for boxes, or coming.
+fn trucks_want(world: &World) -> bool {
+    world.terminal.trucks.iter().any(|truck| truck.phase != crate::gate::Phase::Out && truck.cargo.is_none())
+}
+
+/// The reach stacker driver's next move: lift a box from the yard while a
+/// truck is in or coming, take it to a waiting truck and set it on, nearly
+/// stopped. You climb off, `leave`, when the berth wants you more, or there
+/// are no trucks; a hired driver parks.
+fn stacker_work(world: &World, prev_a: bool, leave: bool) -> Input {
+    let t = &world.terminal;
+    let tuning = &world.tuning;
+    let s = &t.stacker;
+    let reach = tuning.stacker.reach - 3.0;
+    let slow = s.speed() <= tuning.stacker.slow * 0.6;
+    let press = || if prev_a { Input::NONE } else { Input { a: true, ..Input::NONE } };
+    // The stacker carries a box ahead of its middle, where it lifts and sets.
+    let ahead = s.load_at() - s.pos;
+    if t.on_stacker().is_some() {
+        let truck = t
+            .trucks
+            .iter()
+            .filter(|truck| truck.waiting())
+            .min_by(|a, b| a.parked_at().distance(s.pos).total_cmp(&b.parked_at().distance(s.pos)));
+        let Some(truck) = truck else {
+            return steer_body(s.pos, s.vel, s.pos, 20.0);
+        };
+        let at = truck.parked_at() - ahead;
+        if s.load_at().distance(truck.parked_at()) <= reach && slow {
+            return press();
+        }
+        return steer_body(s.pos, s.vel, at, 40.0);
+    }
+    let berth_calls = yard_calls(world)
+        || (!on(world, Hands::Crane) && t.alongside().is_some_and(|f| f.left() > 0) && t.free_ground_near(t.crane.x).is_some())
+        || (!on(world, Hands::Tractor) && (0..GROUND.len()).any(|g| t.on_ground(g).is_some()));
+    if leave && s.speed() <= tuning.stacker.slow && (berth_calls || !trucks_want(world)) {
+        return Input { b: true, ..Input::NONE };
+    }
+    if trucks_want(world) {
+        let pick = t
+            .boxes
+            .iter()
+            .filter_map(|b| match b.spot {
+                terminal::Spot::Yard { row, slot: k, .. } if !b.held() => Some(slot(row, k)),
+                _ => None,
+            })
+            .min_by(|a, b| a.distance(s.load_at()).total_cmp(&b.distance(s.load_at())));
+        if let Some(at) = pick {
+            if s.load_at().distance(at) <= reach && slow {
+                return press();
+            }
+            return steer_body(s.pos, s.vel, at - ahead, 40.0);
+        }
+    }
+    let park = if leave { s.pos } else { crate::layout::gate::STACKER_HOME };
+    steer_body(s.pos, s.vel, park, 30.0)
 }
 
 /// The crane driver's next move: run out over the nearest bay with boxes,

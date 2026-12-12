@@ -795,6 +795,77 @@ def tractor():
     return c
 
 
+def truck():
+    """A road truck and its skeletal trailer, facing right: 42 by 16, its point
+    16, 11 on the trailer's middle, where a box sits."""
+    c = Canvas(42, 16)
+    for cx in (4, 9, 26, 33, 38):
+        c.ellipse(cx + 0.5, 13.5, 2.6, 2.5, "k")
+        c.px(cx, 13, "M")
+    # The trailer's frame: a spine and the twist locks a box sits on.
+    box(c, 0, 9, 30, 3, "M", "m", "k")
+    c.hline(1, 28, 10, "K")
+    for x in (1, 28):
+        c.rect(x, 8, 2, 1, "j")
+    # The tractor unit: fifth wheel, sleeper and cab.
+    c.rect(26, 8, 4, 2, "K")
+    box(c, 29, 2, 6, 10, "R", "r", "k")
+    box(c, 34, 0, 8, 12, "r", "E", "R")
+    c.hline(35, 40, 0, "E")
+    c.rect(37, 2, 4, 4, "K")
+    c.px(39, 2, "w")
+    c.px(40, 3, "w")
+    c.vline(30, 0, 2, "M")
+    c.rect(34, 9, 8, 1, "R")
+    c.rect(40, 10, 2, 2, "j")
+    return c
+
+
+def stacker():
+    """The reach stacker, facing right: 34 by 22, its point 17, 17 on the
+    ground under its middle. A long body, the cab toward the back, the boom
+    raised forward to the spreader over the front."""
+    c = Canvas(34, 22)
+    for cx in (6, 12, 24, 29):
+        c.ellipse(cx + 0.5, 18.5, 3.0, 3.0, "k")
+        c.px(cx, 17, "M")
+    box(c, 1, 12, 32, 6, "j", "j", "J")
+    c.rect(1, 13, 5, 5, "M")
+    c.vline(1, 13, 17, "m")
+    c.hline(7, 30, 17, "J")
+    for x in range(8, 30, 5):
+        c.px(x, 15, "J")
+    # The cab.
+    box(c, 8, 4, 8, 9, "j", "j", "J")
+    c.rect(10, 6, 5, 4, "K")
+    c.px(13, 6, "w")
+    # The boom, rising from the back to the spreader.
+    for i in range(22):
+        x = 4 + i
+        y = 10 - i * 7 // 22
+        c.rect(x, y, 2, 2, "M")
+        c.px(x, y, "m")
+    c.rect(25, 2, 3, 2, "K")
+    c.rect(19, 0, 15, 2, "j")
+    c.hline(19, 33, 0, "W")
+    c.px(19, 1, "J")
+    c.px(33, 1, "J")
+    return c
+
+
+def gate_booth():
+    """The gate house beside the road: 14 by 16, its point 7, 15."""
+    c = Canvas(14, 16)
+    box(c, 0, 4, 14, 12, "w", "W", "H")
+    c.rect(0, 0, 14, 4, "R")
+    c.hline(0, 13, 0, "r")
+    c.hline(0, 13, 3, "k")
+    c.rect(3, 6, 8, 4, "L")
+    c.hline(3, 10, 6, "n")
+    c.rect(5, 11, 4, 5, "M")
+    return c
+
+
 def ship(cls):
     """A box ship from above at heading 0, bow at +x: its deck, a hatch at each
     bay, the dark hull side to the south with its red boot-top."""
@@ -1051,6 +1122,9 @@ def build():
     add("crane_cab", crane_cab(), origin=(5, 4), outline="k")
     add("trolley", trolley(), origin=(7, 4), outline="k")
     add("tractor", tractor(), origin=(12, 9), outline="k", comment="The yard tractor and its trailer, facing right.")
+    add("truck", truck(), origin=(16, 11), outline="k", comment="A road truck and trailer, facing right.")
+    add("stacker", stacker(), origin=(17, 17), outline="k", comment="The reach stacker, facing right, boom up.")
+    add("gate_booth", gate_booth(), origin=(7, 15), outline="k", comment="The gate house by the road.")
     add("feeder", ship("feeder"), origin=(110, 13), outline="k", comment="Box ships from above, bow to the right.")
     add("panamax", ship("panamax"), origin=(140, 14), outline="k")
     add("neo", ship("neo"), origin=(150, 16), outline="k")

@@ -13,14 +13,17 @@ use crate::worker::Worker;
 use crate::{Tuning, seconds};
 
 /// First names on offer, five for each job so two hires never share one,
-/// and five each for the east berth's crane driver and trucker.
-pub const NAMES: [&str; 65] = [
+/// and five each for the east berth's crane driver, trucker and stacker
+/// driver; the stacker driver's own five come last.
+pub const NAMES: [&str; 75] = [
     "Ana", "Bram", "Cleo", "Dov", "Esme", "Finn", "Gus", "Hana", "Ivo", "Jude", "Kit", "Lev", "Mo",
     "Nell", "Otto", "Pia", "Quin", "Rosa", "Sol", "Tam", "Uma", "Vic", "Wren", "Yan", "Zed",
     "Abe", "Bea", "Cy", "Dot", "Eli", "Fay", "Gil", "Ida", "Jo", "Kai",
     "Lu", "Max", "Noa", "Oli", "Pip", "Ray", "Sam", "Tess", "Vin", "Zoe",
     "Ari", "Bo", "Cass", "Dex", "Edi", "Gem", "Hal", "Ines", "Jem", "Kip",
     "Lia", "Mags", "Ned", "Ona", "Per", "Rui", "Sky", "Teo", "Una", "Vee",
+    "Ash", "Bix", "Cal", "Dru", "Eve",
+    "Flo", "Gray", "Hux", "Isa", "Jax",
 ];
 
 /// A person hired for a job, as the save keeps them.
@@ -71,6 +74,7 @@ pub fn home(job: Job) -> Vec2 {
         Job::Tug => crate::layout::deep::TUG_STAIR + vec2(12.0, 4.0),
         Job::Reefer => crate::layout::terminal::slot(0, 5) + vec2(0.0, -12.0),
         Job::Customs => crate::layout::terminal::slot(0, 9) + vec2(0.0, -12.0),
+        Job::Stacker => crate::layout::gate::STACKER_HOME + vec2(0.0, -14.0),
     }
 }
 
@@ -81,13 +85,22 @@ pub fn place(hand: &Hand) -> Vec2 {
 }
 
 /// The jobs the east berth hires its own hand for: the rest work both.
-pub const EAST_JOBS: [Job; 2] = [Job::Crane, Job::Tractor];
+pub const EAST_JOBS: [Job; 3] = [Job::Crane, Job::Tractor, Job::Stacker];
+
+/// The east berth's jobs on offer now: the stacker only once the gate is
+/// built.
+pub fn east_jobs(port: &crate::port::Port) -> Vec<Job> {
+    let jobs = port.jobs();
+    EAST_JOBS.into_iter().filter(|job| jobs.contains(job)).collect()
+}
 
 /// The one person on offer for a job at the end of day `day`: the same for
 /// the same day, so a save and a replay show the same face.
 pub fn candidate(job: Job, day: u32, tuning: &Tuning) -> Hand {
     let mut rng = Rng::new(u64::from(day) * 7919 + job.index() as u64 * 104_729 + 17);
-    let name = NAMES[job.index() * 5 + rng.index(5)].to_string();
+    // The stacker driver came after the east berth's hands.
+    let pool = if job == Job::Stacker { 70 } else { job.index() * 5 };
+    let name = NAMES[pool + rng.index(5)].to_string();
     offer(name, job, false, &mut rng, tuning)
 }
 

@@ -282,8 +282,11 @@ pub enum Spot {
     Trailer,
     /// On the ground in the lane, at `GROUND[spot]`.
     Ground { spot: usize },
-    /// In slot `slot` of yard row `row`; a truck takes it in `left` steps.
+    /// In slot `slot` of yard row `row`; a truck takes it in `left` steps,
+    /// until the truck gate is built.
     Yard { row: usize, slot: usize, left: u32 },
+    /// On the reach stacker's arms.
+    Stacker,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -436,6 +439,17 @@ pub struct Terminal {
     /// and their north side: a ship passing keeps north of them.
     #[serde(default)]
     pub beside: Vec<[f32; 3]>,
+    /// The truck gate is open: trucks come into the bays for the yard's
+    /// boxes, and the reach stacker puts them on.
+    #[serde(default)]
+    pub gate: bool,
+    #[serde(default)]
+    pub trucks: Vec<crate::gate::Truck>,
+    #[serde(default)]
+    pub stacker: crate::gate::Stacker,
+    /// The clock the next truck may come through the gate.
+    #[serde(default)]
+    pub next_truck: u32,
 }
 
 impl Default for Terminal {
@@ -453,6 +467,10 @@ impl Default for Terminal {
             neo_day: false,
             outer: false,
             beside: Vec::new(),
+            gate: false,
+            trucks: Vec::new(),
+            stacker: crate::gate::Stacker::default(),
+            next_truck: 0,
         }
     }
 }
@@ -464,7 +482,7 @@ impl Terminal {
         let p = &tuning.panamax;
         // With the east berth open, the harbor master sends the ships.
         if port.east_open() {
-            return Terminal { rng, reefers: port.reefers(), outer: true, ..Terminal::default() };
+            return Terminal { rng, reefers: port.reefers(), outer: true, gate: port.gate(), ..Terminal::default() };
         }
         let big_day = port.panamax() && number.is_multiple_of(p.every.max(1));
         // On a Panamax's day it has the berth to itself.
@@ -479,7 +497,7 @@ impl Terminal {
         } else {
             Vec::new()
         };
-        Terminal { due, big_due, rng, reefers: port.reefers(), neo_day, ..Terminal::default() }
+        Terminal { due, big_due, rng, reefers: port.reefers(), neo_day, gate: port.gate(), ..Terminal::default() }
     }
 
     /// The east berth on the morning of day `number`, once it is open: the
@@ -489,7 +507,7 @@ impl Terminal {
             return Terminal::default();
         }
         let rng = Rng::new(u64::from(number) * 5_120_917 + 71);
-        Terminal { rng, reefers: port.reefers(), ..Terminal::default() }
+        Terminal { rng, reefers: port.reefers(), gate: port.gate(), ..Terminal::default() }
     }
 
     /// Where the channel starts, from the west: further east past the east
@@ -534,6 +552,11 @@ impl Terminal {
         self.boxes.iter().position(|b| b.spot == Spot::Spreader)
     }
 
+    /// The box on the reach stacker, if any.
+    pub fn on_stacker(&self) -> Option<usize> {
+        self.boxes.iter().position(|b| b.spot == Spot::Stacker)
+    }
+
     /// The box on the trailer, if any.
     pub fn on_trailer(&self) -> Option<usize> {
         self.boxes.iter().position(|b| b.spot == Spot::Trailer)
@@ -568,7 +591,7 @@ impl Terminal {
     /// reefer with no power does.
     pub fn idle(&self) -> bool {
         self.feeders.is_empty()
-            && self.boxes.iter().all(|b| matches!(b.spot, Spot::Yard { .. }))
+            && self.boxes.iter().all(|b| matches!(b.spot, Spot::Yard { .. } | Spot::Stacker))
             && !self.boxes.iter().any(|b| b.needs_power() || b.held())
     }
 
@@ -658,7 +681,11 @@ pub fn step(
     terminal.feeders.retain(|f| !(f.phase == Phase::Departing && f.pos == away(f.class, mouth)));
     swing(&mut terminal.crane, tuning);
     warm(&mut terminal.boxes, ledger, stats, tuning, events);
-    trucks(&mut terminal.boxes, events);
+    if terminal.gate {
+        crate::gate::step(terminal, clock, ids, overtime, tuning, events);
+    } else {
+        trucks(&mut terminal.boxes, events);
+    }
 }
 
 /// Reefers in the yard with no power warm; past the grace their cargo spoils.
@@ -1191,5 +1218,6 @@ pub fn box_at(terminal: &Terminal, container: &Boxed) -> Vec2 {
         Spot::Trailer => terminal.tractor.pos,
         Spot::Ground { spot } => vec2(GROUND[spot], LANE_Y),
         Spot::Yard { row, slot: s, .. } => slot(row, s),
+        Spot::Stacker => terminal.stacker.load_at(),
     }
 }

@@ -32,6 +32,9 @@ pub struct DayStats {
     /// Boxes set in their row in the container yard.
     #[serde(default)]
     pub boxes: u32,
+    /// Boxes put on trucks at the gate.
+    #[serde(default)]
+    pub trucked: u32,
     /// Paid for building.
     pub built: i64,
     /// The mastery levels reached today.

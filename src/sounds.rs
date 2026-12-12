@@ -42,6 +42,9 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::ReeferPlugged { .. } => "lock_on",
         Event::ReeferSpoiled { .. } => "gave_up",
         Event::CustomsCleared { .. } => "stamp",
+        Event::BoxLifted { .. } => "lift",
+        Event::TruckLoaded { .. } => "box_down",
+        Event::TruckArriving { .. } => "truck_horn",
         _ => return None,
     })
 }

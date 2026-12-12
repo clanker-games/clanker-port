@@ -63,6 +63,7 @@ pub const TIDE_BOARD: Vec2 = vec2(300.0, 78.0);
 
 /// The canvas is this wide, and so is the port until the small quay is built.
 pub const SCREEN_W: f32 = 320.0;
+pub const SCREEN_H: f32 = 180.0;
 /// The port once the small quay is built: it runs on to the right, and the
 /// view follows you along it.
 pub const PORT_W: f32 = 640.0;
@@ -196,6 +197,38 @@ pub mod deep {
     pub const TUG_STAIR: Vec2 = Vec2 { x: 652.0, y: 110.0 };
     /// The water the tug may drive in.
     pub const TUG_WATER: Rect = Rect::new(646.0, 24.0, 628.0, 70.0);
+}
+
+/// The truck gate, once built: a strip of land below the yards, where the
+/// view follows you down. A road runs along it the length of the port, and
+/// below each berth's yard are truck bays, laid out in the box berth's
+/// coordinates as its yard is (the east berth's are `east::DX` further on).
+/// The reach stacker lifts boxes from the yard rows onto the trucks.
+pub mod gate {
+    use engine::prelude::*;
+
+    /// How far down the port runs once the gate is built; the view scrolls
+    /// down to it.
+    pub const LAND_BOTTOM: f32 = 244.0;
+    /// Where the yard's paving ends and the bays begin.
+    pub const APRON_Y: f32 = 176.0;
+    /// The middle of a truck parked in a bay, and of the road trucks drive
+    /// in and out along.
+    pub const BAY_Y: f32 = 204.0;
+    pub const ROAD_Y: f32 = 226.0;
+    /// The bays' x, under the box berth's yard.
+    pub const BAYS: [f32; 5] = [690.0, 742.0, 794.0, 846.0, 898.0];
+    /// Where trucks come in from and go back to along the road, west of the
+    /// yard.
+    pub const GATE_X: f32 = 600.0;
+    /// Where trucks come from and go back to, far along the road west.
+    pub const ENTRY_X: f32 = 140.0;
+    /// Where the reach stacker may drive: the yard's rows and the bays.
+    pub const DRIVE: Rect = Rect::new(650.0, 150.0, 300.0, 62.0);
+    /// Where it is parked each morning.
+    pub const STACKER_HOME: Vec2 = Vec2 { x: 940.0, y: 190.0 };
+    /// How far down workers may walk once the gate is built.
+    pub const WALK_BOTTOM: f32 = 214.0;
 }
 
 /// The east berth, once built: a second deep berth cut into the channel's

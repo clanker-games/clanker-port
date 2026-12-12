@@ -38,6 +38,9 @@ v0.3, dated today, and commits nothing. -->
 - Pick a waiting ship's berth on the Ships tab (Auto, West or East). Picking calls it in next, and it waits for that berth.
 - Move your one crane driver or trucker to the other berth on the Crew tab, from the next day.
 - Build the Megaberth (17 m at the east berth, after the east berth and 15 m) and every third big ship is a ULCV: twelve bays, and only the east berth takes it.
+- Build the truck gate. Trucks then come for the yard's boxes and park in bays below the yard; walk down and the view follows you.
+- Drive the reach stacker: lift a box off the yard and set it on a waiting truck for the gate fee. A truck nobody loads leaves empty, and the yard fills.
+- Master the stacker and hire a driver for it, one for each berth.
 
 ## Interface
 

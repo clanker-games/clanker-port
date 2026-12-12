@@ -58,6 +58,9 @@ fn every_start_draws_the_pier_the_worker_and_the_hud() {
             "anchorage",
             "ulcv",
             "ulcv_crew",
+            "gate",
+            "gate_crew",
+            "stacker",
         ];
         assert_eq!(boats == 0, empty.contains(&start), "{start}");
         assert_eq!(list.tagged("coaster").count() > 0, !world.quay.coasters.is_empty(), "{start}");
@@ -66,6 +69,7 @@ fn every_start_draws_the_pier_the_worker_and_the_hud() {
         assert_eq!(list.tagged("crane").count() > 0, world.port.terminal_open(), "{start}");
         assert_eq!(list.tagged("feeder").count() > 0, !world.terminal.feeders.is_empty(), "{start}");
         assert_eq!(list.tagged("tug").count() > 0, world.port.panamax(), "{start}");
+        assert_eq!(list.tagged("stacker").count() > 0, world.port.gate(), "{start}");
         // The frame renders, and its top-left is the HUD's dark bar.
         let frame = render(&world, Overlay::Off);
         assert_eq!(frame.pixel(0, 0), port::scene::pal::INK, "{start}");

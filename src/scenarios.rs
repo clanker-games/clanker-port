@@ -25,7 +25,7 @@ use crate::terminal::{Boxed, Class, Feeder, Phase as FeederPhase, Spot as BoxSpo
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 36] = [
+pub const NAMES: [&str; 39] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -62,6 +62,9 @@ pub const NAMES: [&str; 36] = [
     "anchorage",
     "ulcv",
     "ulcv_crew",
+    "gate",
+    "gate_crew",
+    "stacker",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -297,7 +300,7 @@ pub fn build(world: &mut World, name: &str) {
             open_basin(world);
             world.day.schedule = day::plan(&mut world.rng, &world.tuning);
             world.terminal.big_due = vec![seconds(world.tuning.panamax.first_at * world.tuning.day.seconds)];
-            for job in Job::ALL {
+            for job in Job::ALL.into_iter().filter(|job| *job != Job::Stacker) {
                 world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
                 world.crew.push(crew::candidate(job, 1, &world.tuning));
             }
@@ -383,11 +386,11 @@ pub fn build(world: &mut World, name: &str) {
         "east_crew" => {
             open_east(world);
             world.day.schedule = day::plan(&mut world.rng, &world.tuning);
-            for job in Job::ALL {
+            for job in world.port.jobs() {
                 world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
                 world.crew.push(crew::candidate(job, 1, &world.tuning));
             }
-            for job in crew::EAST_JOBS {
+            for job in crew::east_jobs(&world.port) {
                 world.crew.push(crew::east_candidate(job, 1, &world.tuning));
             }
             world.crew.sort_by_key(|hand| (hand.job.index(), hand.east));
@@ -431,16 +434,69 @@ pub fn build(world: &mut World, name: &str) {
                 due.1 = Class::Ulcv;
             }
             world.day.schedule = day::plan(&mut world.rng, &world.tuning);
-            for job in Job::ALL {
+            for job in world.port.jobs() {
                 world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
                 world.crew.push(crew::candidate(job, 1, &world.tuning));
             }
-            for job in crew::EAST_JOBS {
+            for job in crew::east_jobs(&world.port) {
                 world.crew.push(crew::east_candidate(job, 1, &world.tuning));
             }
             world.crew.sort_by_key(|hand| (hand.job.index(), hand.east));
             world.hires = crew::turn_out(&world.crew, world.day.number);
             world.worker.pos = PILOT_STATION + vec2(crate::layout::east::DX - 160.0, 2.0);
+        }
+        // On the reach stacker with a box on its arms, the trucks waiting
+        // in the bays below.
+        "stacker" => {
+            build(world, "gate");
+            world.worker.hands = Hands::Stacker;
+            world.terminal.stacker.pos = vec2(780.0, 196.0);
+            world.terminal.stacker.facing_left = true;
+            world.worker.pos = world.terminal.stacker.pos;
+            world.terminal.boxes[3].spot = BoxSpot::Stacker;
+        }
+        // The truck gate built: six boxes in the yard, two trucks parked
+        // waiting for them, you beside the reach stacker.
+        "gate" => {
+            world.port.gate = Build::Done;
+            open_berth(world);
+            world.quay.due.clear();
+            world.terminal.due.clear();
+            for (k, slot) in [2usize, 3, 4, 5, 6, 7].into_iter().enumerate() {
+                let id = world.ids.next_id();
+                let row = k % 2;
+                world.terminal.boxes.push(Boxed::new(id, BoxSpot::Yard { row, slot, left: 0 }, row as u8));
+            }
+            for bay in 0..2 {
+                let id = world.ids.next_id();
+                let mut truck = crate::gate::Truck {
+                    id,
+                    bay,
+                    pos: Vec2::ZERO,
+                    phase: crate::gate::Phase::Parked,
+                    since: world.day.clock,
+                    cargo: None,
+                };
+                truck.pos = truck.parked_at();
+                world.terminal.trucks.push(truck);
+            }
+            world.terminal.next_truck = world.day.clock + seconds(world.tuning.gate.truck_gap);
+            world.worker.pos = crate::layout::gate::STACKER_HOME - vec2(12.0, 0.0);
+        }
+        // A whole day with both berths and the gate, a hand at every job.
+        "gate_crew" => {
+            world.port.gate = Build::Done;
+            open_east(world);
+            world.day.schedule = day::plan(&mut world.rng, &world.tuning);
+            for job in world.port.jobs() {
+                world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
+                world.crew.push(crew::candidate(job, 1, &world.tuning));
+            }
+            for job in crew::east_jobs(&world.port) {
+                world.crew.push(crew::east_candidate(job, 1, &world.tuning));
+            }
+            world.crew.sort_by_key(|hand| (hand.job.index(), hand.east));
+            world.hires = crew::turn_out(&world.crew, world.day.number);
         }
         other => panic!("no scenario named {other:?}: the starts are \"pier\" and {NAMES:?}"),
     }
@@ -474,6 +530,9 @@ pub fn build(world: &mut World, name: &str) {
             | "anchorage"
             | "ulcv"
             | "ulcv_crew"
+            | "gate"
+            | "gate_crew"
+            | "stacker"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }
