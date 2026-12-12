@@ -267,6 +267,11 @@ fn you_alone_can_bring_a_panamax_in_and_unload_it() {
     let fee = world.tuning.panamax.fee;
     assert!(events.iter().any(|e| matches!(e, Event::FeederLeaving { paid, .. } if *paid == fee)), "paid in full");
     assert_eq!(world.ledger.money - money, s.earned);
+    // And it is heard: the big ship's horn, the twistlocks, boxes down, the fee.
+    let heard: Vec<&str> = events.iter().filter_map(port::sounds::of).collect();
+    for name in ["big_horn", "step_on", "scrape", "lock_on", "box_down", "coin", "mastery"] {
+        assert_eq!(heard.contains(&name), name != "scrape", "{name}");
+    }
 }
 
 #[test]

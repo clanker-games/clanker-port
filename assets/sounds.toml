@@ -1,0 +1,298 @@
+# The port's sounds (M8). An event names its sound in `sound` (src/sounds.rs);
+# `cargo sim sound` writes each as a WAV and a picture in out/sound.
+# Built from layers (docs/sound-design.md in the engine): a blow is an instant
+# of noise over modes that die away, with weight under it.
+
+# Things set down or knocked: wood and metal.
+bollard = { preset = "knock", pitch = 0.75, stretch = 1.2, energy = -32.0 }
+step_on = { preset = "knock", pitch = 1.3, energy = -36.0 }
+crate_down = { preset = "thud", pitch = 1.2, energy = -32.0 }
+pallet_down = { preset = "thud", energy = -29.0 }
+box_down = { preset = "thud", pitch = 0.8, stretch = 1.4, energy = -27.0 }
+coin = { preset = "bar", energy = -30.0 }
+mastery = { preset = "bell", energy = -29.0 }
+parted = { preset = "crack", pitch = 0.9, energy = -32.0 }
+lift = { preset = "drag", energy = -32.0 }
+
+# A rope thrown: it rushes through the air and slaps the boards.
+[throw]
+energy = -33.0
+
+[[throw.layer]]
+kind = "noise"
+filter = "band"
+hz = [500, 1100]
+sweep = 0.25
+glide = "line"
+rise = 0.18
+decay = 0.06
+level = 0.6
+
+[[throw.layer]]
+at = 0.3
+kind = "noise"
+filter = "low"
+hz = 600
+decay = 0.02
+level = 0.8
+
+# A rope caught in the hands: a short soft slap.
+[catch]
+energy = -35.0
+
+[[catch.layer]]
+kind = "noise"
+filter = "band"
+hz = 1200
+decay = 0.015
+level = 0.8
+
+[[catch.layer]]
+kind = "thump"
+hz = [160, 110]
+decay = 0.03
+level = 0.1
+
+# A turn of rope round the bollard: it creaks as it takes.
+[wrap]
+energy = -36.0
+
+[[wrap.layer]]
+kind = "grains"
+over = 0.22
+hz = [500, 1400]
+pace = [40, 18]
+each = [0.4, 1.0]
+level = 1.0
+
+# A wrap slips: the rope runs out over the iron.
+[slip]
+energy = -33.0
+
+[[slip.layer]]
+kind = "noise"
+filter = "band"
+hz = [1800, 700]
+sweep = 0.3
+glide = "line"
+decay = 0.12
+level = 0.7
+
+[[slip.layer]]
+kind = "grains"
+over = 0.3
+hz = [800, 2400]
+count = 18
+level = 0.5
+
+# A line goes taut and groans.
+[taut]
+energy = -34.0
+
+[[taut.layer]]
+kind = "grains"
+over = 0.6
+hz = [180, 520]
+pace = [30, 12]
+each = [0.5, 1.0]
+q = 5.0
+level = 1.0
+
+# Iron on iron: the nozzle on its hook, a lock, the spreader on a box.
+[clank]
+energy = -31.0
+vary = 0.6
+
+[[clank.layer]]
+kind = "noise"
+filter = "high"
+hz = 4000
+decay = 0.002
+level = 0.4
+
+[[clank.layer]]
+kind = "modes"
+hz = 520
+modes = [[1.0, 0.7, 0.12], [2.76, 0.6, 0.08], [5.4, 0.4, 0.05], [8.93, 0.25, 0.03]]
+level = 0.6
+
+# The spreader's twistlocks closing on a box, heavier and lower.
+[lock_on]
+energy = -29.0
+pitch = 0.6
+
+[[lock_on.layer]]
+kind = "noise"
+filter = "high"
+hz = 3000
+decay = 0.003
+level = 0.4
+
+[[lock_on.layer]]
+kind = "modes"
+hz = 400
+modes = [[1.0, 0.8, 0.09], [2.4, 0.6, 0.06], [4.1, 0.3, 0.04]]
+level = 0.6
+
+[[lock_on.layer]]
+at = 0.08
+kind = "modes"
+hz = 430
+modes = [[1.0, 0.6, 0.08], [2.4, 0.5, 0.05]]
+level = 0.4
+
+# Fuel flowing: a short gurgle as the pump starts.
+[pump]
+energy = -34.0
+
+[[pump.layer]]
+kind = "grains"
+over = 0.4
+hz = [250, 800]
+count = 30
+q = 4.0
+level = 0.8
+
+[[pump.layer]]
+kind = "noise"
+filter = "low"
+hz = 300
+rise = 0.1
+decay = 0.2
+level = 0.4
+
+# Fuel on the water: a splash.
+[splash]
+energy = -30.0
+
+[[splash.layer]]
+kind = "noise"
+filter = "band"
+hz = [1500, 600]
+sweep = 0.15
+decay = 0.08
+level = 0.7
+
+[[splash.layer]]
+kind = "grains"
+over = 0.35
+hz = [1200, 4000]
+count = 26
+level = 0.5
+
+# Something offered and refused, or a wrong spot: a low double buzz.
+[wrong]
+energy = -32.0
+
+[[wrong.layer]]
+wave = "square"
+frequency = 0.28
+sustain = 0.08
+decay = 0.08
+lowpass = 0.5
+
+[[wrong.layer]]
+at = 0.14
+wave = "square"
+frequency = 0.24
+sustain = 0.08
+decay = 0.12
+lowpass = 0.5
+
+# A boat's horn as it comes in: two notes of a reedy horn.
+[horn]
+energy = -27.0
+
+[[horn.layer]]
+kind = "modes"
+hz = 220
+modes = [[1.0, 1.0, 0.5], [2.0, 0.6, 0.4], [3.0, 0.35, 0.3], [4.0, 0.2, 0.2]]
+attack = 0.04
+hold = 0.45
+release = 0.15
+level = 0.8
+
+# A big ship's horn, low and long.
+[big_horn]
+energy = -24.0
+
+[[big_horn.layer]]
+kind = "modes"
+hz = 140
+modes = [[1.0, 1.0, 0.8], [2.0, 0.7, 0.7], [3.0, 0.5, 0.5], [4.0, 0.3, 0.4], [5.0, 0.15, 0.3]]
+attack = 0.08
+hold = 1.1
+release = 0.3
+level = 0.9
+
+# A boat that gave up waiting: a short, falling horn.
+[gave_up]
+energy = -30.0
+
+[[gave_up.layer]]
+kind = "modes"
+hz = 200
+modes = [[1.0, 1.0, 0.4], [2.0, 0.5, 0.3], [3.0, 0.25, 0.2]]
+notes = [[0.0, 200.0], [0.28, 160.0, 0.9]]
+attack = 0.03
+hold = 0.4
+release = 0.15
+level = 0.8
+
+# The hull on the bank or the quay: a deep groan with grit in it.
+[scrape]
+energy = -25.0
+
+[[scrape.layer]]
+kind = "thump"
+hz = [140, 80]
+decay = 0.25
+level = 0.6
+
+[[scrape.layer]]
+kind = "grains"
+over = 0.7
+hz = [300, 1500]
+count = 50
+level = 0.5
+
+[[scrape.layer]]
+kind = "noise"
+filter = "low"
+hz = 400
+decay = 0.3
+level = 0.3
+
+# A click of the board's buttons.
+[click]
+energy = -38.0
+
+[[click.layer]]
+kind = "noise"
+filter = "high"
+hz = 3500
+decay = 0.002
+level = 0.5
+
+[[click.layer]]
+kind = "modes"
+hz = 1800
+modes = [[1.0, 0.6, 0.01], [2.3, 0.3, 0.006]]
+level = 0.4
+
+# Something built and done: three notes rising on a bar.
+[built]
+energy = -27.0
+
+[[built.layer]]
+kind = "modes"
+hz = 523.25
+modes = [[1.0, 1.0, 0.25], [3.93, 0.4, 0.08], [9.0, 0.15, 0.03]]
+notes = [[0.0, 523.25], [0.12, 659.25], [0.24, 783.99, 1.2]]
+
+# The day's bell, morning and evening.
+[day_bell]
+preset = "bell"
+pitch = 0.7
+stretch = 1.5
+energy = -28.0

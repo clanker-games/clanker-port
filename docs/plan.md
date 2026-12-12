@@ -4,7 +4,7 @@
 
 M7 is done and tested headless: 125 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M7 are on `main` in msholmesdev/clanker-port.
 
-Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No sound yet.
+Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
 Next: M8.
 
@@ -82,7 +82,8 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 
 ### M8, the big ships and the art pass
 
-- Neo-Panamax and ULCV, sound, the look.
+- Neo-Panamax and ULCV, sound, the look; customs, the reefer tech and scheduling from M7.
+- Sound: done. Every event worth hearing names a sound in `src/sounds.rs`, made of layers in `assets/sounds.toml`: horns for ships coming in (a deep one for a Panamax), a rope thrown, caught, wrapped, slipping and parting, iron on iron for the nozzle and the locks, the twistlocks closing on a box and boxes and pallets set down, a coin for a fee, a bell for mastery and the day, a scrape for a hull on the bank or the quay. `cargo sim sound` writes each to out/sound to hear. Sounds play in the middle at their level; placing them by where they happen waits for events that carry a place.
 
 ## Open questions
 

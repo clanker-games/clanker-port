@@ -24,6 +24,9 @@ pub fn play(world: &mut World, frames: u32, mut choose: impl FnMut(&World) -> In
         if let Err(problem) = world.check_invariants() {
             panic!("frame {}: {problem}", world.frame);
         }
+        if let Err(problem) = engine::prelude::check_sounds::<World>(&events) {
+            panic!("frame {}: {problem:?}", world.frame);
+        }
         all.extend(events);
     }
     all

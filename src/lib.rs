@@ -25,6 +25,7 @@ pub mod port;
 pub mod quay;
 pub mod quay_scene;
 pub mod scenarios;
+pub mod sounds;
 pub mod scene;
 pub mod stores;
 pub mod deep;
@@ -1011,11 +1012,16 @@ impl Game for World {
     const ASSETS: &'static [AssetFile<'static>] = &[
         AssetFile { name: "palette.txt", bytes: include_bytes!("../assets/palette.txt") },
         AssetFile { name: "port.sprites", bytes: include_bytes!("../assets/port.sprites") },
+        AssetFile { name: "sounds.toml", bytes: include_bytes!("../assets/sounds.toml") },
     ];
 
     type Tuning = Tuning;
     type Event = Event;
     type Frame = DrawList;
+
+    fn sound(event: &Event) -> Option<&'static str> {
+        sounds::of(event)
+    }
 
     fn new(seed: u64, tuning: Tuning) -> Self {
         let start = tuning.start.clone();
