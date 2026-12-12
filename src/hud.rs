@@ -543,19 +543,18 @@ fn summary(world: &World, d: &mut DrawList) {
     let big = world.port.terminal_open();
     let jobs = world.port.jobs().len();
     let ten = jobs > 9;
-    let mut rows = if jobs > 10 {
-        // Eleven jobs: the pallets and boxes are on the board's Day tab.
-        vec![
-            ("Boats served, lost", format!("{}, {}", s.served, s.lost)),
-            ("Earned, wages", format!("${}, -${}", s.earned, s.wages)),
-        ]
-    } else if ten {
-        // Ten jobs: earnings and wages share a row too.
-        vec![
+    let mut rows = if ten {
+        // Ten jobs or more: the mastery list goes into two columns below, so
+        // the figures keep their rows, two to a row.
+        let mut rows = vec![
             ("Boats served, lost", format!("{}, {}", s.served, s.lost)),
             ("Earned, wages", format!("${}, -${}", s.earned, s.wages)),
             ("Pallets, boxes", format!("{}, {}", s.pallets, s.boxes)),
-        ]
+        ];
+        if world.port.build(crate::port::Project::Gate) == crate::port::Build::Done {
+            rows.push(("Out by road, rail", format!("{}, {}", s.trucked, s.railed)));
+        }
+        rows
     } else if big {
         vec![
             ("Boats served, lost", format!("{}, {}", s.served, s.lost)),
@@ -578,9 +577,7 @@ fn summary(world: &World, d: &mut DrawList) {
             rows.push(("Spilled", format!("{} L", s.spilled)));
         }
     }
-    if jobs > 11 {
-        // Twelve jobs, with the gate: the rest is on the board's Day tab.
-    } else if s.built > 0 {
+    if s.built > 0 {
         rows.push(("Building", format!("-${}", s.built)));
     } else if s.damaged > 0 {
         rows.push(("Damaged", s.damaged.to_string()));
@@ -600,7 +597,11 @@ fn summary(world: &World, d: &mut DrawList) {
         y += step;
     }
     y += 2.0;
-    mastery_list(world, x, edge, y, d);
+    if ten {
+        mastery_columns(world, x, edge, y, d);
+    } else {
+        mastery_list(world, x, edge, y, d);
+    }
     if world.board.is_none() {
         let hover = crate::board::target_at(world, world.prev_input.pointer);
         let live = crate::board::summary_ready(world);
@@ -643,6 +644,30 @@ fn mastery_list(world: &World, x: f32, edge: f32, mut y: f32, d: &mut DrawList) 
         };
         d.text(vec2(edge - 8.0 * right.len() as f32, y), &right, tone).tag("hud", 6);
         y += step;
+    }
+}
+
+/// The same in two columns, for a port of ten jobs or more: each job's name,
+/// green if it is hired, and its level as marks, green if it rose today. The
+/// Crew tab has who is hired and how far each job is from its next level.
+fn mastery_columns(world: &World, x: f32, edge: f32, mut y: f32, d: &mut DrawList) {
+    let s = &world.day.stats;
+    d.text(vec2(x, y), "MASTERY", pal::YELLOW).tag("hud", 6);
+    let legend = "HIRED";
+    d.text(vec2(edge - 8.0 * legend.len() as f32, y), legend, pal::GREEN).tag("hud", 6);
+    y += 10.0;
+    let jobs = world.port.jobs();
+    let half = jobs.len().div_ceil(2);
+    let column = (edge - x) / 2.0;
+    for (k, job) in jobs.iter().copied().enumerate() {
+        let at = vec2(x + column * (k / half) as f32, y + 9.0 * (k % half) as f32);
+        let hired = world.crew.iter().any(|hand| hand.job == job);
+        let name = if hired { pal::GREEN } else { pal::HULL_LIT };
+        d.text(at, job.name(), name).tag("summary_job", job.index() as u32);
+        let level = world.mastery.level(job, &world.tuning);
+        let up = s.mastered.iter().any(|(j, _)| *j == job);
+        let marks = "#".repeat(usize::from(level.min(TOP))) + &"-".repeat(usize::from(TOP - level.min(TOP)));
+        d.text(at + vec2(72.0, 0.0), marks, if up { pal::GREEN } else { pal::YELLOW }).tag("hud", 6);
     }
 }
 
