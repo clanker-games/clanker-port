@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 53] = [
+pub const NAMES: [&str; 54] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -80,6 +80,7 @@ pub const NAMES: [&str; 53] = [
     "night_yard",
     "night_pier",
     "freight",
+    "line_ships",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -108,6 +109,21 @@ pub fn build(world: &mut World, name: &str) {
             build(world, "rail");
             world.port.haulage.offer = Some(crate::contracts::freight_offer(world.day.number, &world.tuning));
             world.board = Some(Board::open(Tab::Ships));
+        }
+        // The anchorage under a contract taken yesterday: the feeder still in
+        // its window is the line's, marked on the Ships tab.
+        "line_ships" => {
+            build(world, "contract");
+            let day = world.day.number;
+            world.port.contracts.take(day - 1);
+            let k = 1.min(world.harbor.anchored.len() - 1);
+            let ship = &mut world.harbor.anchored[k];
+            ship.window = world.harbor.since[k] + seconds(world.tuning.contract.window);
+            let id = ship.id;
+            if let Some(run) = &mut world.port.contracts.running {
+                run.ships.push(id);
+                run.seen = (day, 1);
+            }
         }
         // The boat's lines waiting on a windy day: a thrown line blows east.
         "pier_wind" => {
@@ -691,6 +707,7 @@ pub fn build(world: &mut World, name: &str) {
             | "contract"
             | "night_yard"
             | "freight"
+            | "line_ships"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

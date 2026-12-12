@@ -373,6 +373,9 @@ pub struct WarehouseTuning {
 #[serde(deny_unknown_fields)]
 pub struct ContractTuning {
     pub per_day: i64,
+    /// Seconds at anchor the line's own ships give the port (M25), in place
+    /// of the harbor's window.
+    pub window: f32,
     pub forfeit: i64,
     pub min_days: u32,
     pub max_days: u32,
@@ -1119,6 +1122,7 @@ impl World {
             );
         }
         let sent_from = events.len();
+        let at_anchor: Vec<u32> = self.harbor.anchored.iter().map(|s| s.id).collect();
         if self.port.east_open() || !self.harbor.done() {
             harbor::step(
                 &mut self.harbor,
@@ -1131,7 +1135,7 @@ impl World {
                 &self.tuning,
                 events,
             );
-            self.keep_contract(sent_from, events);
+            self.keep_contract(sent_from, &at_anchor, events);
         }
         if self.port.east_open() || !self.east.feeders.is_empty() || !self.east.boxes.is_empty() {
             terminal::step(
@@ -1590,15 +1594,35 @@ impl World {
     }
 
     /// The running contract, after the harbor master's step pushed
-    /// `events[from..]`: each ship sent in counts, late or on time, and one
-    /// left at anchor breaks it.
-    fn keep_contract(&mut self, from: usize, events: &mut Vec<Event>) {
+    /// `events[from..]`, with `at_anchor` the ships at anchor before it: each
+    /// ship that anchors may be the line's, each of the line's sent in counts,
+    /// late or on time, and one of them left at anchor breaks it.
+    fn keep_contract(&mut self, from: usize, at_anchor: &[u32], events: &mut Vec<Event>) {
         let day = self.day.number;
         let mut forfeits = Vec::new();
         for event in &events[from..] {
             let lost = match event {
-                Event::ShipSent { late, .. } => self.port.contracts.sent(day, *late),
-                Event::LeftAtAnchor { .. } => self.port.contracts.left(day),
+                Event::ShipAnchored { ship } => {
+                    self.port.contracts.anchored(day, *ship);
+                    // The line books its berths ahead: its ships give the
+                    // port longer at anchor.
+                    if self.port.contracts.is_line_ship(*ship)
+                        && let Some(k) = self.harbor.anchored.iter().position(|s| s.id == *ship)
+                    {
+                        self.harbor.anchored[k].window = self.harbor.since[k] + seconds(self.tuning.contract.window);
+                    }
+                    None
+                }
+                Event::ShipSent { ship, late } => self.port.contracts.sent(day, *ship, *late),
+                Event::LeftAtAnchor { .. } => {
+                    // Those anchored this step were left too.
+                    let mut left = at_anchor.to_vec();
+                    left.extend(events[from..].iter().filter_map(|e| match e {
+                        Event::ShipAnchored { ship } => Some(*ship),
+                        _ => None,
+                    }));
+                    self.port.contracts.left(day, &left)
+                }
                 _ => None,
             };
             forfeits.extend(lost);
@@ -1695,7 +1719,7 @@ impl World {
                 }
                 Event::TrainLeft { boxes: 0, .. } => Some("The train left empty.".to_string()),
                 Event::WarehouseFull => Some("The warehouse is full.".to_string()),
-                Event::ContractTaken => Some("From tomorrow: every ship on time.".to_string()),
+                Event::ContractTaken => Some("From tomorrow: the line's ships on time.".to_string()),
                 Event::ContractLost { forfeit } => Some(format!("Contract lost. -${forfeit}")),
                 Event::FreightTaken => {
                     let boxes = self.port.haulage.running.as_ref().map_or(0, |d| d.boxes);

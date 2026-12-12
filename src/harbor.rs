@@ -140,6 +140,15 @@ pub fn pick(harbor: &mut Harbor, id: u32) {
     let order: &[Pick] = if ship.class == Class::Ulcv { &[Pick::East] } else { &[Pick::Auto, Pick::West, Pick::East] };
     let now = order.iter().position(|p| *p == ship.pick).map_or(0, |i| (i + 1) % order.len());
     ship.pick = order[now];
+    to_front(harbor, id);
+}
+
+/// Moves ship `id` at anchor to the head of the queue, its berth pick as it
+/// was.
+pub fn to_front(harbor: &mut Harbor, id: u32) {
+    let Some(k) = harbor.anchored.iter().position(|f| f.id == id) else {
+        return;
+    };
     let ship = harbor.anchored.remove(k);
     let since = harbor.since.remove(k);
     harbor.anchored.insert(0, ship);

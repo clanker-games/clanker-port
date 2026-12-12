@@ -215,6 +215,14 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Checks: `tests/freight.rs`, 5 tests: the offer, taking it from tomorrow, kept and lost; the Ships tab's row and Z; the last day's bonus and a short day's forfeit in play; none before the railhead. The 44-day run takes each deal offered: the early ones, with one berth's trains, are lost, and most are kept once the east berth is open.
 - Start: `freight` (the railhead with a deal on offer, the board open). Picture: `shots-m24/ships-tab.png`.
 
+### M25, the line's own ships: done
+
+- A 44-day run showed shipping-line contracts were lost every time late in the game: with five stars a ship anchors about every minute and a berth takes longer than that, so some ship always waited past its 30 s window.
+- A contract now covers the line's own ships only: the first to anchor each day and every other one after it. Their names show in yellow on the Ships tab, with the line named under them ("Ardent Line's. Berth it by 10:42."). The line books ahead, so its ships give 75 s at anchor in place of 30, and other ships late or left at anchor no longer break it. Calling the line's ships in first (the Ships tab's pick) is how to keep one.
+- The offer reads "Its ships on time, 2 days. -$2000"; taking it, "From tomorrow: the line's ships on time."
+- Checks: `tests/contracts.rs` now has 8 tests: which ships are the line's, their longer window and marked row, and calling the line's ship in ahead of a late one of another line's. The 44-day run calls the line's ships in first and keeps 4 contracts to 1 lost.
+- Start: `line_ships`. Picture: `shots-m25/line-ships.png`.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

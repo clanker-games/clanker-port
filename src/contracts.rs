@@ -1,9 +1,11 @@
 //! Shipping-line contracts (M18). Once the east berth is open, each morning
 //! with no contract running a shipping line offers one on the Ships tab:
-//! from tomorrow, send every ship in from the outer anchorage within its
-//! window for a few days, for a bonus paid at the end of the last of them.
-//! A ship sent in late, or left at anchor at the end of the day, breaks it,
-//! and breaking it costs a forfeit.
+//! from tomorrow, send the line's ships in from the outer anchorage within
+//! their windows for a few days, for a bonus paid at the end of the last of
+//! them. Since M25 the line's ships are the first to anchor each day and
+//! every other one after it, so a harbor master can call them in ahead of
+//! the rest. One of them sent in late, or left at anchor at the end of the
+//! day, breaks it, and breaking it costs a forfeit.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -26,6 +28,13 @@ pub struct Contract {
     pub forfeit: i64,
     /// Ships sent in on time under it so far.
     pub on_time: u32,
+    /// The line's own ships, by id, as they anchor (M25).
+    #[serde(default)]
+    pub ships: Vec<u32>,
+    /// The day and how many ships have anchored on it so far, to pick out
+    /// every other one.
+    #[serde(default)]
+    pub seen: (u32, u32),
 }
 
 impl Contract {
@@ -74,10 +83,28 @@ impl Contracts {
         true
     }
 
-    /// A ship was sent in on day `day`, late or on time. Returns the forfeit
-    /// if that broke the contract.
-    pub fn sent(&mut self, day: u32, late: bool) -> Option<i64> {
-        let contract = self.running.as_mut().filter(|c| c.covers(day))?;
+    /// Ship `ship` anchored on day `day`: the first of the day is the
+    /// line's, and every other one after it.
+    pub fn anchored(&mut self, day: u32, ship: u32) {
+        let Some(contract) = self.running.as_mut().filter(|c| c.covers(day)) else { return };
+        if contract.seen.0 != day {
+            contract.seen = (day, 0);
+        }
+        if contract.seen.1 % 2 == 0 {
+            contract.ships.push(ship);
+        }
+        contract.seen.1 += 1;
+    }
+
+    /// Ship `ship` is one of the running contract's line's.
+    pub fn is_line_ship(&self, ship: u32) -> bool {
+        self.running.as_ref().is_some_and(|c| c.ships.contains(&ship))
+    }
+
+    /// Ship `ship` was sent in on day `day`, late or on time. Returns the
+    /// forfeit if that broke the contract; other lines' ships change nothing.
+    pub fn sent(&mut self, day: u32, ship: u32, late: bool) -> Option<i64> {
+        let contract = self.running.as_mut().filter(|c| c.covers(day) && c.ships.contains(&ship))?;
         if late {
             return self.lose();
         }
@@ -85,9 +112,10 @@ impl Contracts {
         None
     }
 
-    /// A ship was left at anchor at the end of day `day`.
-    pub fn left(&mut self, day: u32) -> Option<i64> {
-        self.running.as_ref().filter(|c| c.covers(day))?;
+    /// Ships `ships` were left at anchor at the end of day `day`: it breaks
+    /// if any of them was the line's.
+    pub fn left(&mut self, day: u32, ships: &[u32]) -> Option<i64> {
+        self.running.as_ref().filter(|c| c.covers(day) && ships.iter().any(|s| c.ships.contains(s)))?;
         self.lose()
     }
 
@@ -112,7 +140,17 @@ pub fn offer(day: u32, tuning: &Tuning) -> Contract {
     let mut rng = Rng::new(u64::from(day) * 7_919_311 + 17);
     let line = rng.index(NAMES.len());
     let days = (t.min_days + rng.index((t.max_days.saturating_sub(t.min_days) + 1) as usize) as u32).max(1);
-    Contract { line, days, from: 0, to: 0, bonus: t.per_day * i64::from(days), forfeit: t.forfeit, on_time: 0 }
+    Contract {
+        line,
+        days,
+        from: 0,
+        to: 0,
+        bonus: t.per_day * i64::from(days),
+        forfeit: t.forfeit,
+        on_time: 0,
+        ships: Vec::new(),
+        seen: (0, 0),
+    }
 }
 
 /// The rail freight firms that offer haulage deals (M24).

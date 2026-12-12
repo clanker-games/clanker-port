@@ -1,7 +1,8 @@
 //! A long run (M14): 44 days from the first morning, a good hand at the
 //! work, hiring each job once it is mastered and buying the board's projects
-//! in order as the money allows, to check that each comes within reach and
-//! the port keeps making money as it grows.
+//! in order as the money allows, taking the lines' contracts and the
+//! railhead's haulage deals and calling the line's ships in first, to check
+//! that each comes within reach and the port keeps making money as it grows.
 
 mod common;
 
@@ -77,6 +78,12 @@ fn run(days: u32) -> (World, Vec<(u32, i64, i64, String)>) {
     while world.day.number <= days {
         let number = world.day.number;
         while world.day.stage == Stage::Working {
+            // A harbor master under contract calls the line's ships in first.
+            let line: Vec<u32> =
+                world.harbor.anchored.iter().map(|s| s.id).filter(|id| world.port.contracts.is_line_ship(*id)).collect();
+            for id in line.into_iter().rev() {
+                port::harbor::to_front(&mut world.harbor, id);
+            }
             play(&mut world, 1, autopilot::next_input);
         }
         let mut log = vec![format!("{}*", port::reputation::stars(world.port.reputation.0))];
@@ -123,8 +130,11 @@ fn a_long_run_grows_the_port_and_keeps_making_money() {
         assert!(world.crew.iter().any(|h| h.job == job && h.east), "{job:?} hired east");
     }
     // Once the east berth is open, the owner takes each contract offered,
-    // and some are settled one way or the other.
+    // and calling the line's ships in first keeps more of them than not.
     let did = |what: &str| rows.iter().filter(|row| row.3.contains(what)).count();
     assert!(did("take contract") >= 3, "contracts taken");
-    assert!(did("contract kept") + did("contract lost") >= 2, "contracts settled");
+    assert!(did("contract kept") > did("contract lost"), "contracts kept");
+    // The railhead's haulage deals are taken, and some kept.
+    assert!(did("take freight") >= 3, "haulage deals taken");
+    assert!(did("freight kept") >= 2, "haulage deals kept");
 }

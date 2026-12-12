@@ -330,6 +330,7 @@ wind_throw = 14.0      # pixels at most a heaving line is blown east of you
 [contract]
 per_day = 2500         # a contract pays this for each day it covers, at the end of its last
 forfeit = 2000         # what breaking one costs
+window = 75.0          # seconds at anchor the line's own ships give, booked ahead
 min_days = 1           # the days a line's offer covers, from tomorrow
 max_days = 3
 
