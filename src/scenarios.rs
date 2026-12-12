@@ -199,7 +199,7 @@ pub fn build(world: &mut World, name: &str) {
             let mut boat = moored(world);
             boat.wants_fuel = false;
             boat.order = vec![Item::Ice, Item::Rope];
-            world.worker.pos = vec2(200.0, 140.0);
+            world.worker.pos = crate::layout::at(200.0, 140.0);
             world.boats.push(boat);
         }
         "taut" => {
@@ -278,7 +278,7 @@ pub fn build(world: &mut World, name: &str) {
         // The morning the quay opens, its coasters due; no fishing boats.
         "quay" => {
             open_quay(world);
-            world.worker.pos = vec2(440.0, 130.0);
+            world.worker.pos = crate::layout::at(440.0, 130.0);
         }
         // A coaster alongside, its locks still on, you at the first.
         "coaster_lashing" => {
@@ -306,7 +306,7 @@ pub fn build(world: &mut World, name: &str) {
             world.quay.due.clear();
             let id = world.ids.next_id();
             world.quay.pallets.push(Pallet { id, spot: Spot::Forks, damaged: false, paid: false });
-            world.quay.forklift.pos = vec2(520.0, 140.0);
+            world.quay.forklift.pos = crate::layout::at(520.0, 140.0);
             world.worker.hands = Hands::Forklift;
             world.worker.pos = world.quay.forklift.pos;
         }
@@ -607,7 +607,7 @@ pub fn build(world: &mut World, name: &str) {
         "stacker" => {
             build(world, "gate");
             world.worker.hands = Hands::Stacker;
-            world.terminal.stacker.pos = vec2(780.0, 196.0);
+            world.terminal.stacker.pos = crate::layout::at(780.0, 196.0);
             world.terminal.stacker.facing_left = true;
             world.worker.pos = world.terminal.stacker.pos;
             world.terminal.boxes[3].spot = BoxSpot::Stacker;
@@ -678,7 +678,7 @@ pub fn build(world: &mut World, name: &str) {
             });
             world.terminal.next_train = world.day.clock + seconds(world.tuning.rail.gap);
             world.worker.hands = Hands::Stacker;
-            world.terminal.stacker.pos = vec2(846.0, 258.0);
+            world.terminal.stacker.pos = crate::layout::at(846.0, 258.0);
             world.terminal.stacker.facing_left = true;
             world.worker.pos = world.terminal.stacker.pos;
             world.terminal.boxes[3].spot = BoxSpot::Stacker;
@@ -719,7 +719,7 @@ pub fn build(world: &mut World, name: &str) {
             world.quay.next_dock = world.day.clock + seconds(4.0);
             let id = world.ids.next_id();
             world.quay.pallets.push(Pallet { id, spot: Spot::Forks, damaged: false, paid: true });
-            world.quay.forklift.pos = vec2(480.0, 198.0);
+            world.quay.forklift.pos = crate::layout::at(480.0, 198.0);
             world.quay.forklift.facing_left = true;
             world.worker.hands = Hands::Forklift;
             world.worker.pos = world.quay.forklift.pos;

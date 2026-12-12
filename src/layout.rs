@@ -10,8 +10,40 @@ pub const QUAY_EDGE: f32 = 100.0;
 /// The bottom of the quay's planks, where the yard begins.
 pub const QUAY_BOTTOM: f32 = 122.0;
 
+/// How much the land below the quay's planks is stretched down (M32), so
+/// the yards, the lane, the bays and the road sit further apart than they
+/// were first laid out. Every place below `QUAY_BOTTOM` is given as it was
+/// first laid out and passed through `down`.
+pub const SPREAD: f32 = 1.35;
+
+/// Where a point first laid out at `y` lies once the land is spread: the
+/// water and the quay's planks stay put, everything below them moves down
+/// by `SPREAD` of its distance from the planks, to the nearest pixel.
+pub const fn down(y: f32) -> f32 {
+    if y <= QUAY_BOTTOM {
+        return y;
+    }
+    let v = QUAY_BOTTOM + (y - QUAY_BOTTOM) * SPREAD;
+    (v + 0.5) as i32 as f32
+}
+
+/// `vec2(x, down(y))`.
+pub const fn at(x: f32, y: f32) -> Vec2 {
+    vec2(x, down(y))
+}
+
+/// An area first laid out as `r`, its top and bottom spread.
+pub const fn spread(r: Rect) -> Rect {
+    let top = down(r.y);
+    Rect::new(r.x, top, r.w, down(r.y + r.h) - top)
+}
+
+/// How far down the land runs before the truck gate is built: the canvas's
+/// bottom as first laid out, spread. The view scrolls down to it.
+pub const LAND_H: f32 = down(SCREEN_H);
+
 /// Where the worker may stand.
-pub const WALK: Rect = Rect::new(6.0, 106.0, 308.0, 68.0);
+pub const WALK: Rect = spread(Rect::new(6.0, 106.0, 308.0, 68.0));
 
 /// The middle of a boat at its berth.
 pub const BERTH: Vec2 = vec2(160.0, 89.0);
@@ -30,10 +62,10 @@ pub const FUEL_POINT: Vec2 = vec2(4.0, 8.0);
 pub const FUEL_SPOT: Vec2 = vec2(164.0, 108.0);
 
 /// The fuel pump in the yard, where the hose starts and the nozzle hangs.
-pub const PUMP: Vec2 = vec2(44.0, 140.0);
+pub const PUMP: Vec2 = at(44.0, 140.0);
 
 /// Where the worker starts a day.
-pub const WORKER_START: Vec2 = vec2(80.0, 130.0);
+pub const WORKER_START: Vec2 = at(80.0, 130.0);
 
 /// The point on the quay's edge nearest a point of the boat: where a worker
 /// stands to take a line from it.
@@ -52,8 +84,8 @@ pub const BERTH_CLEAR: f32 = 80.0;
 
 /// The chandler's store shed in the yard, and the bins in front of it where
 /// the worker takes each kind of stores: ice, rope, provisions.
-pub const SHED: Rect = Rect::new(228.0, 130.0, 62.0, 22.0);
-pub const BINS: [Vec2; 3] = [vec2(240.0, 160.0), vec2(259.0, 160.0), vec2(278.0, 160.0)];
+pub const SHED: Rect = Rect::new(228.0, down(130.0), 62.0, 22.0);
+pub const BINS: [Vec2; 3] = [at(240.0, 160.0), at(259.0, 160.0), at(278.0, 160.0)];
 
 /// Where the worker hands stores up to the boat's crew.
 pub const HANDOFF: Vec2 = vec2(146.0, 108.0);
@@ -72,9 +104,9 @@ pub const QUAY_END: f32 = PORT_W;
 /// The port once the container berth is built: a third screen.
 pub const TERMINAL_W: f32 = 960.0;
 /// Where the worker may stand once the container berth is built.
-pub const TERMINAL_WALK: Rect = Rect::new(6.0, 106.0, 948.0, 68.0);
+pub const TERMINAL_WALK: Rect = spread(Rect::new(6.0, 106.0, 948.0, 68.0));
 /// Where the worker may stand once the quay is built.
-pub const QUAY_WALK: Rect = Rect::new(6.0, 106.0, 628.0, 68.0);
+pub const QUAY_WALK: Rect = spread(Rect::new(6.0, 106.0, 628.0, 68.0));
 /// Where the quay starts: right of the pier.
 pub const QUAY_X: f32 = 330.0;
 
@@ -117,32 +149,34 @@ pub const LASH_TO: f32 = 536.0;
 pub const APRON: Vec2 = vec2(480.0, 116.0);
 /// The yard's rows, where the forklift sets the pallets down for the trucks.
 pub const YARD_SLOTS: [Vec2; 6] = [
-    vec2(420.0, 160.0),
-    vec2(450.0, 160.0),
-    vec2(480.0, 160.0),
-    vec2(510.0, 160.0),
-    vec2(540.0, 160.0),
-    vec2(570.0, 160.0),
+    at(420.0, 160.0),
+    at(450.0, 160.0),
+    at(480.0, 160.0),
+    at(510.0, 160.0),
+    at(540.0, 160.0),
+    at(570.0, 160.0),
 ];
 /// Where the forklift is parked each morning.
-pub const FORKLIFT_HOME: Vec2 = vec2(606.0, 140.0);
+pub const FORKLIFT_HOME: Vec2 = at(606.0, 140.0);
 
 /// The warehouse by the small quay, south of its yard, built after the gate.
 pub mod warehouse {
+    use super::down;
     use engine::prelude::*;
 
     /// The shed's walls, from above.
-    pub const SHED: Rect = Rect { x: 360.0, y: 180.0, w: 100.0, h: 34.0 };
+    pub const SHED: Rect = Rect { x: 360.0, y: down(180.0), w: 100.0, h: 34.0 };
     /// Its door on the east wall, where the forklift sets a pallet in.
-    pub const DOOR: Vec2 = Vec2 { x: 462.0, y: 198.0 };
+    pub const DOOR: Vec2 = Vec2 { x: 462.0, y: down(198.0) };
     /// Where the dock truck stands on the road, its trailer by the dock.
     pub const DOCK_X: f32 = 410.0;
     /// How far down the forklift may drive once the warehouse is built.
-    pub const DRIVE_BOTTOM: f32 = 208.0;
+    pub const DRIVE_BOTTOM: f32 = DOOR.y + 10.0;
 }
 
 /// The container terminal, right of the small quay.
 pub mod terminal {
+    use super::{down, spread};
     use engine::prelude::*;
 
     /// The feeder's middle once alongside.
@@ -158,20 +192,20 @@ pub mod terminal {
     pub const CRANE_HOME: f32 = 700.0;
     /// Its trolley runs out over the ship and in over the lane.
     pub const TROLLEY_MIN: f32 = 64.0;
-    pub const TROLLEY_MAX: f32 = 146.0;
+    pub const TROLLEY_MAX: f32 = down(146.0);
     /// The crane's ladder, from the gantry's x, on the quay.
     pub const LADDER: Vec2 = Vec2 { x: -16.0, y: 118.0 };
     /// The truck lane under the crane, and where a box set on the ground lies.
-    pub const LANE_Y: f32 = 134.0;
+    pub const LANE_Y: f32 = down(134.0);
     pub const GROUND: [f32; 10] = [690.0, 714.0, 738.0, 762.0, 786.0, 810.0, 834.0, 858.0, 882.0, 906.0];
     /// The yard's two rows, A above B, and their slots.
-    pub const ROWS: [f32; 2] = [153.0, 165.0];
+    pub const ROWS: [f32; 2] = [down(153.0), down(165.0)];
     pub const SLOT_X0: f32 = 668.0;
     pub const SLOT_PITCH: f32 = 24.0;
     pub const SLOTS: usize = 12;
     /// Where the yard tractor may drive, and where it parks.
-    pub const DRIVE: Rect = Rect::new(650.0, 124.0, 300.0, 48.0);
-    pub const TRACTOR_HOME: Vec2 = Vec2 { x: 934.0, y: 134.0 };
+    pub const DRIVE: Rect = spread(Rect::new(650.0, 124.0, 300.0, 48.0));
+    pub const TRACTOR_HOME: Vec2 = Vec2 { x: 934.0, y: down(134.0) };
 
     /// The middle of yard slot `slot` of row `row`.
     pub fn slot(row: usize, slot: usize) -> Vec2 {
@@ -219,17 +253,18 @@ pub mod deep {
 /// coordinates as its yard is (the east berth's are `east::DX` further on).
 /// The reach stacker lifts boxes from the yard rows onto the trucks.
 pub mod gate {
+    use super::{down, spread};
     use engine::prelude::*;
 
     /// How far down the port runs once the gate is built; the view scrolls
     /// down to it.
-    pub const LAND_BOTTOM: f32 = 244.0;
+    pub const LAND_BOTTOM: f32 = down(244.0);
     /// Where the yard's paving ends and the bays begin.
-    pub const APRON_Y: f32 = 176.0;
+    pub const APRON_Y: f32 = down(176.0);
     /// The middle of a truck parked in a bay, and of the road trucks drive
     /// in and out along.
-    pub const BAY_Y: f32 = 204.0;
-    pub const ROAD_Y: f32 = 226.0;
+    pub const BAY_Y: f32 = down(204.0);
+    pub const ROAD_Y: f32 = down(226.0);
     /// The bays' x, under the box berth's yard.
     pub const BAYS: [f32; 5] = [690.0, 742.0, 794.0, 846.0, 898.0];
     /// Where trucks come in from and go back to along the road, west of the
@@ -238,18 +273,18 @@ pub mod gate {
     /// Where trucks come from and go back to, far along the road west.
     pub const ENTRY_X: f32 = 140.0;
     /// Where the reach stacker may drive: the yard's rows and the bays.
-    pub const DRIVE: Rect = Rect::new(650.0, 150.0, 300.0, 62.0);
+    pub const DRIVE: Rect = spread(Rect::new(650.0, 150.0, 300.0, 62.0));
     /// Where it is parked each morning.
-    pub const STACKER_HOME: Vec2 = Vec2 { x: 940.0, y: 190.0 };
+    pub const STACKER_HOME: Vec2 = Vec2 { x: 940.0, y: down(190.0) };
     /// How far down workers may walk once the gate is built.
-    pub const WALK_BOTTOM: f32 = 214.0;
+    pub const WALK_BOTTOM: f32 = down(214.0);
 
     /// The railhead's sidings below the road, one a berth: the box berth's
     /// track, then the east berth's. The port runs down to `RAIL_BOTTOM`
     /// and the stacker drives down to `RAIL_DRIVE_BOTTOM`.
-    pub const TRACKS: [f32; 2] = [252.0, 268.0];
-    pub const RAIL_BOTTOM: f32 = 284.0;
-    pub const RAIL_DRIVE_BOTTOM: f32 = 272.0;
+    pub const TRACKS: [f32; 2] = [down(252.0), down(268.0)];
+    pub const RAIL_BOTTOM: f32 = down(284.0);
+    pub const RAIL_DRIVE_BOTTOM: f32 = down(272.0);
     /// Where a train's engine stops, its wagons strung out west behind it,
     /// `WAGON_PITCH` apart from `FIRST_WAGON` behind the engine.
     pub const TRAIN_STOP: f32 = 962.0;
@@ -277,7 +312,7 @@ pub mod east {
     pub const QUAY_X0: f32 = 960.0;
     pub const QUAY_X1: f32 = 1280.0;
     /// Where workers may stand.
-    pub const WALK: Rect = Rect::new(6.0, 106.0, 1268.0, 68.0);
+    pub const WALK: Rect = super::spread(Rect::new(6.0, 106.0, 1268.0, 68.0));
     /// The water the tug may drive in.
     pub const TUG_WATER: Rect = Rect::new(646.0, 24.0, 948.0, 70.0);
     /// The line a big ship leaving the box berth runs out along, north of a

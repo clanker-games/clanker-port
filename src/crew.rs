@@ -67,9 +67,9 @@ pub struct Hire {
 pub fn home(job: Job) -> Vec2 {
     match job {
         Job::Lines => vec2(150.0, 116.0),
-        Job::Fuel => vec2(62.0, 128.0),
-        Job::Stores => vec2(222.0, 140.0),
-        Job::Lashing => vec2(476.0, 126.0),
+        Job::Fuel => crate::layout::at(62.0, 128.0),
+        Job::Stores => crate::layout::at(222.0, 140.0),
+        Job::Lashing => crate::layout::at(476.0, 126.0),
         Job::Forklift => crate::layout::FORKLIFT_HOME + vec2(0.0, -14.0),
         Job::Crane => vec2(crate::layout::terminal::CRANE_HOME - 22.0, 116.0),
         Job::Tractor => crate::layout::terminal::TRACTOR_HOME + vec2(0.0, -14.0),

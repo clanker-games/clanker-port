@@ -688,14 +688,15 @@ def reefer_end():
 
 
 def leg():
-    """One side of the crane's portal, a red box girder, 6 by 50."""
-    c = Canvas(6, 50)
-    for y in range(50):
+    """One side of the crane's portal, a red box girder, 6 by 58: from the
+    quay's rail down past the lane to the land rail, once the land is spread."""
+    c = Canvas(6, 58)
+    for y in range(58):
         c.px(0, y, "E")
         c.hline(1, 3, y, "r")
         c.px(4, y, "R")
         c.px(5, y, "k")
-    for y in range(4, 50, 9):
+    for y in range(4, 58, 9):
         c.hline(1, 4, y, "R")
         c.hline(1, 3, y + 1, "E")
     c.hline(0, 5, 0, "E")

@@ -5,7 +5,7 @@
 use engine::prelude::*;
 
 use crate::boat::{Boat, LineState, Phase};
-use crate::layout::{BINS, BOLLARDS, FUEL_POINT, FUEL_SPOT, HANDOFF, PUMP, QUAY_BOTTOM, QUAY_EDGE, SHED, TIDE_BOARD};
+use crate::layout::{BINS, BOLLARDS, at, FUEL_POINT, FUEL_SPOT, HANDOFF, PUMP, QUAY_BOTTOM, QUAY_EDGE, SHED, TIDE_BOARD};
 use crate::stores::Item;
 use crate::weather::Weather;
 use crate::worker::{Hands, Worker};
@@ -283,7 +283,7 @@ pub fn water(frame: u64, x0: f32, x1: f32, bottom: f32, seed: u32, d: &mut DrawL
 
 /// The yard's paving from `x0` to `x1`, from `top` to the bottom of the canvas.
 pub fn paving(x0: f32, x1: f32, top: f32, d: &mut DrawList) {
-    paving_to(x0, x1, top, CANVAS_H as f32, d);
+    paving_to(x0, x1, top, crate::layout::LAND_H, d);
 }
 
 /// Paving from `top` down to `bottom`.
@@ -363,13 +363,13 @@ fn ground(frame: u64, d: &mut DrawList) {
     }
     // Things about the yard: nets drying, drums, a crate, a lifebuoy and lamps.
     for (sprite, frame, at) in [
-        ("nets", 0, vec2(20.0, 168.0)),
-        ("drum", 0, vec2(10.0, 152.0)),
-        ("drum", 1, vec2(18.0, 154.0)),
-        ("crate", 0, vec2(306.0, 166.0)),
-        ("lifebuoy", 0, vec2(309.0, 141.0)),
-        ("lamp", 0, vec2(102.0, 127.0)),
-        ("lamp", 0, vec2(218.0, 127.0)),
+        ("nets", 0, at(20.0, 168.0)),
+        ("drum", 0, at(10.0, 152.0)),
+        ("drum", 1, at(18.0, 154.0)),
+        ("crate", 0, at(306.0, 166.0)),
+        ("lifebuoy", 0, at(309.0, 141.0)),
+        ("lamp", 0, at(102.0, 127.0)),
+        ("lamp", 0, at(218.0, 127.0)),
     ] {
         d.rect(Rect::new(at.x - 3.0, at.y - 1.0, 8.0, 2.0), pal::INK).blend(Blend::Darker);
         d.sprite(sprite, at).frame(frame);

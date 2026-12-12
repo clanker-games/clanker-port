@@ -1037,12 +1037,9 @@ impl World {
         }
     }
 
-    /// How far down the view is scrolled: once the gate is built, it follows
-    /// you down to the bays and the road when you walk or drive there.
+    /// How far down the view is scrolled: it follows you down the yard
+    /// (M32), and once the gate is built on down to the bays and the road.
     pub fn camera_y(&self) -> f32 {
-        if !self.port.gate() {
-            return 0.0;
-        }
         let (t, _) = self.berth_of(&self.worker);
         let y = match self.worker.hands {
             Hands::Crane | Hands::Pilot | Hands::Tug | Hands::Barge => return 0.0,
@@ -1050,7 +1047,13 @@ impl World {
             Hands::Tractor => t.tractor.pos.y,
             _ => self.worker.pos.y,
         };
-        let bottom = if self.port.rail() { layout::gate::RAIL_BOTTOM } else { layout::gate::LAND_BOTTOM };
+        let bottom = if self.port.rail() {
+            layout::gate::RAIL_BOTTOM
+        } else if self.port.gate() {
+            layout::gate::LAND_BOTTOM
+        } else {
+            layout::LAND_H
+        };
         (y - 130.0).clamp(0.0, bottom - layout::SCREEN_H)
     }
 

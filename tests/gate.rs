@@ -126,7 +126,7 @@ fn the_view_follows_you_down_to_the_bays_once_the_gate_is_built() {
     world.terminal.stacker.pos = STACKER_HOME + vec2(0.0, 20.0);
     assert!(world.camera_y() > 40.0, "{}", world.camera_y());
     world.terminal.stacker.pos = slot(0, 4) - vec2(0.0, 24.0);
-    assert_eq!(world.camera_y(), 0.0, "up by row A the view is the quay's");
+    assert!(world.camera_y() <= 12.0, "up by row A the view is near the quay's: {}", world.camera_y());
     let berth = at("berth");
     assert_eq!(berth.camera_y(), 0.0);
     let mut list = DrawList::new();

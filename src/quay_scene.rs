@@ -7,7 +7,7 @@ use engine::prelude::*;
 use crate::World;
 use crate::forklift::{self, FORKS, Spot};
 use crate::layout::warehouse::{DOOR, SHED};
-use crate::layout::{APRON, LOCKS, PORT_W, QUAY_BOTTOM, QUAY_EDGE, SCREEN_W, YARD_SLOTS};
+use crate::layout::{APRON, LOCKS, PORT_W, QUAY_BOTTOM, QUAY_EDGE, SCREEN_W, YARD_SLOTS, at};
 use crate::quay::{self, Coaster, Phase};
 use crate::scene::{self, pal};
 
@@ -21,7 +21,7 @@ pub fn ground(world: &World, d: &mut DrawList) {
     d.rect(Rect::new(SCREEN_W, QUAY_BOTTOM, PORT_W - SCREEN_W, 1.0), pal::NIGHT);
     // The seam between the pier's planks and the quay's concrete.
     d.rect(Rect::new(SCREEN_W, QUAY_EDGE, 2.0, QUAY_BOTTOM - QUAY_EDGE), pal::NIGHT);
-    for (sprite, frame, at) in [("lamp", 0, vec2(392.0, 127.0)), ("drum", 1, vec2(626.0, 164.0)), ("crate", 0, vec2(616.0, 170.0))] {
+    for (sprite, frame, at) in [("lamp", 0, at(392.0, 127.0)), ("drum", 1, at(626.0, 164.0)), ("crate", 0, at(616.0, 170.0))] {
         d.rect(Rect::new(at.x - 3.0, at.y - 1.0, 8.0, 2.0), pal::INK).blend(Blend::Darker);
         d.sprite(sprite, at).frame(frame);
     }

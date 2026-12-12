@@ -25,7 +25,7 @@ fn channel(world: &World, x0: f32, x1: f32, d: &mut DrawList) {
     // The shallows outside the south bank, then the headland: a band of rocks,
     // a concrete wall along its top, and grass behind with the lighthouse.
     d.rect(Rect::new(x0, SOUTH_BANK + 6.0, w, QUAY_EDGE - SOUTH_BANK - 6.0), pal::SHALLOW).blend(Blend::Lighter);
-    let land = Rect::new(x0, QUAY_EDGE, w, CANVAS_H as f32 - QUAY_EDGE);
+    let land = Rect::new(x0, QUAY_EDGE, w, crate::layout::gate::RAIL_BOTTOM - QUAY_EDGE);
     d.rect(land, pal::GREEN).tag("headland", 0);
     d.rect(Rect::new(x0, QUAY_EDGE, w, 8.0), pal::YARD_DARK);
     let wall = Rect::new(x0, QUAY_EDGE + 8.0, w, 9.0);

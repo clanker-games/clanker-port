@@ -8,7 +8,7 @@ use crate::World;
 use crate::layout::terminal::{
     BAY_Y, CRANE_MAX, CRANE_MIN, GROUND, LANE_Y, ROWS, SLOT_PITCH, SLOT_X0, SLOTS, TROLLEY_MIN, slot,
 };
-use crate::layout::{PORT_W, QUAY_BOTTOM, QUAY_EDGE, TERMINAL_W};
+use crate::layout::{PORT_W, QUAY_BOTTOM, QUAY_EDGE, TERMINAL_W, down};
 use crate::scene::{self, pal};
 use crate::terminal::{self, Class, Feeder, Phase, ROW_NAMES, Spot};
 
@@ -29,7 +29,7 @@ pub fn ground(world: &World, d: &mut DrawList) {
     scene::paving(x0, TERMINAL_W, QUAY_BOTTOM, d);
     d.rect(Rect::new(x0, QUAY_BOTTOM, w, 1.0), pal::NIGHT);
     // The crane's rails, on the quay and beyond the lane.
-    for y in [104.0, 144.0] {
+    for y in [104.0, down(144.0)] {
         let rail = Rect::new(CRANE_MIN - 14.0, y - 1.0, CRANE_MAX - CRANE_MIN + 28.0, 3.0);
         d.rect(rail, pal::INK).blend(Blend::Darker).tag("rail", 0);
         d.line(vec2(rail.x, y), vec2(rail.right(), y), pal::YARD_LIT).tag("rail", 0);
@@ -230,25 +230,25 @@ pub fn crane(world: &World, d: &mut DrawList) {
     let x = c.x;
     // Legs and their sills on the two rails, each with a shadow.
     for lx in [x - 12.0, x + 12.0] {
-        d.rect(Rect::new(lx + 1.0, 98.0, 6.0, 50.0), pal::INK).blend(Blend::Darker);
+        d.rect(Rect::new(lx + 1.0, 98.0, 6.0, 58.0), pal::INK).blend(Blend::Darker);
     }
     for lx in [x - 12.0, x + 12.0] {
         d.sprite("crane_leg", vec2(lx, 96.0)).tag("crane", 0);
     }
-    for y in [104.0, 144.0] {
+    for y in [104.0, down(144.0)] {
         d.sprite("crane_sill", vec2(x, y)).tag("crane", 0);
     }
     // The boom, out over the ship to the top of the water, its machinery
     // house on the back end.
     let top = TROLLEY_MIN - 26.0;
-    d.rect(Rect::new(x - 3.0, top + 4.0, 12.0, 150.0 - top), pal::INK).blend(Blend::Darker);
+    d.rect(Rect::new(x - 3.0, top + 4.0, 12.0, down(150.0) - top), pal::INK).blend(Blend::Darker);
     let mut y = top;
-    while y < 150.0 {
+    while y < down(150.0) {
         d.sprite("boom", vec2(x, y)).tag("boom", 0);
         y += 12.0;
     }
     d.sprite("boom_tip", vec2(x, top)).tag("boom", 0);
-    d.sprite("crane_house", vec2(x, 152.0)).tag("boom", 0);
+    d.sprite("crane_house", vec2(x, down(152.0))).tag("boom", 0);
     // The cab, under the boom over the quay's edge.
     d.sprite("crane_cab", vec2(x + 8.0, CAB_Y)).tag("crane_cab", 0);
     // The trolley, and the cables down to the spreader.

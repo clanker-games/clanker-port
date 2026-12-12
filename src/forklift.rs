@@ -22,7 +22,7 @@ use crate::worker::{Hands, Worker};
 use crate::{Event, Tuning, seconds};
 
 /// Where the forklift may drive: the quay and its yard, right of the pier.
-pub const DRIVE: Rect = Rect::new(QUAY_X + 8.0, 108.0, 290.0, 64.0);
+pub const DRIVE: Rect = crate::layout::spread(Rect::new(QUAY_X + 8.0, 108.0, 290.0, 64.0));
 
 /// Where the forklift may drive, down to the warehouse's door once it is
 /// built.

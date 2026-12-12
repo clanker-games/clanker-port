@@ -17,7 +17,7 @@ pub fn land(world: &World, d: &mut DrawList) {
     let w = world.width();
     let bottom = if world.port.rail() { RAIL_BOTTOM } else { LAND_BOTTOM };
     // On from the yard's paving, its rows 16 apart from the quay's edge.
-    let top = QUAY_BOTTOM + 64.0;
+    let top = QUAY_BOTTOM + 16.0 * ((crate::layout::LAND_H - QUAY_BOTTOM) / 16.0).ceil();
     scene::paving_to(0.0, w, top, LAND_BOTTOM, d);
     let road = Rect::new(0.0, ROAD_Y - 9.0, w, 18.0);
     d.noise(road, &[pal::IRON_DARK, pal::YARD_DARK], 3, 41).tag("road", 0);

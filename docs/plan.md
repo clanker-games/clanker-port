@@ -2,7 +2,7 @@
 
 ## Status (2026-12-12)
 
-M1 to M31 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 245 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M31 are on `main` in msholmesdev/clanker-port.
+M1 to M32 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 245 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M32 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -267,6 +267,14 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Tuning: `[repair]`, `[mastery] fitter`.
 - Checks: `tests/repair.rs`, 6 tests: which days cranes break and when, three presses in the green, a press out of it, a broken crane in the cab, never breaking with a box hanging and once a day, and a day where the crane breaks and a hired fitter fixes it with every ship still worked.
 - Picture: `shots-m31/broken_crane.png`.
+
+### M32, a roomier port: done
+
+- Matthew asked for the port to be spread out further down. Everything below the quay edge is stretched down by a third (`layout::SPREAD`, 1.35): more room between the quay and the pier's shed, the crane's lane and the yard rows, the yard and the truck bays, the bays and the road, and the road and the rail siding. Buildings, ships and vehicles keep their size; only the space between them grows. The crane's legs are longer to reach the lower rails.
+- The view now scrolls up and down to follow you everywhere, not only once the truck gate is built, so the land below the first screen is always in reach.
+- The crane's trolley speeds up a little quicker (`trolley_accel` 90 to 100) so a full crew still clears a Neo-Panamax in a day over the longer lift to the lane.
+- Checks: the existing 245 tests, moved to the new layout.
+- Pictures: `shots-m32/` (pier, feeder, gate, rail, full port).
 
 ## Open questions
 

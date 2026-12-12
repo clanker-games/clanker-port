@@ -79,7 +79,7 @@ fn a_rail_box_will_not_go_on_a_truck_nor_a_road_box_on_a_wagon() {
     // A road box by the train stays on the arms too.
     let k = world.terminal.on_stacker().unwrap();
     world.terminal.boxes[k].rail = false;
-    world.terminal.stacker.pos = vec2(846.0, 258.0);
+    world.terminal.stacker.pos = port::layout::at(846.0, 258.0);
     play(&mut world, 1, |_| Input::NONE);
     let events = play(&mut world, 1, |_| A);
     assert!(events.iter().any(|e| matches!(e, Event::WrongWay { .. })));
