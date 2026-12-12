@@ -1,0 +1,1230 @@
+# The port's scenery and ships, drawn by art/make_art.py.
+# Written by art/make_art.py: change that, not this file.
+
+# Breakwater boulders, broken into faces and wet at the foot.
+sprite rock_big
+origin 12 9
+outline k
+........................
+........................
+.......HHHmNNNNNm.......
+.....HHHHNHNNNNNmm......
+...mHHHHNHmmmmmmMKNN....
+..NNmHHNNNmmmNNNNKmNN...
+..mNNNmmNNMNmmmmKmMmM...
+..mmmmNmmMNNNmmMKmmMM...
+..mmmmmmMNmmMKmmMMKMMM..
+..KmmmmmKMmmmmmmmKMMMM..
+...mmmmMmmmmmmMmKmMMMK..
+...KmmmMmmmmmMMMKMMMK...
+....KmmKMmMMMMMMKMMK....
+.....KKMMMMMMMMMKMK.....
+......kKKMMMMMMKMk......
+.........KKKKKKkk.......
+............kkk.........
+........................
+
+...........m............
+.........NNmmmmm........
+.......NNNNNmmMKNm......
+......HmmmmmMKNNNmm.....
+....NHHmNNNNMNNNmNmmm...
+...mNNNmmNNMmNNNNmmmmM..
+...HNNNNmmMNmmNNmmmmmK..
+..HmmNNNNMNNNmNmmmmMKMM.
+.KNNmmmmmNNNNmmmmmKMMMM.
+..NNMNNMMmNNNmMmMKMMMMK.
+..KMNNmNmMmmmMKKmMMMMMk.
+...KNmmmmKmmMKMKKKMMMk..
+....KmmmKMMMMKMKKKKMk...
+.....KmKMMMMMKKKKKKk....
+......kKMMMMMKKKKKk.....
+........kkMKKKKkkk......
+..........kkkkk.........
+........................
+
+........................
+..........NNNNN.........
+.......NmHmHmNmm........
+......HNMmNmMMMMMM......
+....HHHMmNmmmmMKMMMK....
+...HNNNNmMMMMMmKMKKKK...
+..NNNNNNMNNNNmKKKmmmMM..
+.NNNNmNmMNNNmmmKmmmMMM..
+.NNmmmMMKmmmmmKmmmMMMM..
+.KMMMKNNNmMmmMmMmMMMMK..
+..KmmNNNNmMMMKKKMMMMKK..
+..KMKmNmmmMMMMMKKKKMKK..
+...MMKMMmmMMKMKKKKKKkk..
+...kMMMKMMKKKKKKKKkk....
+....kkKKKKKKKKKkkk......
+......kkKKKKkkk.........
+........kkkk............
+........................
+
+sprite rock_mid
+origin 8 6
+outline k
+................
+.....HHmHHH.....
+....HNNmHNmN....
+...NNNNMNNmNN...
+..NNNNmNNNmNmm..
+.mmmNmMmNmMmmm..
+.KmmmmKMMmKmmMM.
+..KmmKNmMKmmMMK.
+...KKmmmmMmMMK..
+....KKmMmKKKk...
+......KKKK......
+................
+
+................
+.....HHNNNmm....
+...HHNNNNNmmm...
+..HHmNNNmmmMKM..
+..HHmmMMmmKmMM..
+..HNMNmMMKmmMM..
+..NMNmmmMmmmMM..
+.KmmmmmmKmmMMK..
+..KmmmmKMMMMk...
+...KKKMKMMKk....
+......kkKk......
+................
+
+................
+......HH........
+...HHHHHHNNNN...
+..HmmmHNNNNNNm..
+..NNNmmmNNNNmmm.
+..NmNmmKmmMMMMK.
+..mmmmKmmmmmMMk.
+..mmMKmmmmmMMK..
+..KKmmmmMMMMK...
+...KmMKMMKKk....
+....KKkKK.......
+................
+
+sprite rock_small
+origin 5 4
+outline k
+..........
+...HHmm...
+..HHHmmm..
+.NNNmKMMM.
+.NNNNmMMk.
+.KmmmMKK..
+..KKKKK...
+..........
+
+..........
+...HHHHN..
+.HNHNmmmN.
+.NNNNMmKM.
+.KNmmMMMK.
+..KmmMMKk.
+...KKkkk..
+..........
+
+..........
+...HHHN...
+..HHHHNN..
+.mmMmmNNm.
+.mmmMKmMM.
+.KKMMMKKk.
+...Kkkk...
+..........
+
+# The pier's planks, 32 wide, from the water's edge to the yard.
+sprite deck
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+pppppppMpppppppppppppppMpppppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+qqqqpPpqppqqppqqqqppppqqppqqqqqq
+pppppPpppppppppppppppppppppppppp
+pppppPpPpppppppPPPPPPppPpppppppp
+pppppPpppPPPPpppppppppppPPPppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+qqqqqqqqqqppqqqPpqqqqqppppqqpppp
+pppppppppppppppPpppppppppppppppp
+pPpppPpPpPpppPpPpPpppPpPpPPPPPPP
+pppppppppppppppPpppPPPpppppppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+qqqqppppqqqqqqppqqPpqqppqqqqppqq
+ppppppppppppppppppPppppppppppppp
+pPPPpppPppppppppppPppppPpppppppp
+ppppppppppppppppppPppppppppppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+qqqqqqqqqqqqqqqqqqqqPpqqqqqqqqpp
+ppppppppppPPPPppppppPppppppppppp
+qpqpqpqPPPPpqpqpqpqpPpqPqpqpqpqp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+pppppppMpppppppppppppppMpppppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+qqqqppqqPpqqqqqqqqqqqqqqqqqqqqqq
+qpqpqpqpPpqpqpqpqpqpqpqpqpqPPPqp
+pppppppPPppppppppppppppPpppppppp
+qpqpqpqpPpqpqpqpqpqpqpqpqpqPPPPP
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+qqqqqqqqqqqqqqqqqqppqqqqqqqqqqqq
+pppppppppppppppppppppppppppppppp
+PPPPpppppppppppppppppppppppppppp
+pppppppppppppppppppppppppppppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+qqqqqqqqqqqqPpqqqqqqppqqppqqqqqq
+ppppppppppppPppppppppppppppppppp
+pppppppPppppPppppppppppPpppppppp
+ppppppppppppPppppppPPPPppppppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+qqppqqqqqqqqqqqqppqqqqpPppqqqqqq
+ppPPPPPPpppppppppppppppPPPPppppp
+pppppppppppppppppppppppPpppppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+pppppppMpppppppppppppppMpppppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+ppppqqqqqqPpqqppqqqqqqppqqppqqpp
+qPPPqpqpPPPpqpqpqpqpqpqpqpqpqpqp
+pppppppPppPppppppppppppPpppppppp
+qpqpqpqpqpPpqpqpqpqpqpqpPPPPPPqp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+qqqqqqqPpqqqqqqqqqqqqqqqppqqppqq
+pppppppPpppppppppppppppppppppppp
+pppppppPpppppppppppppppPpppppppp
+pppppppPppppppppppppPPPppppppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+qqqqqqqqqqqqPpqqqqqqppqqqqqqqqqq
+pPpppPpppPppPPpppPpppPpppPPPPPPP
+pppppppPppppPppppppppppPpppppppp
+pPpPpPpPpPpPPPpPpPpPPPPPPPpPpPpP
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+ppqqqqqqqqqqqqqqqqqqqqqqppqqPppp
+ppppppppppppppppppppppppppppPppp
+pPpPpPpPpPpPpPpPpPpPpPpPpPPPPPpP
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+
+qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+pppppppMpppppppppppppppMpppppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+qqqqqqppqqppqqppqqqqqqqqqqqqppqq
+pPpPpPpPpPpPpPpPpPpPpPpPpPpPpPpP
+pppppPPPPpppppppppPPPPPppppppppp
+pPpppPpppPPPPPpppPpppPpppPpppPpp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+ppppppqqqqqqqqqPppppqqqqqqqqqqqq
+ppppppppppPPPPPPpppppppppppppppp
+pPpppPpppPpppPpPpPpppPpPpPpppPpp
+PPPppppppppppppPppppPPPPPppppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+ppqqqqqqqPppqqppqqqqqqqqqqqqqqpp
+pppppppppPpppppppppppppppppppppp
+pppppppPpPPPPPPPpppppPPPpppppppp
+pppppppppPpppppppppppppppppppppp
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+qqqqqqppqqqqqqqqqqppppqqppppqqqq
+pppppppppppppppppppppppppppppppp
+pPpPpPpPpPpPpPpPpPpPpPpPPPPPpPpP
+PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP
+
+# A concrete quay's edge, 40 wide, with its steel coping.
+sprite apron
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+wwwwNwwwwwwwwNwwwwwwwwNwwwwwwwwNwwwwwwww
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhHHhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhGhhh
+GHhgghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhGhh
+GHhghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhGhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhGhhh
+GHhhhhgghhhhhhhhhhhhhhhhhhhhhhhhhhhhGhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhGhhgg
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhGhhgh
+GHhhhhhhhhhgghhhhhhhhhhhhhhhhhhhhhhhGhhh
+GHhhhhhhhhhghhhhhhhhhhhhgghhhhhhhhGhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhghhhhhhhhhGhhhhh
+GHhhhhhhhhhhhhhhhhhhhhHHhhhhhhhhhGhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhHhhhhhhhhhhGhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhGhhhhhhh
+GHhhhhhhhhgghhhhhhhhhhhhhhhhhhhhGhhhhhhh
+GHhhhhhhhhghhhhhhhhgghhgghhhhhhGhhhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhghhhhhhhhGhhhhhhh
+GHhhhhhhHHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+wwwwNwwwwwwwwNwwwwwwwwNwwwwwwwwNwwwwwwww
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+GHhhhHHhhHHhhhhHHhhhhhhgghhhhhhhhhhhhhhh
+GHhhhHhhGhhhhhhHhhhhhhhghhHHhhhhhhhhhhhh
+GHhhhhhGhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhhGhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhGhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhhGhhhhhhhhgHHhgghhhhhhhhhhhhhhhhhh
+GHhhhhhhGhhHHhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhhGhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhhhGhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhgghhGhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhhhGhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHHhhhhGHHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhhGHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhGhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhGhhhhhhhhhhhhhhhhhhhhhhhhhhhhgghhh
+GHhhhGhhhhhhhhhhhhhhhhhhhhhhhHHhhhhhhhhh
+GHhhhhGhhhhhhhhhhhhhhhhhhhhhhHhhhhhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW
+wwwwNwwwwwwwwNwwwwwwwwNwwwwwwwwNwwwwwwww
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHH
+GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+GHhhhhhhhgghhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhgghhhhhhhhhhhhhhhhhhhhhgghhhhhhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhHHhhH
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhHhhhH
+GHhhhhhhhhhhhhhhHHhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhhgghhhhhhhhhhhhhhhHHhhhhhhhgghhhhh
+GHhhhhhghhhhhhhgghhhhhhhHhhHHhhhhhhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhHHhhgghhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhHhhhhhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhhhhhhhhhhhgghhhhhhhhgghhhhhhhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhghhhhhhhhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+GHghhhhhhhhhhhhhhhhhhhhhhhhhhhhhHHhhhhhh
+
+# The yard's paving, 32 by 16: plain, plain, cracked, stained, a drain, tyre marks.
+sprite slab
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhG
+hgggggggggggggGggggggggggggggggG
+hggggggggggggggggggggggggggggghG
+hgggggggggggggggggghhggggggggghG
+hgggGGggggggggggggghgggggggggggG
+hhgggggggggggggggggggggggggggggG
+hggGGggggggggggggggggggggggggggG
+hGgGgggggggggggggggggggggggggggG
+hggggggggggggggggggggggggggggggG
+hgggggGGgggggggggggggggggggggggG
+hggggggggggggggggggggggggggggggG
+hggggggggggggggggggggggggggggggG
+hggggggggggGGggggggggggggggggggG
+hggggggggggGggggggggggggGGgggggG
+hgggggggggggggggggggggggGggggggG
+GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhG
+hggggggggggggggggGGggggggggggggG
+hggggggggggggghhgggggggggggggggG
+hggggggggggggggggggggggggggggggG
+hgggghhgGhhgggghhggggggGGggggggG
+hgggghggGgggggghgggggggGgghhgggG
+hggggggggggggggggggggggggggggggG
+hggggggggggggggggggggggggggggggG
+hggggggggggggghhgggggggggggggggG
+hgggggggggggggggGhhgGGgggggggggG
+hgggggggggghhggggggggggggggggggG
+hggggggggggggggggggggggggggggggG
+hggggggggggggggggggggggggggggggG
+hgggGGgggggggggggggggggggggggggG
+hhgggggggggggggggggggggggggggggG
+GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhG
+hgggggggggggggggggggghgggggggggG
+hggggggggggggggggGgggggggggggggG
+hgggggggggggggggggGggggggggggggG
+hggggggggGGggggggGgggggggggggggG
+hgggggggggggggggggGggggggggggggG
+hgggGGghhggggggggggGgggggggGGggG
+hgggggghggggggggggGggggggggggggG
+hggggggggggggggggggGgggggggggggG
+hggggggggggggggggggGgggggggggggG
+hggggggggggggggghhGggggggggggggG
+hggggggGGggggggggggGgggghhgggggG
+hggggggGgggggggGGgGggggghgghhggG
+hggggggggggggggggGggggggggggghhG
+hgggggggggggggggggggggggggggghgG
+GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhG
+hgggggggggggggggggghgghggggggggG
+hgggggggggggggggGgGgggGGgggggggG
+hggggggggggggggGgGgGggGggggggggG
+hgggggggggggGgGGGGGgGggggggggggG
+hgGGgggggggggGGGGGGGGggggggggggG
+hgGhhgggggggGGGGGGGGGGgggggggggG
+hgghgggggghhgggGGGgGggggggggghhG
+hgggggggggggggggGgGgggggggggghgG
+hggggggggggggggggggggggggghhgggG
+hgggggggggggggggggggggggggGGgggG
+hggggggggggggggggggggggggggggggG
+hghhgggggggggggggggggggggggggggG
+hggggggggggggggggggggggggggggggG
+hgggghhgggggggggggggggghhggggggG
+GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhG
+hgggghhggggggggggggghggggggggggG
+hggggggggggggggggggggggggggggggG
+hgggggggggggggggggggghGGgggggggG
+hgggggggggggggggggggggGggggggggG
+hgggggggggggMMMMMMMMgggggggggggG
+hgggggggggggMmKmKmKMgggggggggggG
+hgggggggggggMmKmKmKMgggggggggggG
+hgggggggggggMmKmKmKMgggggggggggG
+hgggggggggggMMMMMMMMgggggggggggG
+hggggggggggghhhhhhhhggggggggGGgG
+hggggggggggggggggggggggggggggggG
+hgggggGGgggggggggggggggggggggggG
+hggggghhGGgggggggggggggggggggggG
+hggggggggGGggggggGGggggggggggggG
+GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhG
+hggggggggggggggggggggggggggggggG
+hggggggggggggggggggggggggggggggG
+hggggggggggggggggggggggggggggGGG
+hggggggggggggggggggggggggggggggG
+hgGGggGGGGGGgggGGGGGGgghhggggggG
+hggggggGGggggggggggggggggggggggG
+hghhgggggggggggggggghhggggggGGGG
+hghgggGGgggggggggggghgggggggggGG
+hgggggGggggggggggggggGGGGGGGGGgG
+hggggggggggggggggggggggggggggggG
+hgggggggggggggggggggggGGgggggggG
+hgggggggggggggggggghhggggggggghG
+hgggggggggggggggggghgggggggggggG
+hghhgggggggggggggggggggggggggggG
+GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
+
+# A ripple, rising and fading.
+sprite ripple
+origin 4 1
+........
+...ee...
+
+...ff...
+..eeee..
+
+..ffff..
+.eeeeee.
+
+........
+eee..eee
+
+# The fishing boat from above, bow to the left. The yellow mark is its fuel point.
+sprite boat
+origin 28 9
+outline k
+...................................EEEEEEEEEEEEEEEEEEEE...
+............EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.
+........EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEER
+......EEEEEEEEPPPPPPPPPPPPPPPWWWWWWWWWWWWWWPPPNNNNNNNNPPER
+.....EEEEEppppTqppqqqqqqpppqqWwwwwwwwwwwwwwHpppnllLllpppER
+...EEEEEEppppppppmmmmmmmmmpppewWWWWWWWWWWwwHpppnlLllLpppER
+..EEEEEPPPPPPPPPPmMMMMMMMkPPPKwWWWWWWWWWWwwHPPPnLljLlPPPER
+.EEEEEppNNNNpppppmMMMMMMMkpppewWWWWWNmWWWwwHqqqnllLllqppER
+EEEEEpppNmmMpppppmMMMMMMMkpppKwWWWWWWWWWWwwHpppnlLllLpppER
+RRRRRMPPNmmMPPPPPmKKKKKKKkPPPewWWWWWWWWWWwwHPPPnLllLlPPPRR
+.RRRRRqqNMMMqqqppmMMMMMMMkpppKwWWWWWWWWWWwwHqppnlljllqqqRR
+..RRRRRppppppppppmMMMMMMMkpppWwwwwwwwwwwwwwHpppnlLllLpppRR
+...RRRRRRPPPPPPPPmkkkkkkkkPPPWwwwwwwwwwwwwwHPPPnLllLlPPPRR
+.....RRRRRpppppppppppppppppqqqHHHHHHHHHHHHHHpqqnllLllpppRR
+......RRRRRRRRppppppppppppppppppppppppppppppTpMMMMMMMMppRR
+........RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR
+............RRRRRRRRRRRRRRRRRRRRjjRRRRRRRRRRRRRRRRRRRRRRRR
+...................................RRRRRRRRRRRRRRRRRRRR...
+
+# A mooring bollard, from above.
+sprite bollard
+origin 3 3
+outline k
+.HHHN.
+HHHHNM
+HHHNmM
+NNNMmM
+mmmMMM
+.MMMM.
+
+# A tyre hung on the quay's edge.
+sprite fender
+origin 0 2
+..kkkk..
+kkMMMMkk
+kKKkkKKk
+kkKKKKkk
+..kkkk..
+
+# The fuel pump in the yard, its hose on the hook.
+sprite pump
+origin 5 13
+outline k
+.jjjjjjjj.
+.jjjjjjjJ.
+.jKKKKKKJ.
+.jKLLLLKJ.
+.jKnnnKKJ.
+.jKKKKKKJN
+.jjjjjjjJm
+.jJJJJJJJm
+.jjjjjjjJm
+.jjWWWWjJm
+.jjHHHHjJ.
+.jjjjjjjJ.
+.jJJJJJJJ.
+MMMMMMMMMM
+
+# The chandler's shed: its rect starts at the origin.
+sprite shed
+origin 2 4
+outline k
+REEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEk
+REEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErk
+REEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErk
+REEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErk
+REEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErEEErk
+REEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEk
+RrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRk
+RrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRk
+RrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRk
+RrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRrrrRk
+RRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkk
+RRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkRRRkk
+Rkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+..PPPPPPPPPPPPPPPPPPPPPPPPPPjjjjjjjjjjPPPPPPPPPPPPPPPPPPPPPPPPPP..
+..pppPppppPppppPppppPppppPppjJJJJJJJJjppPppppPppppPppppPppppPppp..
+..pppPppppPppppPppppPppppqqqqqqqqqqqqqqqqppppPppppPppppPppppPppp..
+..pppPppWWWWWWWWppppPppppqkkkkkkkkkkkkkkPppppPppWWWWWWWWWWWpPppp..
+..pppPppWfdddddWppppPppppqkKKKKKKKKKKKKkPppppPppWffffWeeeeWpPppp..
+..pppPppWddddddWppppPppppqkKTKKTKKTKKKKkPppppPppWffffWeeeeWpPppp..
+..pppPppWddddddWppppPppppqkPPPPPPPPPPPPkPppppPppWeeeeWeeeeWpPppp..
+..pppPppWWWWWWWWppppPppppqkKKKKKKKKKKKKkPppppPppWeeeeWeeeeWpPppp..
+..pppPppppPppppPppppPppppqkKKeKKeKKeKKKkPppppPppWWWWWWWWWWWpPppp..
+..pppPppppPppppPppppPppppqkPPPPPPPPPPPPkPppppPppppPppppPppppPppp..
+..pppPppppPppppPppppPppppqkKKKKKKKKKKKKkPppppPppppPppppPppppPppp..
+..pppPppppPppppPppppPppppqkKKKKKKKKKKKKkPppppPppppPppppPppppPppp..
+..pppPppppPppppPppppPppppqkKKKKKKKKKKKKkPppppPppppPppppPppppPppp..
+..MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM..
+
+# A bin of stores in front of the shed.
+sprite bin
+origin 6 4
+outline k
+NNNNNNNNNNNNN
+NMMMMMMMMMMMM
+NMMMMMMMMMMMM
+NMMMMMMMMMMMM
+NNNNNNNNNNNNM
+NmmmmmmmmmmmM
+NmmmmmmmmmmmM
+NMMMMMMMMMMMM
+
+sprite ice
+origin 3 2
+outline k
+WWWWWWW
+Wfffffe
+WfWfffe
+Wfffefe
+Weeeeee
+
+sprite rope
+origin 3 3
+outline k
+..TTT..
+.TTTTT.
+TqTPTTq
+TTPPPqq
+TTTPqqq
+.Tqqqq.
+..qqq..
+
+sprite provisions
+origin 3 3
+outline k
+TTTPTTT
+TqqPqqp
+TppPppp
+TqqPqqp
+TqqPqqp
+TppPppp
+
+# Things about the yard.
+sprite drum
+origin 3 7
+outline k
+EEEEEE
+EEMEEE
+ErrrrR
+RRRRRR
+ErrrrR
+ErrrrR
+RRRRRR
+kkkkkk
+
+eeeeee
+eeMeee
+ebbbbB
+BBBBBB
+ebbbbB
+ebbbbB
+BBBBBB
+kkkkkk
+
+sprite crate
+origin 4 7
+outline k
+qqqqqqqqq
+qPppppppP
+qpPpppppP
+qqqqqqqqP
+qpppPPppP
+qpppppPpP
+qppppppPP
+qPPPPPPPP
+
+sprite lifebuoy
+origin 3 8
+outline k
+..WrW..
+.WWrWW.
+WW...WW
+rr...rr
+WW...WW
+.WWrWW.
+..WrW..
+...m...
+...m...
+
+sprite lamp
+origin 3 21
+outline k
+.......
+.......
+..MMMM.
+...mMMM
+..NmMMM
+..Nmjjj
+..Nm...
+..Nm...
+..Nm...
+..Nm...
+..Nm...
+..Nm...
+..Nm...
+..Nm...
+..Nm...
+..Nm...
+..Nm...
+..Nm...
+..Nm...
+..Nm...
+..Nm...
+.MMMMM.
+
+sprite nets
+origin 7 5
+outline k
+..LLLLLLLLLL..
+.lLlllLjllLll.
+LlljLlllLlllLl
+llLlllLllljlll
+LlllLjllLlllLl
+.lLlllLlljLll.
+...lLlllLll...
+
+# The coaster from the side, bow left.
+sprite coaster
+origin 64 34
+outline k
+................................................................................................................................
+................................................................................................................................
+............................................................................................................kkkkkk..............
+......................................................................................................N.....BKKKKK..............
+....................................................................................................mmmmm...BKKKKK..............
+......................................................................................................N.....jjjjjj..............
+......................................................................................................N.....jjjjjj..............
+......................................................................................................N.....BKKKKK..............
+......................................................................................................N.....BKKKKK..............
+......W...............................................................................................N.....BKKKKK..............
+......N...........................................................................................WWWWWWWWWWWWWWWWWWWWWW........
+......N...........................................................................................WwwwwwwwwwwwwwwwwwwwwH........
+......N...........................................................................................WKeKeKeKeKeKeKeKeKeKeH........
+....mmmmm.......................................................................................WWWWWWWWWWWWWWWWWWWWWWWWWW......
+......N.........................................................................................HHHHHHHHHHHHHHHHHHHHHHHHHH......
+......N...........................................................................................WwwwwwwwwwwwwwwwwwwwwH........
+......N...........................................................................................WwwwwwwwwwwwwwwwwwwwwH........
+......N...........................................................................................WwwwwwwwwwwwwwwwwwwwwH........
+......N...........................................................................................WweKwwwKwwwKwwwKwwwKwH........
+......N...........................................................................................WwwwwwwwwwwwwwwwwwwwwH........
+......N...........................................................................................WwwwwwwwwwwwwwwwwwwwwH........
+......N.....nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn............WwwKwwwKwwwKwwwKwwwKwH........
+..W...N.....nLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLl............WwwwwwwwwwwwwwwwwwwwwH........
+EE.WWWN.H...nLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLl..H....H....WwwwwwwwwwwwwwwwwwwwwH........
+.EEEE.WWWWWWnlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllWWWWWWWWWWWWWwwwwwwwwwwwwwwwwwwwwHWWWW....
+.EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE...
+.EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE...
+..EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE...
+..rrrrrrrkkkrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrr....
+...rrrrrrkkkrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrr....
+...rrrrrrrRrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrr....
+...rrrrrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrWrRrrWrrrrWrrrrWRrrrrr....
+....rrrrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrr....
+....rrrrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrr.....
+.....rrrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrr.....
+.....rrrrrrWrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrrrRrrrrrrrrrrrWrRrrrr.....
+......RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR.....
+......RRRRRWRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRWRRRRR......
+......KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK......
+.......KKKKWKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKWKKKKK......
+........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK......
+..........KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKK......
+...........kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.......
+.............kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.......
+................................................................................................................................
+
+# A pallet of cargo; frame 1 is damaged.
+sprite pallet
+origin 5 8
+outline k
+TTTTPTTTTT
+TqqqPTqqqp
+TqqqPTqqqp
+ppppPTpppp
+TqqqPTqqqp
+TpppPTpppp
+pppppppppp
+PPkPPPPkPP
+
+ErrrPTTTTT
+rrrRPTqqqp
+rrRrPTqqqp
+rRrrPTpppp
+TqqqPTqqqp
+TpppPTpppp
+pppppppppp
+PPkPPPPkPP
+
+# The forklift facing right, without its mast and forks.
+sprite forklift
+origin 8 19
+outline k
+.mmmmmmmmmmmmmm..
+.KKKkKKkKKkKKKK..
+..M..........M...
+..M..........M...
+..M..........M...
+..M..........M...
+..M..........M...
+..M..........M...
+..M..........M...
+jjMjjjjjjjjjjMjjj
+mMMjjkkkkkkjjjjjJ
+mMMjjKKKKKKjjjjjJ
+mMMjjjjjjjjJJJJjJ
+mMMjjjjjjjjJJJJjJ
+mMMjjjjjjjjjjjjjJ
+mMMJJJJJJJJJJJJJJ
+.JJJJJJJJJJJJJJJ.
+.kkmkk.....kkmkk.
+.kkkkk.....kkkkk.
+..kkk.......kkk..
+
+# A box from above: frame 0 for row A, 1 for row B.
+sprite box
+origin 9 4
+outline k
+kffffffffffffffffk
+feeedeeedeeeeeWeed
+feeedeeedeeeeWeWed
+feeedeeedeeeeWWWed
+feeedeeedeeeeWeWed
+feeedeeedeeeeWeWed
+feeedeeedeeeeeeeed
+kddddddddddddddddk
+
+knnnnnnnnnnnnnnnnk
+nLLLlLLLlLLLLWWLLl
+nLLLlLLLlLLLLWLWLl
+nLLLlLLLlLLLLWWLLl
+nLLLlLLLlLLLLWLWLl
+nLLLlLLLlLLLLWWLLl
+nLLLlLLLlLLLLLLLLl
+kllllllllllllllllk
+
+sprite reefer_end
+origin 0 0
+WWWWH
+WwwwH
+WMMMH
+WNNNH
+WMMMH
+WwwwH
+WwwwH
+HHHHH
+
+# The quay crane, in parts.
+sprite crane_leg
+origin 3 0
+outline k
+EEEEEE
+ErrrRk
+ErrrRk
+ErrrRk
+ERRRRk
+EEEERk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ERRRRk
+EEEERk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ERRRRk
+EEEERk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ERRRRk
+EEEERk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ERRRRk
+EEEERk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ErrrRk
+ERRRRk
+
+sprite crane_sill
+origin 16 2
+outline k
+..NNNNNNNNNNNNNNNNNNNNNNNNNNNN..
+..NmmmmmmmmmmmmmmmmmmmmmmmmmmM..
+..NmmmmmmmmmmmmmmmmmmmmmmmmmmM..
+kMkkkMkkMMMMMMMMMMMMMMMMkMkkkMkk
+kkkkkkkk................kkkkkkkk
+
+sprite boom
+origin 6 0
+RRRRRRRRRRRR
+Err.......rR
+ErRr......rR
+Er.Rr.....rR
+Er..R.....rR
+Er..Rr....rR
+Er...Rr...rR
+Er....Rr..rR
+Er.....R..rR
+Er.....Rr.rR
+Er......RrrR
+Er.......RrR
+
+sprite boom_tip
+origin 6 8
+outline k
+.EEEEEEEEEE.
+.rrrNNNNrrr.
+rrrrMMMMrrrr
+Er........rR
+Er........rR
+Er........rR
+Er........rR
+Er........rR
+
+sprite crane_house
+origin 9 6
+outline k
+WWWWWWWWWWWWWWWWWW
+WwwwwwwwwwwwwwwwwH
+WwwwwwwwwwwwwwwwwH
+WwwwwwwwwwwwwwwwwH
+WrrrrrrrrrrrrrrrrH
+WRRRRRRRRRRRRRRRRH
+WwwwwwwwwwwwwwwwwH
+WwwNwwNwwNwwNwwwwH
+WwwNwwNwwNwwNwwwwH
+WwwNwwNwwNwwNwwwwH
+WwwwwwwwwwwwwwwwwH
+WHHHHHHHHHHHHHHHHH
+
+sprite crane_cab
+origin 5 4
+outline k
+WWWWWWWWWW
+WKKKKKKKKH
+WKfeeKKKKH
+WKeeeKKKKH
+WKKKKKKKKH
+WwwwwwwwwH
+WwwwwwwwwH
+WwwwwwwwwH
+WHHHHHHHHH
+
+sprite trolley
+origin 7 4
+outline k
+kk..........kk
+kkjjjjjjjjjjkk
+.jjjJJJJJJjjJ.
+.jjjJNNNNJjjJ.
+.jjjJNNNNJjjJ.
+.jjjJJJJJJjjJ.
+kkJJJJJJJJJJkk
+kk..........kk
+
+# The yard tractor and its trailer, facing right.
+sprite tractor
+origin 12 9
+outline k
+......................jjjjjjjjj
+......................jMjjjjjjJ
+......................jmjjKKeKJ
+......................jmjjKKKeJ
+......................jmjjKKKKJ
+......................jmjjKKKKJ
+.mmmmmmmmmmmmmmmmmmmmmjmjjjjjjJ
+.mmmmmmmmmmmmmmmmmmmKKJJJJJJJJJ
+.mMMKMMMKMMMKMMMKMMMKKjjjjjjjjJ
+.mMMMMMMMMMMMMMMMMMMKKjjjjjjjjJ
+.mkkkkkkkkkkkkkkkkkkkkjJJJJJJJJ
+...kkMkk.........kkMkk..kkMkk..
+...kkkkk.........kkkkk..kkkkk..
+....kkk...........kkk....kkk...
+
+# Box ships from above, bow to the right.
+sprite feeder
+origin 110 13
+outline k
+.............................................................................................................................................................................................................................
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWw..........................
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHWWWWWWWWWWWw..............
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMHHHHHHHwHHHHWWWw..........
+MMMMMMMMMMmmmmMMMNNNNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMMMwHMMMHHHHWWw.......
+MMMMMMMMMMMMMMMMMNmmkMMNmMmmmMmmmMmmmMmmmMmmmMkMmmNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMHHHWw.....
+MMMMMMMMMMMMMMMMMNmmkMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkmMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMHHw....
+MMMMMMMMMMMMMMMMMNkkkMMNmMmmmMmmmMmmmMmmmMmmmMkMmmNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMmmHw...
+MMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMMMMHw..
+MMMMMMMMMMMMmmmmMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMmmNmMNmMmmmMmmmMmmmMmmmMmmmMkmMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkmMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNNNNMMMMw..
+MMMMMMMMMMMMMMMMmmmmMMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkmMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNmmkMMMMMw.
+MMMMMMmmMMMMmmMMMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMmmNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNmmkMMMMMw.
+MMMMMMMMMMmmMMMMMMMMMMMNMMMMMMMMMMMMMMMMMMMMMMkMMMNMMNMMMMMMMMMMMMMMMMMMMMMMkMMMNMMNMMMMMMMMMMMMMMMMMMMMMMkMMMNMmNMMMMMMMMMMMMMMMMMMMMMMkMMMNMMNMMMMMMMMMMMMMMMMMMMMMMkMMMNMMNMMMMMMMMMMMMMMMMMMMMMMkMMMMMwHMMMMMMNkkkMMMMMwN
+MMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNmMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMMMMMMMW
+MMMMMMMMMMMMmmMMMMMMMMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNmMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNmMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkmMMMMwHMMMMMMMMMMMMMMMw.
+MMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMmmwHMMMMMMNNNNMMMMmw.
+MMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMmmNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNmMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNmmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNmmkMMmmMw.
+MMMMMMMMmmMMMMMMMNNNNmMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNmmkMMMMMw.
+MMMMMMMMMMMMMMmmMNmmkMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNkkkMMMMw..
+MMMMMMMMMMMMMMMMMNmmkMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMMMMMw..
+MMMMMMMMMMMMMMMMMNkkkMMNkkkkkkkkkkkkkkkkkkkkkkkMMMNMMNkkkkkkkkkkkkkkkkkkkkkkkMMMNMMNkkkkkkkkkkkkkkkkkkkkkkkMMMNMMNkkkkkkkkkkkkkkkkkkkkkkkMMMNMmNkkkkkkkkkkkkkkkkkkkkkkkMMMNMmNkkkkkkkkkkkkkkkkkkkkkkkMMMMMwHmmMMMMmmMMMMMw...
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMmmMMMMmmMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMmmMMMMMMMMMMmmMMMMMMwHMMMMMMMMMMMMw....
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb......
+..BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB........
+...BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB...........
+.....rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr...............
+.............................................................................................................................................................................................................................
+
+sprite panamax
+origin 140 14
+outline k
+.........................................................................................................................................................................................................................................................................................
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWw..........................
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHWWWWWWWWWWw...............
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMHHHHHHHwHHHWWWw...........
+MMMMMMMMMMmmmmMMMNNNNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMNMMNNNNNNNNNNNNNNNNNNNNNNNNMMMMMwHMMHHHHWWw........
+MMMMMMMMMMMMMMMMMNmmkMMNmMmmmMmmmMmmmMmmmMmmmMkMmmNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMHHHWw......
+MMMMMMMMMMMMMMMMMNmmkMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkmMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMmmMMMHHWw....
+MMMMMMMMMMMMMMMMMNkkkMMNmMmmmMmmmMmmmMmmmMmmmMkMmmNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMMHHw...
+MMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMmmMMMMMMMMMHw..
+MMMMMMMMMMMMmmmmMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMmmNmMNmMmmmMmmmMmmmMmmmMmmmMkmMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkmMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMmmMMMMw..
+MMMMMMMMMMMMMMMMmmmmMMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkmMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNNNNMMMMmw.
+MMMMMMmmMMMMmmMMMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMmmNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMmmwHMMmmMMNmmkMMMMmw.
+MMMMMMMMMMmmMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNmmkMMMMMw.
+MMMMMMMMMMMMMMMMMMMMMMMNMMMMMMMMMMMMMMMMMMMMMMkMMMNMMNMMMMMMMMMMMMMMMMMMMMMMkMMMNMMNMMMMMMMMMMMMMMMMMMMMMMkMMMNMMNMMMMMMMMMMMMMMMMMMMMMMkMMMNmMNMMMMMMMMMMMMMMMMMMMMMMkMMMNMMNMMMMMMMMMMMMMMMMMMMMMMkMMMNMmNMMMMMMMMMMMMMMMMMMMMMMkMMMNMMNMMMMMMMMMMMMMMMMMMMMMMkMMMmmwHMMMMMMNkkkMMMMMwN
+MMMMMMMMMMMMmmMMMMMMMMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNmMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNmMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkmMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMMMMMMMW
+MMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNmMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMMMMMMw.
+MMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMmmNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNmMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNmmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMmmwHMMMMMMNNNNMMMMMw.
+MMMMMMMMmmMMMMMMMMMMmmMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkmMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNmmkMMMMMw.
+MMMMMMMMMMMMMMmmMMMMMMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNmmkMMMMMw.
+MMMMMMMMMMMMMMMMMNNNNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNkkkMMMMw..
+MMMMMMMMMMMMMMMMMNmmkMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMmmwHMMMMMMMMMMMMMMw..
+MMMMMMMMMMMMMMMMMNmmkMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNmMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMMNmMmmmMmmmMmmmMmmmMmmmMkMMMNMmNmMmmmMmmmMmmmMmmmMmmmMkMMMMMwHmmMMMMMMMMMMMw...
+MMMMMMMMMMMMMMMMMNkkkMMNkkkkkkkkkkkkkkkkkkkkkkkMMMNMMNkkkkkkkkkkkkkkkkkkkkkkkMMMNMMNkkkkkkkkkkkkkkkkkkkkkkkMMMNMMNkkkkkkkkkkkkkkkkkkkkkkkMMMNMMNkkkkkkkkkkkkkkkkkkkkkkkMMMNMMNkkkkkkkkkkkkkkkkkkkkkkkMmmNMMNkkkkkkkkkkkkkkkkkkkkkkkMMMNMMNkkkkkkkkkkkkkkkkkkkkkkkMMMMMwHMMMMMMMMMMMMw....
+MMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMmmMMmmMMMMMMmmmmMMMMMMMMMMMMMMMMMMmmMMmmMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMwHMMmmMMMMMMMw.....
+LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL.......
+..lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll........
+...lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll...........
+.....rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr...............
+.........................................................................................................................................................................................................................................................................................
+
+sprite neo
+origin 150 16
+outline k
+.............................................................................................................................................................................................................................................................................................................
+WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWw..........................
+HHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHHWWWWWWWWWWw...............
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMwHMMMMMMMMMHHHHHHHHHHHWWWw...........
+MMMMMMMMMMmmmmMMMMMMMMMMMMMMMMMMMMMNNNNMMNNNNNNNNNNNNNNNNNNNNMNNNNNNNNNNNNNNNNNNNNNMNNNNNNNNNNNNNNNNNNNNNMNNNNNNNNNNNNNNNNNNNNNMNNNNNNNNNNNNNNNNNNNNNMNNNNNNNNNNNNNNNNNNNNNMNNNNNNNNNNNNNNNNNNNNNMNNNNNNNNNNNNNNNNNNNNNMNNNNNNNNNNNNNNNNNNNNNMNNNNNNNNNNNNNNNNNNNNNMMMMMwHMMMMMMMMMMMMMMMMmmMMHHHHWw.........
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMNmmkMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkmNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMMMMMMMMMMMMMMMHHWw.......
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMNmmkMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkmNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMmmwHMMmmMMMMMMMMMMmmMMMMMMMMMMHHWw.....
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMNkkkMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkmNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMMMMMMMMMMMMMMMMMMMHHw....
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMmmwHmmMMMMMMMMMMMMMMMMMMMMMMMMMMMMHw...
+MMMMMMMMMMMMmmmmMMMMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMmmMMMMMMmmMMMMMMMMMMMMMMMHw..
+MMMMMMMMMMMMMMMMmmmmMMMMmmMMmmMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMw..
+MMMMMMmmMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMmmmmwHmmMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMw..
+MMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMmmMMmmMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNNNNMMMMMMMMMMMMMMMMMMMMMMMw.
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMmmMMwHMMMMMMNmmkMMMMMMMMMMMMMMMMMMMMMMMw.
+MMMMMMMMMMMMmmMMMMMMMMmmMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkmNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNmmkMMMMMMMMMMMMMMMMMMMMMMMw.
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMNMMMMMMMMMMMMMMMMMMkMNNMMMMMMMMMMMMMMMMMMkMNNMMMMMMMMMMMMMMMMMMkMNNMMMMMMMMMMMMMMMMMMkMNNMMMMMMMMMMMMMMMMMMkMNNMMMMMMMMMMMMMMMMMMkMNNMMMMMMMMMMMMMMMMMMkMNNMMMMMMMMMMMMMMMMMMkMNNMMMMMMMMMMMMMMMMMMkMNNMMMMMMMMMMMMMMMMMMkMMMMMwHMMMMMMNkkkMMMMMMNMMMMMMMMMMMMMMMMw.
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMmmMMwHMMMMMMMMMMMMMMMMWMMMMMMMMMMMMMMMMMw
+MMMMMMMMmmMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMw.
+MMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNNNNMMMMMMMMMMMMMMMMMMMMMMMw.
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNmmkMMMMMMMMMMMMMMMMMMMMMMMw.
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMmmMMwHMMMMMMNmmkMMMMMMMMMMMMMMMMMMMMMMMw.
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkmNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkmNNmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMNkkkMMMMMMMMMMMMMMMMMMMMMMMw.
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkmNNmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMw..
+MMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMNNNNMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkmNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMMMwHmmMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMw..
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMNmmkMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMMMMMwHMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMw...
+MMMMMMMMMMMMmmMMMMMMMMmmMMMMMMMMmmMNmmkMMNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkmNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkMNNmMmmmMmmmMmmmMmmmMkmMMMMwHMMMMmmMMMMMMMMMMMMMMMMMMmmMMMMw....
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMNkkkMMNkkkkkkkkkkkkkkkkkkkMNNkkkkkkkkkkkkkkkkkkkMNNkkkkkkkkkkkkkkkkkkkmNNkkkkkkkkkkkkkkkkkkkMNNkkkkkkkkkkkkkkkkkkkMNNkkkkkkkkkkkkkkkkkkkMNNkkkkkkkkkkkkkkkkkkkMNNkkkkkkkkkkkkkkkkkkkMNNkkkkkkkkkkkkkkkkkkkmNNkkkkkkkkkkkkkkkkkkkMMMMMwHMMMMMMMMMMMMMMMMmmMMMMMMMMMMMw.....
+MMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMmmMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMwHMMMMMMMMMMMMMMMMMMMMMMMMMMMMw......
+rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.......
+..RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR.........
+...RRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR............
+.....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk................
+.............................................................................................................................................................................................................................................................................................................
+
+# A ship's bridge and funnel: feeder, Panamax, Neo-Panamax.
+sprite bridge
+origin 10 27
+outline k
+....................
+....................
+....W...kkkkkk......
+....N...ErrrrR......
+..mmmmm.ErrrrR......
+....N...WWWWWW......
+....N...ErrrrR......
+....N...ErrrrR......
+....N...ErrrrR......
+.WWWNWWWErrrrRWWWWH.
+.WWWWWWWWWWWWWWWWWH.
+.wwwwwwwwwwwwwwwwwH.
+WWWWWWWWWWWWWWWWWWWW
+KeKeKeKeKeKeKeKeKeKK
+HHHHHHHHHHHHHHHHHHHH
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwKwwKwwKwwKwwKwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwKwwKwwKwwKwwKwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwKwwKwwKwwKwwKwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.HHHHHHHHHHHHHHHHHH.
+
+....................
+....................
+....W...kkkkkk......
+....N...LllllK......
+..mmmmm.LllllK......
+....N...WWWWWW......
+....N...LllllK......
+....N...LllllK......
+....N...LllllK......
+.WWWNWWWLllllKWWWWH.
+.WWWWWWWWWWWWWWWWWH.
+.wwwwwwwwwwwwwwwwwH.
+WWWWWWWWWWWWWWWWWWWW
+KeKeKeKeKeKeKeKeKeKK
+HHHHHHHHHHHHHHHHHHHH
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwKwwKwwKwwKwwKwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwKwwKwwKwwKwwKwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwKwwKwwKwwKwwKwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.HHHHHHHHHHHHHHHHHH.
+
+....................
+....................
+....W...kkkkkk......
+....N...bbbbbB......
+..mmmmm.bbbbbB......
+....N...jjjjjj......
+....N...bbbbbB......
+....N...bbbbbB......
+....N...bbbbbB......
+.WWWNWWWbbbbbBWWWWH.
+.WWWWWWWWWWWWWWWWWH.
+.wwwwwwwwwwwwwwwwwH.
+WWWWWWWWWWWWWWWWWWWW
+KeKeKeKeKeKeKeKeKeKK
+HHHHHHHHHHHHHHHHHHHH
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwKwwKwwKwwKwwKwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwKwwKwwKwwKwwKwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwKwwKwwKwwKwwKwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.wwwwwwwwwwwwwwwwwH.
+.HHHHHHHHHHHHHHHHHH.
+
+# The tug from above, bow to the right.
+sprite tug
+origin 10 6
+outline k
+......................
+kkkkkkkkkkkkkkkkk.....
+kkEEEEEEEEEEEEEkkk....
+kkEEEEEEEWWWWWWWEkk...
+kkrrNNNkNWwwwwwKrrkk..
+kkMMMmmmmWwNwwwerrrkk.
+kkMMMmmmmWwwwwwKrrrkk.
+kkrrmmmkmWwwwwwKrrkk..
+kkRRRRRRRWHHHHHHRkk...
+kkRRRRRRRRRRRRRkkk....
+kkkkkkkkkkkkkkkkk.....
+......................
+
+# Channel buoys: green, red, yellow.
+sprite buoy
+origin 3 6
+outline k
+...W...
+...k...
+.nnnnn.
+.nLLLl.
+.nLLLl.
+lnLLLll
+lnLLLll
+fffffff
+..lll..
+
+...W...
+...k...
+.EEEEE.
+.ErrrR.
+.ErrrR.
+RErrrRR
+RErrrRR
+fffffff
+..RRR..
+
+...W...
+...k...
+.WWWWW.
+.WjjjJ.
+.WjjjJ.
+JWjjjJJ
+JWjjjJJ
+fffffff
+..JJJ..
+
+sprite lighthouse
+origin 7 34
+outline k
+......Rk......
+.....RRRR.....
+....RRRRRR....
+....Wjjjjj....
+....WWWWWj....
+....WWWWWj....
+....Wjjjjj....
+..kkkkkkkkkk..
+....WwwwwH....
+....WwwwwH....
+....WwwwwH....
+....WwwwwH....
+....WwwwwH....
+....WwwwwH....
+....ErrrrR....
+....ErrrrR....
+....ErrrrR....
+....ErrrrR....
+....ErrrrR....
+....ErrrrR....
+....WwwwwH....
+....WwwwwH....
+....WwwwwH....
+...WwwwwwwH...
+...WwwwwwwH...
+...WwwwwwwH...
+...ErrrrrrR...
+...ErrrrrrR...
+...ErrrrrrR...
+..MErrrrrrRM..
+.mmErrrrrrRmm.
+MmmmmmmmmmmmmM
+MmmmmmmmmmmmmM
+.MMmmmmmmmmMM.
+..MMMMMMMMMM..
+.....MMMM.....
+
+sprite pilot_hut
+origin 8 14
+outline k
+.......bB.......
+......bbBB......
+.....bbbBBB.....
+...bbbbbBBBBB...
+..bbbbbbBBBBBB..
+.bbbbbbbBBBBBBB.
+KKKKKKKKKKKKKKKK
+.WwwwwwwwwwwwwH.
+.WwwwwwwwfeeewH.
+.WwKKKKwweeeewH.
+.WwKKKKwweeeewH.
+.WwKKKKwwwwwwwH.
+.WwKKKKwwwwwwwH.
+.WwKKKKwwwwwwwH.
+MMMMMMMMMMMMMMMM

@@ -1,0 +1,1078 @@
+"""Draws the port's scenery and ships as pixel art and writes
+assets/scenery.sprites. Run it from the game folder:
+
+    python3 art/make_art.py            # writes the sprites
+    python3 art/make_art.py --preview  # and out/art/preview.png to look at
+
+Everything is in palette keys (assets/palette.txt), lit from the top left like
+the hand-drawn sprites in port.sprites. Randomness comes from a fixed hash, so
+the same script always writes the same file.
+"""
+
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from pixels import Canvas, Sheet, dither, mix  # noqa: E402
+
+DARKER = {"H": "N", "N": "m", "m": "M", "M": "K", "K": "k", "h": "g", "g": "G", "G": "M",
+          "W": "w", "w": "H", "q": "p", "p": "P", "P": "k", "E": "r", "r": "R", "R": "k",
+          "f": "e", "e": "d", "d": "D", "D": "K", "n": "L", "L": "l", "l": "K", "j": "J", "J": "P",
+          "T": "q", "o": "O", "O": "R", "b": "B", "B": "K"}
+LIGHTER = {v: k for k, v in reversed(list(DARKER.items()))}
+LIGHT = (-0.55, -0.75, 0.70)
+
+
+def norm(v):
+    l = math.sqrt(sum(a * a for a in v)) or 1.0
+    return tuple(a / l for a in v)
+
+
+L = norm(LIGHT)
+
+
+# ---------------------------------------------------------------- rocks
+
+def rock(w, h, seed, ramp=("K", "M", "m", "N", "H")):
+    """A boulder of the breakwater, broken into flat faces."""
+    c = Canvas(w, h)
+    cx, cy = w / 2, h / 2
+    rx, ry = w / 2 - 0.3, h / 2 - 0.3
+    n = 9
+    pts = []
+    for i in range(n):
+        a = 2 * math.pi * (i + 0.6 * mix(seed, i, 1)) / n
+        r = 0.80 + 0.20 * mix(seed, i, 2)
+        pts.append((cx + math.cos(a) * rx * r, cy + math.sin(a) * ry * r))
+    c.poly(pts, "x")
+    faces = []
+    count = max(3, (w * h) // 40)
+    tries = 0
+    while len(faces) < count and tries < 500:
+        tries += 1
+        fx, fy = mix(seed, tries, 3) * w, mix(seed, tries, 4) * h
+        if c.get(int(fx), int(fy)) == "x":
+            faces.append((fx, fy, (mix(seed, tries, 5) - 0.5) * 0.9, (mix(seed, tries, 6) - 0.5) * 0.9))
+    owner = {}
+    for y in range(h):
+        for x in range(w):
+            if c.get(x, y) != "x":
+                continue
+            best = min(range(len(faces)), key=lambda f: (faces[f][0] - x - 0.5) ** 2 + ((faces[f][1] - y - 0.5) * 1.3) ** 2)
+            owner[(x, y)] = best
+            fx, fy, tx, ty = faces[best]
+            nx, ny = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+            d2 = min(nx * nx + ny * ny, 1.0)
+            nz = math.sqrt(max(0.04, 1 - d2)) * 1.25
+            nv = norm((nx * 0.85 + tx, ny * 0.85 + ty, nz))
+            i = sum(a * b for a, b in zip(nv, L))
+            i += ((x * 7 + y * 3) % 4 - 1.5) * 0.02
+            levels = [0.05, 0.38, 0.66, 0.9]
+            k = sum(1 for t in levels if i > t)
+            c.g[y][x] = ramp[k]
+    # Cracks between faces, on the side away from the light.
+    for (x, y), f in owner.items():
+        for dx, dy in ((1, 0), (0, 1)):
+            o = owner.get((x + dx, y + dy))
+            if o is not None and o != f and c.g[y][x] != ramp[-1]:
+                c.g[y][x] = ramp[max(0, ramp.index(c.g[y][x]) - 1)]
+    # The wet foot of the rock, at the waterline.
+    for x in range(w):
+        for y in range(h - 1, -1, -1):
+            if c.filled(x, y):
+                c.g[y][x] = ramp[0] if c.g[y][x] != ramp[0] else "k"
+                break
+    return c
+
+
+# ---------------------------------------------------------------- ground
+
+def deck(seed):
+    """Planks of the pier, 32 wide: the capping beam, then four boards."""
+    c = Canvas(32, 22, "p")
+    c.hline(0, 31, 0, "q")
+    c.hline(0, 31, 1, "p")
+    c.hline(0, 31, 2, "P")
+    for x in (7, 23):
+        c.px(x, 1, "M")
+    tops = [3, 8, 13, 18]
+    for b, top in enumerate(tops):
+        bottom = min(top + 4, 21)
+        tone = mix(seed, b, 9)
+        for y in range(top, bottom + 1):
+            for x in range(32):
+                k = "p"
+                if y == top:
+                    k = "q" if mix(seed, b, x // 2, 8) < 0.8 else "p"
+                elif y == bottom:
+                    k = "P"
+                elif tone < 0.33 and dither(x, y, 0.22):
+                    k = "q"
+                elif tone > 0.72 and dither(x + 1, y, 0.18):
+                    k = "P"
+                c.g[y][x] = k
+        # Grain: short dark streaks along the board.
+        for g in range(3):
+            if mix(seed, b, g, 11) < 0.7:
+                gx = int(mix(seed, b, g, 12) * 28)
+                gy = top + 1 + int(mix(seed, b, g, 13) * 3)
+                if gy < bottom:
+                    c.hline(gx, gx + 2 + int(mix(seed, b, g, 14) * 4), gy, "P")
+        # Where two boards butt together, and the nails on the joists.
+        if mix(seed, b, 15) < 0.8:
+            jx = 2 + int(mix(seed, b, 16) * 28)
+            c.vline(jx, top, bottom - 1, "P")
+            c.px(jx + 1, top, "p")
+        for nx in (7, 23):
+            if mix(seed, b, nx, 17) < 0.6:
+                c.px(nx, top + 2, "P")
+    return c
+
+
+def apron(seed):
+    """The concrete of a quay's edge, 40 wide: the steel coping, then concrete,
+    an expansion joint on its left."""
+    c = Canvas(40, 22, "h")
+    c.hline(0, 39, 0, "W")
+    c.hline(0, 39, 1, "w")
+    c.hline(0, 39, 2, "H")
+    c.hline(0, 39, 3, "G")
+    for x in range(4, 40, 9):
+        c.px(x, 1, "N")
+    speckle(c, seed, 4, 22, ("g", "H"), 0.07)
+    c.vline(0, 3, 21, "G")
+    c.vline(1, 4, 21, "H")
+    if mix(seed, 1) < 0.5:
+        crack(c, seed, 4, 21)
+    if mix(seed, 2) < 0.4:
+        stain(c, seed, 6 + int(mix(seed, 3) * 26), 10 + int(mix(seed, 4) * 8), 4, 2)
+    return c
+
+
+def slab(seed, kind):
+    """A paving slab of the yard, 32 by 16: its joints right and below."""
+    c = Canvas(32, 16, "g")
+    speckle(c, seed, 0, 16, ("G", "h"), 0.08)
+    c.hline(0, 31, 15, "G")
+    c.vline(31, 0, 15, "G")
+    c.hline(0, 30, 0, "h")
+    c.vline(0, 0, 14, "h")
+    if kind == "crack":
+        crack(c, seed, 1, 14)
+    elif kind == "stain":
+        stain(c, seed, 8 + int(mix(seed, 5) * 14), 5 + int(mix(seed, 6) * 5), 5, 3)
+    elif kind == "drain":
+        c.rect(12, 5, 8, 5, "M")
+        c.rect(13, 6, 6, 3, "K")
+        for x in range(13, 19, 2):
+            c.vline(x, 6, 8, "m")
+        c.hline(12, 19, 10, "h")
+    elif kind == "tyres":
+        for y in (5, 9):
+            for x in range(32):
+                if mix(seed, x // 3, y, 7) < 0.55:
+                    c.px(x, y, "G")
+    return c
+
+
+def speckle(c, seed, y0, y1, keys, share):
+    """Clusters of two or three pixels of other shades, never lone specks."""
+    for y in range(y0, y1):
+        for x in range(c.w):
+            if mix(seed, x, y, 21) < share / 3:
+                k = keys[int(mix(seed, x, y, 22) * len(keys))]
+                c.px(x, y, k)
+                c.px(x + 1, y, k)
+                if mix(seed, x, y, 23) < 0.5:
+                    c.px(x, y + 1, k)
+
+
+def crack(c, seed, y0, y1):
+    x = 4 + mix(seed, 31) * (c.w - 8)
+    y = y0 + 1
+    while y < y1:
+        c.px(x, y, "G")
+        x += (mix(seed, y, 32) - 0.5) * 2.2
+        x = max(2, min(c.w - 3, x))
+        y += 1
+
+
+def stain(c, seed, x, y, rx, ry):
+    for yy in range(y - ry, y + ry + 1):
+        for xx in range(x - rx, x + rx + 1):
+            dx, dy = (xx - x) / rx, (yy - y) / ry
+            d = dx * dx + dy * dy + (mix(seed, xx, yy, 33) - 0.5) * 0.5
+            if d < 0.45:
+                c.put(xx, yy, "G")
+            elif d < 1.0 and dither(xx, yy, 0.5):
+                c.put(xx, yy, "G")
+
+
+# ---------------------------------------------------------------- helpers
+
+def box(c, x, y, w, h, mid, lit=None, dark=None):
+    """A filled box, its top and left edge lit and its bottom and right dark."""
+    lit = lit or LIGHTER.get(mid, mid)
+    dark = dark or DARKER.get(mid, mid)
+    c.rect(x, y, w, h, mid)
+    c.hline(x, x + w - 1, y, lit)
+    c.vline(x, y, y + h - 1, lit)
+    c.hline(x + 1, x + w - 1, y + h - 1, dark)
+    c.vline(x + w - 1, y + 1, y + h - 1, dark)
+
+
+def ball(c, cx, cy, rx, ry, ramp):
+    """A shaded round thing, ramp dark to light."""
+    for y in range(c.h):
+        for x in range(c.w):
+            nx, ny = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+            d2 = nx * nx + ny * ny
+            if d2 > 1:
+                continue
+            nz = math.sqrt(max(0.0, 1 - d2))
+            i = nx * L[0] + ny * L[1] + nz * L[2]
+            k = min(len(ramp) - 1, max(0, int((i + 0.15) / 1.15 * len(ramp))))
+            c.px(x, y, ramp[k])
+
+
+def glyph(c, x, y, ch, k):
+    """A 3 by 5 letter."""
+    font = {"A": ["010", "101", "111", "101", "101"], "B": ["110", "101", "110", "101", "110"]}
+    for r, row in enumerate(font[ch]):
+        for i, bit in enumerate(row):
+            if bit == "1":
+                c.px(x + i, y + r, k)
+
+
+# ---------------------------------------------------------------- the pier
+
+def boat():
+    """The fishing boat from above, bow to the left, 58 by 18. The yellow mark
+    on the lower rail at 32 is its fuel point."""
+    c = Canvas(58, 18)
+    hull = [(0, 9), (3, 5.5), (8, 2.5), (15, 0.6), (55, 0.4), (57.6, 2), (57.6, 16), (55, 17.6), (15, 17.4), (8, 15.5), (3, 12.5)]
+    c.poly(hull, "r")
+    deck = [(4.5, 9), (7, 6.5), (11, 4.2), (17, 2.6), (55, 2.6), (55.6, 3.4), (55.6, 14.6), (55, 15.4), (17, 15.4), (11, 13.8), (7, 11.5)]
+    inner = Canvas(58, 18)
+    inner.poly(deck, "p")
+    for y in range(18):
+        for x in range(58):
+            if inner.get(x, y) == "p":
+                k = "p"
+                if (y - 3) % 3 == 0:
+                    k = "P"
+                elif (y - 3) % 3 == 1 and mix(x // 3, y, 41) < 0.35:
+                    k = "q"
+                c.px(x, y, k)
+    # The rail: lit on its upper edge, in shadow on its lower.
+    for y in range(18):
+        for x in range(58):
+            if c.get(x, y) == "r":
+                c.px(x, y, "E" if y < 9 else "R")
+    for y in range(18):
+        for x in range(58):
+            if c.get(x, y) in "ER" and (not c.filled(x, y - 1) or not c.filled(x - 1, y)) and y < 9:
+                c.px(x, y, "E")
+            if c.get(x, y) == "R" and (y >= 16):
+                c.px(x, y, "R")
+    c.vline(57, 2, 16, "R")
+    # A windlass and anchor on the foredeck.
+    box(c, 8, 7, 4, 4, "m", "N", "M")
+    c.px(5, 9, "M")
+    # The fish hold's hatch.
+    box(c, 17, 5, 9, 8, "M", "m", "k")
+    c.hline(18, 24, 9, "K")
+    # The wheelhouse: roof lit, windows forward, its shadow aft.
+    c.rect(30, 4, 14, 10, "H")
+    c.rect(29, 3, 14, 10, "w")
+    c.hline(29, 42, 3, "W")
+    c.vline(29, 3, 12, "W")
+    c.rect(31, 5, 10, 6, "W")
+    c.vline(29, 5, 10, "K")
+    for y in (5, 7, 9):
+        c.px(29, y, "e")
+    c.px(36, 7, "N")
+    c.px(37, 7, "m")
+    # The net drum aft, its net green, its floats yellow.
+    c.rect(47, 4, 6, 10, "l")
+    for y in range(4, 14):
+        for x in range(47, 53):
+            if (x + y) % 3 == 0:
+                c.px(x, y, "L")
+    c.vline(47, 4, 13, "n")
+    c.hline(46, 53, 3, "N")
+    c.hline(46, 53, 14, "M")
+    for y in (6, 10):
+        c.px(50, y, "j")
+    # Coils of rope by the rail, and the fuel point.
+    c.px(14, 4, "T")
+    c.px(15, 4, "q")
+    c.px(44, 14, "T")
+    c.hline(32, 33, 16, "j")
+    return c
+
+
+def bollard():
+    c = Canvas(6, 6)
+    ball(c, 3, 3, 3, 3, "MmNH")
+    c.px(3, 3, "M")
+    return c
+
+
+def fender():
+    """A tyre hung on the quay's edge as a fender."""
+    c = Canvas(8, 5)
+    c.ellipse(4, 2.5, 4, 2.5, "k")
+    c.ellipse(4, 2.5, 3, 1.6, "K")
+    c.hline(2, 5, 1, "M")
+    c.hline(3, 4, 2, "k")
+    return c
+
+
+def pump():
+    """The fuel pump: a yellow cabinet, its dial, the hose on its hook."""
+    c = Canvas(10, 14)
+    box(c, 1, 0, 8, 13, "j", "j", "J")
+    c.hline(2, 7, 0, "E") if False else None
+    c.rect(2, 2, 6, 4, "K")
+    c.hline(3, 6, 3, "L")
+    c.hline(3, 5, 4, "n")
+    c.vline(1, 0, 12, "j")
+    c.hline(1, 8, 0, "j")
+    c.rect(2, 7, 6, 1, "J")
+    c.rect(3, 9, 4, 2, "W")
+    c.hline(3, 6, 10, "H")
+    c.vline(9, 6, 9, "m")
+    c.px(9, 5, "N")
+    c.hline(0, 9, 13, "M")
+    return c
+
+
+def nozzle():
+    c = Canvas(4, 4)
+    c.rows_from = None
+    for y, row in enumerate([".mm.", "mNNm", ".mN.", "..N."]):
+        for x, k in enumerate(row):
+            c.px(x, y, k) if k != "." else None
+    return c
+
+
+def shed():
+    """The chandler's shed: its red tin roof from above, its plank front with
+    the door and a window. 66 by 27; the shed's own rect starts at 2, 4."""
+    c = Canvas(66, 27)
+    # The roof: a ridge along it, lit above and shaded below, ribbed.
+    for y in range(0, 13):
+        for x in range(1, 65):
+            k = "E" if y < 5 else "r" if y < 10 else "R"
+            if x % 4 == 0 and y not in (5,):
+                k = DARKER.get(k, k)
+            c.px(x, y, k)
+    c.hline(1, 64, 5, "E")
+    c.hline(1, 64, 0, "E")
+    c.hline(0, 65, 12, "k")
+    c.vline(0, 0, 12, "R")
+    c.vline(65, 0, 12, "k")
+    # The front: vertical planks.
+    for y in range(13, 26):
+        for x in range(2, 64):
+            k = "P" if x % 5 == 0 else ("p" if mix(x // 5, 3) < 0.6 else "q" if y == 13 else "p")
+            c.px(x, y, k)
+    c.hline(2, 63, 13, "P")
+    # The door, open on a dark inside with shelves.
+    c.rect(26, 16, 14, 10, "k")
+    c.rect(27, 17, 12, 9, "K")
+    c.hline(27, 38, 19, "P")
+    c.hline(27, 38, 22, "P")
+    for x in (28, 31, 34):
+        c.px(x, 18, "T")
+        c.px(x + 1, 21, "e")
+    c.vline(25, 15, 25, "q")
+    c.vline(40, 15, 25, "P")
+    c.hline(25, 40, 15, "q")
+    # A sign over the door, and a lamp.
+    c.rect(28, 13, 10, 2, "j")
+    c.hline(29, 36, 14, "J")
+    # A window with its frame.
+    c.rect(48, 16, 11, 6, "W")
+    c.rect(49, 17, 9, 4, "e")
+    c.rect(49, 17, 4, 2, "f")
+    c.vline(53, 17, 20, "W")
+    c.rect(8, 16, 8, 5, "W")
+    c.rect(9, 17, 6, 3, "d")
+    c.px(9, 17, "f")
+    c.hline(2, 63, 26, "M")
+    return c
+
+
+def bin_():
+    """A galvanised bin in front of the shed."""
+    c = Canvas(13, 8)
+    c.rect(0, 0, 13, 8, "m")
+    c.hline(0, 12, 0, "N")
+    c.rect(1, 1, 11, 3, "M")
+    c.hline(0, 12, 4, "N")
+    c.hline(0, 12, 5, "m")
+    c.hline(0, 12, 7, "M")
+    c.vline(12, 1, 7, "M")
+    c.vline(0, 1, 7, "N")
+    return c
+
+
+def item_ice():
+    c = Canvas(7, 5)
+    box(c, 0, 0, 7, 5, "f", "W", "e")
+    c.px(2, 2, "W")
+    c.px(4, 3, "e")
+    return c
+
+
+def item_rope():
+    c = Canvas(7, 7)
+    ball(c, 3.5, 3.5, 3.5, 3.5, "qTT")
+    c.ellipse(3.5, 3.5, 1.4, 1.4, "P")
+    c.px(1, 2, "q")
+    c.px(5, 4, "q")
+    return c
+
+
+def item_provisions():
+    c = Canvas(7, 6)
+    box(c, 0, 0, 7, 6, "q", "T", "p")
+    c.hline(1, 5, 2, "p")
+    c.vline(3, 0, 5, "P")
+    return c
+
+
+def drum(main, lit, dark):
+    c = Canvas(6, 8)
+    c.rect(0, 1, 6, 7, main)
+    c.vline(0, 1, 7, lit)
+    c.vline(5, 1, 7, dark)
+    c.hline(0, 5, 3, dark)
+    c.hline(0, 5, 6, dark)
+    c.ellipse(3, 1, 3, 1.4, lit)
+    c.px(2, 1, "M")
+    c.hline(0, 5, 7, "k")
+    return c
+
+
+def crate():
+    c = Canvas(9, 8)
+    box(c, 0, 0, 9, 8, "p", "q", "P")
+    c.line(1, 1, 7, 6, "P")
+    c.hline(1, 7, 3, "q")
+    return c
+
+
+def lifebuoy():
+    c = Canvas(7, 9)
+    c.vline(3, 6, 8, "m")
+    c.ellipse(3.5, 3.5, 3.5, 3.5, "W")
+    c.ellipse(3.5, 3.5, 1.5, 1.5, ".")
+    for x, y in ((0, 3), (1, 3), (5, 3), (6, 3), (3, 0), (3, 1), (3, 5), (3, 6)):
+        c.px(x, y, "r")
+    return c
+
+
+def lamp():
+    """A lamp post, seen from the side: its foot is the origin."""
+    c = Canvas(7, 22)
+    c.vline(3, 3, 20, "m")
+    c.vline(2, 4, 20, "N")
+    c.hline(2, 5, 2, "M")
+    c.rect(4, 3, 3, 2, "M")
+    c.hline(4, 6, 5, "j")
+    c.hline(1, 5, 21, "M")
+    return c
+
+
+def nets():
+    c = Canvas(14, 7)
+    c.ellipse(7, 3.5, 7, 3.5, "l")
+    for y in range(7):
+        for x in range(14):
+            if c.get(x, y) == "l" and (x + 2 * y) % 4 == 0:
+                c.px(x, y, "L")
+    for x, y in ((3, 2), (7, 1), (10, 3), (5, 4), (9, 5)):
+        c.px(x, y, "j")
+    c.hline(2, 11, 0, "L")
+    return c
+
+
+def ripples():
+    """A ripple on the water, in four frames as it rises and fades."""
+    frames = []
+    for k in range(4):
+        c = Canvas(8, 2)
+        if k == 0:
+            c.hline(3, 4, 1, "e")
+        elif k == 1:
+            c.hline(2, 5, 1, "e")
+            c.hline(3, 4, 0, "f")
+        elif k == 2:
+            c.hline(1, 6, 1, "e")
+            c.hline(2, 5, 0, "f")
+        else:
+            c.hline(0, 2, 1, "e")
+            c.hline(5, 7, 1, "e")
+        frames.append(c)
+    return frames
+
+
+# ---------------------------------------------------------------- the quay
+
+def coaster():
+    """The coaster from the side, bow left: 128 by 45, its middle at 64, 34.
+    Its red hull, the dark boot-top at the waterline, the hatch, the bridge and
+    funnel aft."""
+    c = Canvas(128, 45)
+    ox, oy = 64, 34
+
+    def P(x, y):
+        return (x + ox, y + oy)
+
+    hull = [P(-64, -11), P(-58, -9), P(60, -9), P(61, -8), P(57, 10), P(-50, 10), P(-57, 6)]
+    c.poly(hull, "r")
+    for y in range(45):
+        for x in range(128):
+            if c.get(x, y) == "r":
+                ly = y - oy
+                k = "r"
+                if ly <= -7:
+                    k = "E"
+                elif ly >= 4:
+                    k = "k" if ly >= 8 else "K"
+                elif ly >= 2:
+                    k = "R"
+                c.px(x, y, k)
+    # Plating seams, portholes aft, the hawse pipe forward.
+    for lx in range(-44, 56, 14):
+        for ly in range(-6, 2):
+            x, y = P(lx, ly)
+            if c.get(x, y) == "r":
+                c.px(x, y, "R")
+    for lx in (38, 43, 48, 53):
+        x, y = P(lx, -3)
+        c.px(x, y, "W")
+    x, y = P(-55, -6)
+    c.rect(x, y, 3, 2, "k")
+    c.px(x + 1, y + 2, "R")
+    # Draught marks at bow and stern.
+    for ly in (1, 3, 5):
+        for lx in (-53, 52):
+            x, y = P(lx, ly)
+            c.px(x, y, "W")
+    # The rail along the deck, its stanchions.
+    for lx in range(-62, 60):
+        x, y = P(lx, -10 if lx > -58 else -12 + (lx + 64) // 3)
+        c.px(x, y, "W")
+    for lx in range(-56, 58, 5):
+        x, y = P(lx, -11)
+        c.px(x, y, "H")
+    # The hatch coaming, green.
+    x, y = P(-52, -13)
+    box(c, x, y, 74, 4, "L", "n", "l")
+    # Foremast.
+    x, y = P(-58, -24)
+    c.vline(x, y, y + 13, "N")
+    c.hline(x - 2, x + 2, y + 3, "m")
+    c.px(x, y - 1, "W")
+    # The bridge: two decks of windows, the wheelhouse on top with its wings.
+    x, y = P(34, -24)
+    c.rect(x, y, 22, 15, "w")
+    c.vline(x + 21, y, y + 14, "H")
+    c.hline(x, x + 21, y, "W")
+    c.vline(x, y, y + 14, "W")
+    c.hline(x - 2, x + 23, y + 3, "W")
+    c.rect(x - 2, y + 4, 26, 1, "H")
+    for k in range(10):
+        c.px(x + 1 + k * 2, y + 2, "K")
+        c.px(x + 2 + k * 2, y + 2, "e")
+    for k in range(5):
+        c.px(x + 3 + k * 4, y + 8, "K")
+        c.px(x + 3 + k * 4, y + 11, "K")
+    c.px(x + 2, y + 8, "e")
+    # Funnel, and a radar mast.
+    x, y = P(44, -32)
+    c.rect(x, y, 6, 8, "K")
+    c.vline(x, y, y + 7, "B")
+    c.rect(x, y + 3, 6, 2, "j")
+    c.hline(x, x + 5, y, "k")
+    x, y = P(38, -31)
+    c.vline(x, y, y + 6, "N")
+    c.hline(x - 2, x + 2, y + 1, "m")
+    return c
+
+
+def pallet(damaged):
+    c = Canvas(10, 8)
+    box(c, 0, 0, 10, 6, "q", "T", "p")
+    c.hline(0, 9, 3, "p")
+    c.vline(4, 0, 5, "P")
+    c.vline(5, 0, 5, "T")
+    if damaged:
+        c.rect(0, 0, 4, 4, "r")
+        c.px(0, 0, "E")
+        c.line(1, 3, 3, 1, "R")
+    c.hline(0, 9, 6, "p")
+    c.hline(0, 9, 7, "P")
+    for x in (2, 7):
+        c.px(x, 7, "k")
+    return c
+
+
+def forklift():
+    """The forklift, facing right, without its mast and forks: 17 by 20, its
+    point 8, 19 on the ground under its middle."""
+    c = Canvas(17, 20)
+    # Wheels.
+    c.ellipse(3.5, 17.5, 2.6, 2.5, "k")
+    c.ellipse(13.5, 17.5, 2.6, 2.5, "k")
+    c.px(3, 17, "m")
+    c.px(13, 17, "m")
+    # The body, its counterweight behind.
+    box(c, 0, 9, 17, 7, "j", "j", "J")
+    c.hline(1, 15, 9, "W") if False else None
+    c.rect(0, 10, 3, 6, "M")
+    c.vline(0, 10, 15, "m")
+    c.rect(5, 10, 6, 2, "K")
+    c.hline(5, 10, 10, "k")
+    c.rect(11, 12, 4, 2, "J")
+    c.hline(1, 15, 16, "J")
+    # Posts and the guard over the seat.
+    c.vline(2, 1, 9, "M")
+    c.vline(13, 1, 9, "M")
+    c.rect(1, 0, 14, 2, "K")
+    c.hline(1, 14, 0, "m")
+    for x in (4, 7, 10):
+        c.px(x, 1, "k")
+    return c
+
+
+# ---------------------------------------------------------------- the berth
+
+BOX_LOOKS = [("e", "f", "d", "A"), ("L", "n", "l", "B")]
+
+
+def container(row):
+    """A box from above, 18 by 8: its corrugated roof, corner castings, the
+    letter of its row."""
+    mid, lit, dark, letter = BOX_LOOKS[row]
+    c = Canvas(18, 8, mid)
+    for x in range(1, 17):
+        if x % 2 == 0:
+            c.vline(x, 1, 6, dark if x % 4 == 0 else mid)
+    c.hline(0, 17, 0, lit)
+    c.vline(0, 0, 7, lit)
+    c.hline(1, 17, 7, dark)
+    c.vline(17, 1, 7, dark)
+    c.rect(12, 1, 5, 6, mid)
+    glyph(c, 13, 1, letter, "W")
+    for x, y in ((0, 0), (17, 0), (0, 7), (17, 7)):
+        c.px(x, y, "k")
+    return c
+
+
+def reefer_end():
+    """A reefer's white machinery end, laid over the box's left end."""
+    c = Canvas(5, 8, "w")
+    c.hline(0, 4, 0, "W")
+    c.vline(0, 0, 7, "W")
+    c.hline(0, 4, 7, "H")
+    c.vline(4, 0, 7, "H")
+    c.rect(1, 2, 3, 3, "M")
+    c.hline(1, 3, 3, "N")
+    return c
+
+
+def leg():
+    """One side of the crane's portal, a red box girder, 6 by 50."""
+    c = Canvas(6, 50)
+    for y in range(50):
+        c.px(0, y, "E")
+        c.hline(1, 3, y, "r")
+        c.px(4, y, "R")
+        c.px(5, y, "k")
+    for y in range(4, 50, 9):
+        c.hline(1, 4, y, "R")
+        c.hline(1, 3, y + 1, "E")
+    c.hline(0, 5, 0, "E")
+    return c
+
+
+def sill():
+    """The beam a portal leg stands on, along a rail, with its wheels."""
+    c = Canvas(32, 5)
+    box(c, 2, 0, 28, 4, "m", "N", "M")
+    for x in (0, 4, 24, 28):
+        c.rect(x, 3, 4, 2, "k")
+        c.px(x + 1, 3, "M")
+    return c
+
+
+def boom():
+    """A length of the crane's boom from above, 12 by 12: two chords and the
+    lacing between, open to what is below."""
+    c = Canvas(12, 12)
+    for y in range(12):
+        c.px(0, y, "E")
+        c.px(1, y, "r")
+        c.px(10, y, "r")
+        c.px(11, y, "R")
+    c.hline(0, 11, 0, "R")
+    c.hline(1, 10, 1, "r") if False else None
+    c.line(2, 1, 9, 10, "r")
+    c.line(2, 2, 9, 11, "R")
+    return c
+
+
+def boom_tip():
+    c = Canvas(12, 8)
+    c.poly([(0, 8), (0, 3), (3, 0), (9, 0), (12, 3), (12, 8)], "r")
+    c.rect(2, 3, 8, 5, ".")
+    c.hline(1, 10, 0, "E")
+    c.vline(0, 3, 7, "E")
+    c.vline(11, 3, 7, "R")
+    c.rect(4, 1, 4, 2, "N")
+    c.hline(4, 7, 2, "M")
+    return c
+
+
+def crane_house():
+    """The machinery house on the boom's back end."""
+    c = Canvas(18, 12)
+    box(c, 0, 0, 18, 12, "w", "W", "H")
+    c.hline(1, 16, 4, "r")
+    c.hline(1, 16, 5, "R")
+    for x in range(3, 15, 3):
+        c.vline(x, 7, 9, "N")
+    return c
+
+
+def crane_cab():
+    c = Canvas(10, 9)
+    box(c, 0, 0, 10, 9, "w", "W", "H")
+    c.rect(1, 1, 8, 4, "K")
+    c.rect(2, 2, 3, 2, "e")
+    c.px(2, 2, "f")
+    return c
+
+
+def trolley():
+    c = Canvas(14, 8)
+    box(c, 1, 1, 12, 6, "j", "j", "J")
+    c.rect(4, 2, 6, 4, "J")
+    c.rect(5, 3, 4, 2, "N")
+    for x, y in ((0, 0), (12, 0), (0, 6), (12, 6)):
+        c.rect(x, y, 2, 2, "k")
+    return c
+
+
+def tractor():
+    """The yard tractor and its trailer, facing right: 31 by 14, its point
+    12, 9 on the trailer's middle."""
+    c = Canvas(31, 14)
+    # Wheels first, the chassis over them.
+    for cx in (5, 19, 26):
+        c.ellipse(cx + 0.5, 11.5, 2.6, 2.5, "k")
+        c.px(cx, 11, "M")
+    box(c, 1, 6, 22, 5, "M", "m", "k")
+    c.hline(2, 21, 7, "m")
+    for x in range(4, 22, 4):
+        c.px(x, 8, "K")
+    # The fifth wheel and the cab.
+    c.rect(20, 7, 3, 3, "K")
+    box(c, 22, 0, 9, 11, "j", "j", "J")
+    c.hline(23, 29, 0, "j")
+    c.rect(26, 2, 4, 4, "K")
+    c.px(28, 2, "e")
+    c.px(29, 3, "e")
+    c.rect(22, 7, 9, 1, "J")
+    c.vline(23, 2, 6, "m")
+    c.px(23, 1, "M")
+    return c
+
+
+def ship(cls):
+    """A box ship from above at heading 0, bow at +x: its deck, a hatch at each
+    bay, the dark hull side to the south with its red boot-top."""
+    hx, hy, bays, pitch, side, side_lit, boot = {
+        "feeder": (110, 13, 6, 30, "B", "b", "r"),
+        "panamax": (140, 14, 8, 30, "l", "L", "r"),
+        "neo": (150, 16, 10, 22, "R", "r", "k"),
+    }[cls]
+    w, h = 2 * hx + 1, 2 * hy + 1
+    c = Canvas(w, h)
+    ox, oy = hx, hy
+
+    def P(x, y):
+        return (x + ox + 0.5, y + oy + 0.5)
+
+    top, bot = -hy + 1, hy
+    bow = []
+    for i in range(9):
+        t = i / 8
+        bow.append(P(hx - 26 + 26 * math.sin(t * math.pi / 2), top + (0 - top) * (t ** 2.2)))
+    bow2 = []
+    for i in range(9):
+        t = 1 - i / 8
+        bow2.append(P(hx - 26 + 26 * math.sin(t * math.pi / 2), bot * (1 - t ** 2.2)))
+    outline = [P(-hx, top), P(-hx + 3, top - 0.5)] + bow + bow2 + [P(-hx + 6, bot), P(-hx, bot - 4)]
+    c.poly(outline, side)
+    # Deck: everything but the south side and the boot-top.
+    deck_rows = range(0, h)
+    for y in deck_rows:
+        ly = y - oy
+        for x in range(w):
+            if not c.filled(x, y):
+                continue
+            if ly >= bot - 1:
+                c.px(x, y, boot if ly == bot - 1 else DARKER.get(boot, "k"))
+            elif ly >= bot - 4:
+                c.px(x, y, side)
+            else:
+                c.px(x, y, "m" if mix(x // 2, y, 51) < 0.06 else "M")
+    # Shade the side: its top row lit.
+    for x in range(w):
+        y = oy + bot - 4
+        if c.get(x, y) == side:
+            c.px(x, y, side_lit)
+    # The bulwark along the north edge, and round the bow.
+    for x in range(w):
+        for y in range(h):
+            if c.filled(x, y):
+                if y - oy < bot - 4:
+                    c.px(x, y, "W")
+                    if c.filled(x, y + 1) and y - oy + 1 < bot - 4:
+                        c.px(x, y + 1, "H")
+                break
+    for y in range(h):
+        for x in range(w - 1, -1, -1):
+            if c.filled(x, y):
+                if y - oy < bot - 4:
+                    c.px(x, y, "w")
+                break
+    # Hatch covers, one at each bay.
+    hw = min(pitch - 2, 24)
+    for k in range(bays):
+        mid = (k - (bays - 1) / 2) * pitch
+        x0 = int(round(ox + mid - hw / 2))
+        y0 = oy + top + 3
+        hh = bot - 5 - (top + 3)
+        box(c, x0, y0, hw, hh, "m", "N", "k")
+        for x in range(x0 + 2, x0 + hw - 1, 4):
+            c.vline(x, y0 + 1, y0 + hh - 2, "M")
+        c.hline(x0 + 1, x0 + hw - 2, y0 + hh // 2, "M")
+        # Lashing bridges between hatches.
+        if k < bays - 1:
+            c.vline(x0 + hw + (pitch - hw) // 2, y0, y0 + hh - 1, "N")
+    # The breakwater forward and the forecastle with its winches and mast.
+    last = (bays - 1) / 2 * pitch + hw / 2
+    bx = int(ox + last + 5)
+    for y in range(oy + top + 2, oy + bot - 4):
+        c.px(bx, y, "w")
+        c.px(bx + 1, y, "H")
+    fx = bx + 8
+    box(c, fx, oy - 4, 4, 4, "m", "N", "k")
+    box(c, fx, oy + 2, 4, 4, "m", "N", "k")
+    c.px(fx + 10, oy, "W")
+    c.px(fx + 10, oy - 1, "N")
+    # Mooring winches aft.
+    first = -(bays - 1) / 2 * pitch - hw / 2
+    ax = int(ox + first - 6)
+    box(c, ax, oy + top + 3, 4, 4, "m", "N", "k")
+    box(c, ax, oy + bot - 9, 4, 4, "m", "N", "k")
+    return c
+
+
+def bridge(funnel, band):
+    """A ship's bridge and funnel, raised: 20 by 30, its foot 10, 27 on the
+    deck's north edge."""
+    c = Canvas(20, 30)
+    # The block, its roof lit, its front in rows of windows.
+    c.rect(1, 9, 18, 21, "w")
+    c.hline(1, 18, 9, "W")
+    c.hline(1, 18, 10, "W")
+    c.vline(18, 9, 29, "H")
+    c.hline(0, 19, 12, "W")
+    c.hline(0, 19, 13, "K")
+    for x in range(1, 19, 2):
+        c.px(x, 13, "e")
+    c.hline(0, 19, 14, "H")
+    for y in (17, 21, 25):
+        for x in range(3, 17, 3):
+            c.px(x, y, "K")
+    c.hline(1, 18, 29, "H")
+    # Funnel and mast.
+    c.rect(8, 2, 6, 8, funnel)
+    c.vline(8, 2, 9, LIGHTER.get(funnel, funnel))
+    c.vline(13, 2, 9, DARKER.get(funnel, funnel))
+    c.hline(8, 13, 5, band)
+    c.hline(8, 13, 2, "k")
+    c.vline(4, 3, 9, "N")
+    c.hline(2, 6, 4, "m")
+    c.px(4, 2, "W")
+    return c
+
+
+# ---------------------------------------------------------------- deep water
+
+def tug():
+    """The tug from above, bow right: 22 by 12, its middle 10, 6."""
+    c = Canvas(22, 12)
+    hull = [(0.5, 1), (14, 0.5), (18, 2), (21.5, 6), (18, 10), (14, 11.5), (0.5, 11)]
+    c.poly(hull, "k")
+    inner = [(2, 2.5), (14, 2), (17, 3.3), (19.5, 6), (17, 8.7), (14, 10), (2, 9.5)]
+    c.poly(inner, "r")
+    for y in range(12):
+        for x in range(22):
+            if c.get(x, y) == "r":
+                if y <= 3:
+                    c.px(x, y, "E")
+                elif y >= 8:
+                    c.px(x, y, "R")
+    c.rect(4, 4, 8, 4, "m")
+    c.hline(4, 11, 4, "N")
+    # The wheelhouse, and its windows forward.
+    box(c, 9, 3, 7, 6, "w", "W", "H")
+    c.vline(15, 4, 7, "K")
+    c.px(15, 5, "e")
+    c.px(11, 5, "N")
+    # Towing hook aft, and the exhaust.
+    c.rect(2, 5, 3, 2, "M")
+    c.px(7, 4, "k")
+    c.px(7, 7, "k")
+    return c
+
+
+def buoy(ramp):
+    c = Canvas(7, 9)
+    dark, mid, lit = ramp
+    c.ellipse(3.5, 6, 3.5, 2.8, dark)
+    c.rect(1, 2, 5, 5, mid)
+    c.vline(1, 2, 6, lit)
+    c.vline(5, 2, 6, dark)
+    c.hline(1, 5, 2, lit)
+    c.vline(3, 0, 1, "k")
+    c.px(3, 0, "W")
+    c.hline(0, 6, 7, "f")
+    return c
+
+
+def lighthouse():
+    """The light at the end of the breakwater: 14 by 36, its foot 7, 34."""
+    c = Canvas(14, 36)
+    c.ellipse(7, 32, 7, 3.6, "M")
+    c.ellipse(7, 31.5, 6, 2.8, "m")
+    c.hline(3, 10, 30, "N")
+    for y in range(8, 31):
+        half = 2.5 + (y - 8) * 0.07
+        x0, x1 = int(round(7 - half)), int(round(7 + half)) - 1
+        band = ((y - 8) // 6) % 2 == 1
+        for x in range(x0, x1 + 1):
+            k = ("r" if band else "w")
+            if x == x0:
+                k = "E" if band else "W"
+            elif x == x1:
+                k = "R" if band else "H"
+            c.px(x, y, k)
+    c.hline(2, 11, 7, "k")
+    c.rect(4, 3, 6, 4, "j")
+    c.vline(4, 3, 6, "W")
+    c.rect(5, 4, 4, 2, "W")
+    c.poly([(3.5, 3), (7, -0.2), (10.5, 3)], "R")
+    c.px(7, 0, "k")
+    return c
+
+
+def pilot_hut():
+    """The pilots' hut at the quay's east end: 16 by 15, its foot 8, 14."""
+    c = Canvas(16, 15)
+    c.poly([(0, 6), (8, 0), (16, 6)], "B")
+    c.poly([(0, 6), (8, 0), (8, 6)], "b")
+    c.hline(0, 15, 6, "K")
+    c.rect(1, 7, 14, 7, "w")
+    c.vline(1, 7, 13, "W")
+    c.vline(14, 7, 13, "H")
+    c.rect(3, 9, 4, 5, "K")
+    c.rect(9, 8, 4, 3, "e")
+    c.px(9, 8, "f")
+    c.hline(0, 15, 14, "M")
+    return c
+
+
+# ---------------------------------------------------------------- the sheet
+
+def build():
+    sheet = Sheet("The port's scenery and ships, drawn by art/make_art.py.")
+    looks = []
+
+    def add(name, frames, **kw):
+        frames = frames if isinstance(frames, list) else [frames]
+        sheet.add(name, frames, **kw)
+        looks.extend(frames)
+
+    add("rock_big", [rock(24, 18, s) for s in (1, 2, 3)], origin=(12, 9), outline="k",
+        comment="Breakwater boulders, broken into faces and wet at the foot.")
+    add("rock_mid", [rock(16, 12, s) for s in (4, 5, 6)], origin=(8, 6), outline="k")
+    add("rock_small", [rock(10, 8, s) for s in (7, 8, 9)], origin=(5, 4), outline="k")
+    add("deck", [deck(s) for s in (1, 2, 3, 4)], comment="The pier's planks, 32 wide, from the water's edge to the yard.")
+    add("apron", [apron(s) for s in (1, 2, 3)], comment="A concrete quay's edge, 40 wide, with its steel coping.")
+    add("slab", [slab(1, "plain"), slab(2, "plain"), slab(3, "crack"), slab(4, "stain"), slab(5, "drain"), slab(6, "tyres")],
+        comment="The yard's paving, 32 by 16: plain, plain, cracked, stained, a drain, tyre marks.")
+    add("ripple", ripples(), origin=(4, 1), comment="A ripple, rising and fading.")
+    add("boat", boat(), origin=(28, 9), outline="k", comment="The fishing boat from above, bow to the left. The yellow mark is its fuel point.")
+    add("bollard", bollard(), origin=(3, 3), outline="k", comment="A mooring bollard, from above.")
+    add("fender", fender(), origin=(0, 2), comment="A tyre hung on the quay's edge.")
+    add("pump", pump(), origin=(5, 13), outline="k", comment="The fuel pump in the yard, its hose on the hook.")
+    add("shed", shed(), origin=(2, 4), outline="k", comment="The chandler's shed: its rect starts at the origin.")
+    add("bin", bin_(), origin=(6, 4), outline="k", comment="A bin of stores in front of the shed.")
+    add("ice", item_ice(), origin=(3, 2), outline="k")
+    add("rope", item_rope(), origin=(3, 3), outline="k")
+    add("provisions", item_provisions(), origin=(3, 3), outline="k")
+    add("drum", [drum("r", "E", "R"), drum("b", "e", "B")], origin=(3, 7), outline="k", comment="Things about the yard.")
+    add("crate", crate(), origin=(4, 7), outline="k")
+    add("lifebuoy", lifebuoy(), origin=(3, 8), outline="k")
+    add("lamp", lamp(), origin=(3, 21), outline="k")
+    add("nets", nets(), origin=(7, 5), outline="k")
+    add("coaster", coaster(), origin=(64, 34), outline="k", comment="The coaster from the side, bow left.")
+    add("pallet", [pallet(False), pallet(True)], origin=(5, 8), outline="k", comment="A pallet of cargo; frame 1 is damaged.")
+    add("forklift", forklift(), origin=(8, 19), outline="k", comment="The forklift facing right, without its mast and forks.")
+    add("box", [container(0), container(1)], origin=(9, 4), outline="k", comment="A box from above: frame 0 for row A, 1 for row B.")
+    add("reefer_end", reefer_end(), origin=(0, 0))
+    add("crane_leg", leg(), origin=(3, 0), outline="k", comment="The quay crane, in parts.")
+    add("crane_sill", sill(), origin=(16, 2), outline="k")
+    add("boom", boom(), origin=(6, 0))
+    add("boom_tip", boom_tip(), origin=(6, 8), outline="k")
+    add("crane_house", crane_house(), origin=(9, 6), outline="k")
+    add("crane_cab", crane_cab(), origin=(5, 4), outline="k")
+    add("trolley", trolley(), origin=(7, 4), outline="k")
+    add("tractor", tractor(), origin=(12, 9), outline="k", comment="The yard tractor and its trailer, facing right.")
+    add("feeder", ship("feeder"), origin=(110, 13), outline="k", comment="Box ships from above, bow to the right.")
+    add("panamax", ship("panamax"), origin=(140, 14), outline="k")
+    add("neo", ship("neo"), origin=(150, 16), outline="k")
+    add("bridge", [bridge("r", "W"), bridge("l", "W"), bridge("b", "j")], origin=(10, 27), outline="k",
+        comment="A ship's bridge and funnel: feeder, Panamax, Neo-Panamax.")
+    add("tug", tug(), origin=(10, 6), outline="k", comment="The tug from above, bow to the right.")
+    add("buoy", [buoy(("l", "L", "n")), buoy(("R", "r", "E")), buoy(("J", "j", "W"))], origin=(3, 6), outline="k",
+        comment="Channel buoys: green, red, yellow.")
+    add("lighthouse", lighthouse(), origin=(7, 34), outline="k")
+    add("pilot_hut", pilot_hut(), origin=(8, 14), outline="k")
+    return sheet, looks
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    game = os.path.dirname(here)
+    sheet, looks = build()
+    open(os.path.join(game, "assets", "scenery.sprites"), "w").write(sheet.text())
+    if "--preview" in sys.argv:
+        from preview import palette, png
+        os.makedirs(os.path.join(game, "out", "art"), exist_ok=True)
+        png(os.path.join(game, "out", "art", "preview.png"), looks, palette(os.path.join(game, "assets", "palette.txt")))
+
+
+if __name__ == "__main__":
+    main()

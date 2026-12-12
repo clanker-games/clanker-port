@@ -109,62 +109,6 @@ rrssrr
 .....s
 ......
 
-# The boat, from above, bow to the left. The yellow mark is its fuel point.
-sprite boat
-origin 28 9
-shade topleft
-outline ramp k
-................rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
-.............rrrwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwr
-.........rrrrwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwr
-.......rrwwwwwppppppppppppppppppppppppppppppppppppppppwr
-.....rrwwwwppppppppppppppppppppHHHHHHHHHHHHHppppppppppwr
-...rrwwwpppppppppppppppppppppppHwwwwwwwwwwwHppppppppppwr
-.rrwwpppppppppppppqqqqqqqqpppppKwwwwwwwwwwwHppppppppppwr
-.wwpppppppmmmpppppqPPPPPPqpppppKwwwwwwwwwwwHppppppppppwr
-rwppppppppmmmpppppqPPPPPPqpppppKwwwwwwwwwwwHppppppppppwr
-rwppppppppmmmpppppqPPPPPPqpppppKwwwwwwwwwwwHppppppppppwr
-.wwpppppppmmmpppppqPPPPPPqpppppKwwwwwwwwwwwHppppppppppwr
-.rrwwpppppppppppppqqqqqqqqpppppKwwwwwwwwwwwHppppppppppwr
-...rrwwwpppppppppppppppppppppppHwwwwwwwwwwwHppppppppppwr
-.....rrwwwwppppppppppppppppppppHHHHHHHHHHHHHppppppppppwr
-.......rrwwwwwppppppppppppppppppppppppppppppppppppppppwr
-.........rrrrwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwr
-.............rrrwwwwwwwwwwwwwwwwjjwwwwwwwwwwwwwwwwwwwwwr
-................rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr
-
-# A mooring bollard, from above.
-sprite bollard
-origin 3 3
-shade topleft
-outline ramp k
-.mmmm.
-mmmmmm
-mmmmmm
-mmmmmm
-mmmmmm
-.mmmm.
-
-# The fuel pump in the yard, with its nozzle on the hook.
-sprite pump
-origin 5 13
-shade topleft
-outline ramp k
-..jjjjjj..
-.jjjjjjjj.
-.jKKKKKKj.
-.jKLLLLKj.
-.jKKKKKKj.
-.jjjjjjjj.
-.jjjjjjjjm
-.jjjjjjjjm
-.jjjjjjjjm
-.jjjjjjjj.
-.jjjjjjjj.
-.jjjjjjjj.
-.jjjjjjjj.
-.mmmmmmmm.
-
 # The nozzle in the worker's hand.
 sprite nozzle
 origin 2 2
