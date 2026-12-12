@@ -40,3 +40,23 @@ pub const WORKER_START: Vec2 = vec2(80.0, 130.0);
 pub fn quay_below(point: Vec2) -> Vec2 {
     vec2(point.x, WALK.y)
 }
+
+/// Where boats wait at anchor while the berth is taken: the first slot, and
+/// the gap to the next.
+pub const ANCHORAGE: Vec2 = vec2(150.0, 40.0);
+pub const ANCHOR_GAP: f32 = 62.0;
+
+/// A boat leaving the berth is clear of it, and the next may come in, once it
+/// is this far from it.
+pub const BERTH_CLEAR: f32 = 80.0;
+
+/// The chandler's store shed in the yard, and the bins in front of it where
+/// the worker takes each kind of stores: ice, rope, provisions.
+pub const SHED: Rect = Rect::new(228.0, 130.0, 62.0, 22.0);
+pub const BINS: [Vec2; 3] = [vec2(240.0, 160.0), vec2(259.0, 160.0), vec2(278.0, 160.0)];
+
+/// Where the worker hands stores up to the boat's crew.
+pub const HANDOFF: Vec2 = vec2(146.0, 108.0);
+
+/// The tide board, a post at the quay's edge marked in metres.
+pub const TIDE_BOARD: Vec2 = vec2(300.0, 78.0);

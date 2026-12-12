@@ -17,7 +17,7 @@ fn the_assets_folder_is_the_asset_list_and_it_loads() {
 
 #[test]
 fn every_start_draws_the_pier_the_worker_and_the_hud() {
-    for start in ["pier", "lines_waiting", "moored", "fueled"] {
+    for start in std::iter::once("pier").chain(port::scenarios::NAMES.iter().copied()) {
         let tuning = Tuning { start: start.to_string(), ..Tuning::default() };
         let world = World::new(1, tuning);
         let mut list = DrawList::new();
@@ -27,7 +27,8 @@ fn every_start_draws_the_pier_the_worker_and_the_hud() {
         assert_eq!(list.tagged("bollard").count(), 2, "{start}");
         assert!(list.tagged("hud").count() >= 2, "{start}");
         let boats = list.tagged("boat").count();
-        assert_eq!(boats, usize::from(start != "pier"), "{start}");
+        assert_eq!(boats, world.boats.len(), "{start}");
+        assert_eq!(boats == 0, matches!(start, "pier" | "summary"), "{start}");
         // The frame renders, and its top-left is the HUD's dark bar.
         let frame = render(&world, Overlay::Off);
         assert_eq!(frame.pixel(0, 0), port::scene::pal::INK, "{start}");

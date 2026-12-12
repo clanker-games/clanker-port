@@ -1,0 +1,111 @@
+//! The working day: a clock from morning to evening, the schedule of boats
+//! due, the tide, and the summary when the last boat has gone. The game saves
+//! as each summary opens.
+
+use std::f32::consts::TAU;
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::mastery::Job;
+use crate::{FRAMES_PER_SECOND, Tuning, seconds};
+
+/// What a day came to, for the summary.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DayStats {
+    /// Boats worked and paid.
+    pub served: u32,
+    /// Boats that gave up waiting, or were never started on.
+    pub lost: u32,
+    pub earned: i64,
+    /// Litres spilled.
+    pub spilled: u32,
+    /// Lines that parted on the tide.
+    pub parted: u32,
+    /// The mastery levels reached today.
+    pub mastered: Vec<(Job, u8)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "stage", rename_all = "snake_case")]
+pub enum Stage {
+    /// The day is on: boats come in until closing, and are worked.
+    Working,
+    /// The day is over and its summary is up, `since` steps ago.
+    Summary { since: u32 },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Day {
+    /// The first day is 1.
+    pub number: u32,
+    /// Steps since the day began.
+    pub clock: u32,
+    /// The clock steps at which boats are still due, earliest first.
+    pub schedule: Vec<u32>,
+    pub stage: Stage,
+    pub stats: DayStats,
+}
+
+impl Day {
+    /// Day `number`, its boats drawn from the RNG.
+    pub fn new(number: u32, rng: &mut Rng, tuning: &Tuning) -> Day {
+        Day { number, clock: 0, schedule: plan(rng, tuning), stage: Stage::Working, stats: DayStats::default() }
+    }
+
+    /// The day's length in steps.
+    pub fn length(tuning: &Tuning) -> u32 {
+        seconds(tuning.day.seconds).max(1)
+    }
+
+    /// Past closing time: no boat comes in or waits.
+    pub fn closing(&self, tuning: &Tuning) -> bool {
+        self.clock >= Day::length(tuning)
+    }
+
+    pub fn working(&self) -> bool {
+        self.stage == Stage::Working
+    }
+
+    /// The tide, -1 at low water to 1 at high. It turns over the day, and each
+    /// day starts at a different point of it.
+    pub fn tide(&self, tuning: &Tuning) -> f32 {
+        let t = self.clock as f32 / FRAMES_PER_SECOND as f32 / tuning.tide.period.max(1.0);
+        let start = (self.number % 7) as f32 / 7.0;
+        trig::sin(TAU * (t + start))
+    }
+
+    /// The time on the port's clock, as "09:40".
+    pub fn time_text(&self, tuning: &Tuning) -> String {
+        let share = (self.clock as f32 / Day::length(tuning) as f32).min(1.0);
+        let span = (tuning.day.end_hour - tuning.day.start_hour) as f32 * 60.0;
+        let minutes = tuning.day.start_hour * 60 + (share * span) as u32;
+        // Shown in steps of ten minutes, as a harbor clock is read.
+        format!("{:02}:{:02}", minutes / 60, minutes % 60 / 10 * 10)
+    }
+}
+
+/// When the day's boats come in: one after another at random gaps, sometimes
+/// two close together, none after the last share of the day.
+pub fn plan(rng: &mut Rng, tuning: &Tuning) -> Vec<u32> {
+    let day = &tuning.day;
+    let last = day.seconds * day.last_at;
+    let mut at = day.first_at;
+    let mut out = Vec::new();
+    while at <= last {
+        out.push(seconds(at));
+        at += if rng.chance(day.pair_chance) {
+            day.pair_gap
+        } else {
+            rng.range_f32(day.gap_min, day.gap_max.max(day.gap_min + 0.1))
+        };
+    }
+    out
+}
+
+/// Takes the boats due by now off the schedule: how many come in this step.
+pub fn due(day: &mut Day) -> usize {
+    let n = day.schedule.iter().take_while(|at| **at <= day.clock).count();
+    day.schedule.drain(..n);
+    n
+}

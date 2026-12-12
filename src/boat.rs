@@ -1,26 +1,33 @@
-//! The boat: it comes in to the berth, waits there while it is worked, and
-//! leaves once its lines are cast off. One boat at a time in M1.
+//! Boats: each comes in on the day's schedule, waits at anchor while the berth
+//! is taken, comes alongside, is worked, and leaves once its lines are cast
+//! off. A boat kept at anchor too long gives up and goes elsewhere.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::day::DayStats;
 use crate::economy::{self, Ledger};
-use crate::layout::{BERTH, LINE_FROM, OFFSHORE_X};
+use crate::layout::{ANCHOR_GAP, ANCHORAGE, BERTH, BERTH_CLEAR, LINE_FROM, OFFSHORE_X};
+use crate::mastery::Mastery;
+use crate::stores::Item;
 use crate::{Event, Tuning, seconds};
 
 /// Names a small boat might have, picked by the RNG.
-pub const NAMES: [&str; 8] = [
+pub const NAMES: [&str; 12] = [
     "Gull", "Kittiwake", "Molly B", "Tern", "Sea Pie", "Puffin", "Little Auk", "Merry Lass",
+    "Curlew", "Dunlin", "Brown Jay", "Avocet",
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
-    /// On its way in from the right.
+    /// At anchor off the pier, or on its way there, until the berth is free.
+    Waiting,
+    /// On its way to the berth.
     Arriving,
-    /// At the berth: lines, fuel, then cast off.
+    /// At the berth: lines, fuel, stores, then cast off.
     AtBerth,
-    /// Lines cast off, on its way out to the right.
+    /// On its way out to the right, worked or not.
     Departing,
 }
 
@@ -51,11 +58,15 @@ pub struct Line {
     pub clean: bool,
     /// Wraps pressed outside the meter's band.
     pub slips: u32,
+    /// The tide when it was made fast or last eased.
+    pub tide_at: f32,
+    /// Steps it has been taut, the tide having moved too far since.
+    pub taut: u32,
 }
 
 impl Line {
     pub fn new() -> Line {
-        Line { state: LineState::Aboard, clean: false, slips: 0 }
+        Line { state: LineState::Aboard, clean: false, slips: 0, tide_at: 0.0, taut: 0 }
     }
 }
 
@@ -76,6 +87,8 @@ pub struct Boat {
     /// Litres in the tank, and what a full tank holds.
     pub tank: f32,
     pub tank_full: f32,
+    /// It asks for fuel this visit.
+    pub wants_fuel: bool,
     /// Litres pumped into the tank here, and litres spilled.
     pub sold: f32,
     pub spilled: f32,
@@ -83,16 +96,36 @@ pub struct Boat {
     pub fueled: bool,
     /// The pump is running into it this step.
     pub filling: bool,
+    /// The stores it ordered, and those handed up so far.
+    pub order: Vec<Item>,
+    pub delivered: Vec<Item>,
+    /// Times the wrong stores were offered.
+    pub wrong_items: u32,
+    /// Lines that parted on the tide.
+    pub parted: u32,
+    /// Steps spent waiting at anchor.
+    pub waited: u32,
+    /// It pays when it is gone; false for a boat that gave up.
+    pub served: bool,
     /// The frame it reached the berth, and the frame its last line was cast off.
     pub berthed_at: u64,
     pub cast_off_at: u64,
 }
 
 impl Boat {
-    /// A boat coming in from offshore with a part-empty tank.
-    pub fn arriving(id: u32, rng: &mut Rng, tuning: &Tuning) -> Boat {
+    /// A boat coming in from offshore with a part-empty tank and an order.
+    pub fn new(id: u32, rng: &mut Rng, tuning: &Tuning) -> Boat {
         let name = NAMES[rng.index(NAMES.len())].to_string();
         let tank = rng.range_f32(tuning.boat.tank_min, tuning.boat.tank_max);
+        let wants_fuel = rng.chance(tuning.boat.fuel_chance);
+        let mut order = Vec::new();
+        if rng.chance(tuning.stores.chance) {
+            order.push(Item::ALL[rng.index(Item::ALL.len())]);
+            if rng.chance(tuning.stores.two_chance) {
+                order.push(Item::ALL[rng.index(Item::ALL.len())]);
+            }
+            order.sort();
+        }
         Boat {
             id,
             name,
@@ -101,10 +134,17 @@ impl Boat {
             lines: [Line::new(), Line::new()],
             tank,
             tank_full: tuning.boat.tank,
+            wants_fuel,
             sold: 0.0,
             spilled: 0.0,
             fueled: false,
             filling: false,
+            order,
+            delivered: Vec::new(),
+            wrong_items: 0,
+            parted: 0,
+            waited: 0,
+            served: true,
             berthed_at: 0,
             cast_off_at: 0,
         }
@@ -122,66 +162,155 @@ impl Boat {
 
     /// It still wants fuel.
     pub fn needs_fuel(&self) -> bool {
-        !self.fueled
+        self.wants_fuel && !self.fueled
+    }
+
+    /// It ordered `item` and has not been handed as many as it ordered.
+    pub fn still_wants(&self, item: Item) -> bool {
+        let ordered = self.order.iter().filter(|i| **i == item).count();
+        let got = self.delivered.iter().filter(|i| **i == item).count();
+        got < ordered
+    }
+
+    /// The stores still to hand up, in order.
+    pub fn stores_left(&self) -> Vec<Item> {
+        let mut left = self.order.clone();
+        for item in &self.delivered {
+            if let Some(at) = left.iter().position(|i| i == item) {
+                left.remove(at);
+            }
+        }
+        left
     }
 
     /// Every job is done and it can be cast off.
     pub fn ready_to_go(&self) -> bool {
-        self.phase == Phase::AtBerth && self.fueled && !self.filling
+        self.phase == Phase::AtBerth
+            && !self.needs_fuel()
+            && self.stores_left().is_empty()
+            && !self.filling
     }
 }
 
-/// The boat's own motion, and the next boat. Pays when a boat is gone.
+/// The boat at the berth, being worked, if any.
+pub fn at_berth(boats: &[Boat]) -> Option<usize> {
+    boats.iter().position(|b| b.phase == Phase::AtBerth)
+}
+
+/// No boat is at the berth or on its way in, and the last one out is clear.
+pub fn berth_free(boats: &[Boat]) -> bool {
+    !boats.iter().any(|b| match b.phase {
+        Phase::Arriving | Phase::AtBerth => true,
+        Phase::Departing => b.served && b.pos.distance(BERTH) < BERTH_CLEAR,
+        Phase::Waiting => false,
+    })
+}
+
+/// A boat on the schedule comes in: to the berth if it is free, or to anchor.
+pub fn arrive(boats: &mut Vec<Boat>, ids: &mut Ids, rng: &mut Rng, tuning: &Tuning, events: &mut Vec<Event>) {
+    let mut boat = Boat::new(ids.next_id(), rng, tuning);
+    let queue = boats.iter().any(|b| b.phase == Phase::Waiting);
+    if berth_free(boats) && !queue {
+        events.push(Event::BoatArriving { boat: boat.id });
+    } else {
+        boat.phase = Phase::Waiting;
+        boat.pos.y = ANCHORAGE.y;
+        events.push(Event::BoatWaiting { boat: boat.id });
+    }
+    boats.push(boat);
+}
+
+/// Moves a point toward a target, slowing near it as a boat coming alongside
+/// does. True once it is there.
+fn approach(pos: &mut Vec2, target: Vec2, top: f32) -> bool {
+    let off = target - *pos;
+    let gap = off.length();
+    let step = (gap * 1.5).clamp(6.0, top) * DT;
+    if gap <= step {
+        *pos = target;
+        true
+    } else {
+        *pos += off.normalized() * step;
+        false
+    }
+}
+
+/// Every boat's own motion, the queue at anchor, giving up, and paying as a
+/// worked boat leaves. `closing` once the day is over: no boat waits then.
 #[allow(clippy::too_many_arguments)]
 pub fn step(
-    boat: &mut Option<Boat>,
-    next_in: &mut u32,
-    ids: &mut Ids,
-    rng: &mut Rng,
+    boats: &mut Vec<Boat>,
     ledger: &mut Ledger,
+    mastery: &mut Mastery,
+    stats: &mut DayStats,
     frame: u64,
+    closing: bool,
     tuning: &Tuning,
     events: &mut Vec<Event>,
 ) {
-    match boat {
-        None => {
-            if *next_in > 0 {
-                *next_in -= 1;
+    let top = tuning.boat.speed;
+    let mut slot = 0.0;
+    for b in boats.iter_mut() {
+        match b.phase {
+            Phase::Waiting => {
+                let spot = vec2(ANCHORAGE.x + slot * ANCHOR_GAP, ANCHORAGE.y);
+                slot += 1.0;
+                approach(&mut b.pos, spot, top);
+                b.waited += 1;
+                if closing || b.waited > seconds(tuning.day.patience) {
+                    give_up(b, stats, events);
+                }
             }
-            if *next_in == 0 {
-                let new = Boat::arriving(ids.next_id(), rng, tuning);
-                events.push(Event::BoatArriving { boat: new.id });
-                *boat = Some(new);
-            }
-        }
-        Some(b) => match b.phase {
             Phase::Arriving => {
-                let gap = b.pos.x - BERTH.x;
-                // Slows to a crawl near the berth, as a boat coming alongside does.
-                let speed = (gap * 1.5).clamp(6.0, tuning.boat.speed);
-                let step = speed * DT;
-                if gap <= step {
-                    b.pos.x = BERTH.x;
+                if approach(&mut b.pos, BERTH, top) {
                     b.phase = Phase::AtBerth;
                     b.berthed_at = frame;
                     events.push(Event::BoatBerthed { boat: b.id });
-                } else {
-                    b.pos.x -= step;
                 }
             }
-            Phase::AtBerth => {}
+            Phase::AtBerth => {
+                // A boat nobody has started on by closing time goes elsewhere.
+                if closing && b.lines.iter().all(|line| line.state == LineState::Aboard) {
+                    give_up(b, stats, events);
+                }
+            }
             Phase::Departing => {
-                let out = b.pos.x - BERTH.x;
-                let speed = (6.0 + out * 1.5).min(tuning.boat.speed);
-                b.pos.x += speed * DT;
-                if b.pos.x >= OFFSHORE_X {
-                    let bill = economy::bill(b, tuning);
-                    events.push(Event::Paid { boat: b.id, amount: bill.total });
-                    ledger.pay(bill);
-                    *boat = None;
-                    *next_in = seconds(tuning.boat.next_after);
-                }
+                let out = (b.pos.x - BERTH.x).max(0.0);
+                b.pos.x += (6.0 + out * 1.5).min(top) * DT;
             }
-        },
+        }
     }
+
+    let mut i = 0;
+    while i < boats.len() {
+        if boats[i].phase == Phase::Departing && boats[i].pos.x >= OFFSHORE_X {
+            let gone = boats.remove(i);
+            if gone.served {
+                let bill = economy::bill(&gone, tuning);
+                events.push(Event::Paid { boat: gone.id, amount: bill.total });
+                stats.served += 1;
+                stats.earned += bill.total;
+                stats.spilled += gone.spilled.round() as u32;
+                stats.parted += gone.parted;
+                mastery.credit_visit(&bill, tuning, events);
+                ledger.pay(bill);
+            }
+        } else {
+            i += 1;
+        }
+    }
+
+    if berth_free(boats)
+        && let Some(next) = boats.iter_mut().find(|b| b.phase == Phase::Waiting)
+    {
+        next.phase = Phase::Arriving;
+        events.push(Event::BoatArriving { boat: next.id });
+    }
+}
+
+fn give_up(b: &mut Boat, stats: &mut DayStats, events: &mut Vec<Event>) {
+    b.phase = Phase::Departing;
+    b.served = false;
+    stats.lost += 1;
+    events.push(Event::GaveUp { boat: b.id });
 }

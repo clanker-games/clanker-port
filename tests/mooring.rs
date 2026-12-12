@@ -12,7 +12,7 @@ use port::worker::Hands;
 use port::{Event, World, seconds};
 
 fn line(world: &World, i: usize) -> LineState {
-    world.boat.as_ref().unwrap().lines[i].state
+    world.boat().unwrap().lines[i].state
 }
 
 #[test]
@@ -36,7 +36,7 @@ fn a_press_as_the_line_comes_down_catches_it_clean() {
     let events = press(&mut world, A);
     assert!(events.contains(&Event::LineCaught { boat: 0, line: 0 }), "{events:?}");
     assert_eq!(world.worker.hands, Hands::Line { line: 0 });
-    assert!(world.boat.as_ref().unwrap().lines[0].clean);
+    assert!(world.boat().unwrap().lines[0].clean);
 }
 
 #[test]
@@ -53,7 +53,7 @@ fn a_press_too_early_does_not_catch_and_the_line_lands_on_the_quay() {
     // It can still be picked up, though not clean.
     let picked = play(&mut world, 2, |w| if w.prev_input.a { Input::NONE } else { A });
     assert!(picked.contains(&Event::LinePickedUp { boat: 0, line: 0 }), "{picked:?}");
-    assert!(!world.boat.as_ref().unwrap().lines[0].clean);
+    assert!(!world.boat().unwrap().lines[0].clean);
 }
 
 /// The worker holding the bow line, caught, by the bow bollard.
@@ -85,7 +85,7 @@ fn walk_to_or_stop(world: &mut World, target: Vec2) {
 fn a_carried_line_reaches_only_so_far_from_the_boat() {
     let mut world = holding_bow_at_bollard();
     walk_to_or_stop(&mut world, vec2(300.0, 170.0));
-    let origin = world.boat.as_ref().unwrap().line_origin(0);
+    let origin = world.boat().unwrap().line_origin(0);
     let reach = world.worker.pos.distance(origin);
     assert!(reach <= world.tuning.lines.length + 0.01, "the worker is {reach} from the bow");
 }
@@ -114,7 +114,7 @@ fn wraps_in_the_green_make_the_line_fast_and_a_wrap_outside_it_slips() {
     assert!(fast.contains(&Event::LineFast { boat: 0, line: 0 }), "{fast:?}");
     assert_eq!(line(&world, 0), LineState::Fast);
     assert_eq!(world.worker.hands, Hands::Empty);
-    assert_eq!(world.boat.as_ref().unwrap().lines[0].slips, 1);
+    assert_eq!(world.boat().unwrap().lines[0].slips, 1);
 }
 
 #[test]
@@ -142,7 +142,7 @@ fn x_drops_a_carried_line_on_the_quay() {
 fn both_lines_fast_moors_the_boat() {
     let mut world = at("lines_waiting");
     let events = play_until(&mut world, 1800, port::autopilot::next_input, |w| {
-        w.boat.as_ref().unwrap().moored()
+        w.boat().unwrap().moored()
     });
     assert!(events.contains(&Event::Moored { boat: 0 }), "{events:?}");
 }
@@ -160,7 +160,7 @@ fn a_moored_boat_is_not_cast_off_before_it_is_fueled() {
 fn casting_off_both_lines_sends_the_fueled_boat_away() {
     let mut world = at("fueled");
     let events = play_until(&mut world, 900, port::autopilot::next_input, |w| {
-        w.boat.as_ref().is_none_or(|b| b.phase == port::boat::Phase::Departing)
+        w.boat().is_none()
     });
     assert!(events.contains(&Event::CastOff { boat: 0, line: 0 }), "{events:?}");
     assert!(events.contains(&Event::CastOff { boat: 0, line: 1 }), "{events:?}");
@@ -170,7 +170,7 @@ fn casting_off_both_lines_sends_the_fueled_boat_away() {
 #[test]
 fn the_call_spot_is_on_the_quay_under_each_line() {
     let world = at("lines_waiting");
-    let boat = world.boat.as_ref().unwrap();
+    let boat = world.boat().unwrap();
     for i in 0..2 {
         let spot = quay_below(boat.line_origin(i));
         assert!(port::layout::WALK.contains(spot), "line {i}'s spot {spot:?} is off the quay");

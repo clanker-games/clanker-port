@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::Tuning;
 use crate::boat::{Boat, LineState};
 use crate::layout::{PUMP, WALK};
+use crate::stores::Item;
 
 /// What the worker holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -16,6 +17,8 @@ pub enum Hands {
     Line { line: usize },
     /// The fuel pump's nozzle, on its hose.
     Nozzle,
+    /// Stores from the shed, for the boat.
+    Item { item: Item },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -56,7 +59,11 @@ pub fn step(worker: &mut Worker, boat: Option<&Boat>, input: &Input, tuning: &Tu
     if way.x != 0.0 {
         worker.facing_left = way.x < 0.0;
     }
-    worker.pos += way.normalized() * tuning.worker.speed * DT;
+    let pace = match worker.hands {
+        Hands::Item { item } => item.pace(tuning),
+        _ => 1.0,
+    };
+    worker.pos += way.normalized() * tuning.worker.speed * pace * DT;
     worker.walked += 1;
 
     // A leash: the line reaches only so far from the boat, the hose from the pump.

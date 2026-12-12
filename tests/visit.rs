@@ -3,9 +3,7 @@
 
 mod common;
 
-use std::fmt::Write as _;
-
-use common::{play, play_until};
+use common::{play, play_until, script_of};
 use engine::prelude::*;
 use port::autopilot::next_input;
 use port::{Event, Tuning, World};
@@ -60,38 +58,8 @@ fn a_worker_who_stands_still_earns_nothing_and_the_boat_waits() {
     let mut world = World::new(1, Tuning::default());
     play(&mut world, 60 * 60, |_| Input::NONE);
     assert_eq!(world.ledger.money, 0);
-    let boat = world.boat.as_ref().unwrap();
+    let boat = world.boat().unwrap();
     assert_eq!(boat.phase, port::boat::Phase::AtBerth);
-}
-
-/// The autopilot's input as a script `sim` takes.
-fn script_of(inputs: &[Input]) -> String {
-    let mut out = String::new();
-    let mut i = 0;
-    while i < inputs.len() {
-        let mut j = i;
-        while j < inputs.len() && inputs[j] == inputs[i] {
-            j += 1;
-        }
-        let input = inputs[i];
-        let mut names = Vec::new();
-        for (on, name) in [
-            (input.left, "left"),
-            (input.right, "right"),
-            (input.up, "up"),
-            (input.down, "down"),
-            (input.a, "a"),
-            (input.b, "b"),
-        ] {
-            if on {
-                names.push(name);
-            }
-        }
-        let buttons = if names.is_empty() { "wait".to_string() } else { names.join("+") };
-        let _ = write!(out, "{buttons}:{} ", j - i);
-        i = j;
-    }
-    out.trim_end().to_string()
 }
 
 /// A visit as a script, run through the engine's own runner: the same every

@@ -2,6 +2,8 @@
 //! input chosen each step, checking the invariants as it goes.
 #![allow(dead_code)]
 
+use std::fmt::Write as _;
+
 use engine::prelude::*;
 use port::{Event, Tuning, World};
 
@@ -58,4 +60,41 @@ pub fn walk_to(world: &mut World, target: Vec2) {
     play_until(world, 600, |w| port::autopilot::walk_to(w.worker.pos, target), |w| {
         w.worker.pos.distance(target) <= 1.5
     });
+}
+
+/// The autopilot's input as a script `sim` takes.
+pub fn script_of(inputs: &[Input]) -> String {
+    let mut out = String::new();
+    let mut i = 0;
+    while i < inputs.len() {
+        let mut j = i;
+        while j < inputs.len() && inputs[j] == inputs[i] {
+            j += 1;
+        }
+        let input = inputs[i];
+        let mut names = Vec::new();
+        for (on, name) in [
+            (input.left, "left"),
+            (input.right, "right"),
+            (input.up, "up"),
+            (input.down, "down"),
+            (input.a, "a"),
+            (input.b, "b"),
+        ] {
+            if on {
+                names.push(name);
+            }
+        }
+        let buttons = if names.is_empty() { "wait".to_string() } else { names.join("+") };
+        let _ = write!(out, "{buttons}:{} ", j - i);
+        i = j;
+    }
+    out.trim_end().to_string()
+}
+
+/// Writes a script to out/, for `cargo sim run --input "$(cat out/NAME)"`.
+pub fn keep_script(name: &str, text: &str) {
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("out");
+    let _ = std::fs::create_dir_all(&out);
+    let _ = std::fs::write(out.join(name), text);
 }

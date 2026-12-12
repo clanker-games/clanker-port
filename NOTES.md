@@ -12,6 +12,11 @@ v0.3, dated today, and commits nothing. -->
 ## Gameplay
 
 - A small pier and a fishing boat: catch its lines, wrap them on the bollards, fuel it up and cast it off to get paid.
+- Whole working days, 06:00 to 18:00: boats come on a schedule and wait at anchor when the pier is busy, but not forever.
+- Boats order ice, rope and food from the shed. Hand up the right ones.
+- The tide rises and falls. Ease a taut line before it parts.
+- Earn up to three stars in each job by doing it cleanly.
+- The game saves at the end of each day, with a summary of how it went.
 
 ## Interface
 

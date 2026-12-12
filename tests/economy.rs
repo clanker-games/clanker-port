@@ -9,7 +9,7 @@ use port::{FRAMES_PER_SECOND, Tuning};
 #[test]
 fn the_bill_adds_berth_fuel_tips_and_bonus_and_takes_off_the_spill() {
     let world = at("fueled");
-    let mut boat = world.boat.clone().unwrap();
+    let mut boat = world.boat().cloned().unwrap();
     let tuning = Tuning::default();
     let pay = &tuning.pay;
     boat.sold = 60.4;
@@ -32,7 +32,7 @@ fn the_bill_adds_berth_fuel_tips_and_bonus_and_takes_off_the_spill() {
 #[test]
 fn a_slow_turnaround_earns_no_bonus() {
     let world = at("fueled");
-    let mut boat = world.boat.clone().unwrap();
+    let mut boat = world.boat().cloned().unwrap();
     let tuning = Tuning::default();
     boat.berthed_at = 0;
     boat.cast_off_at = ((tuning.pay.quick_seconds + 1.0) * FRAMES_PER_SECOND as f32) as u64;
@@ -42,7 +42,7 @@ fn a_slow_turnaround_earns_no_bonus() {
 #[test]
 fn the_ledger_keeps_the_last_few_bills_and_every_dollar() {
     let world = at("fueled");
-    let boat = world.boat.clone().unwrap();
+    let boat = world.boat().cloned().unwrap();
     let tuning = Tuning::default();
     let mut ledger = Ledger::default();
     let one = bill(&boat, &tuning);

@@ -1,7 +1,8 @@
 # The numbers a person tunes while watching. Pixels, seconds and dollars.
 
-# Where the game starts: "pier" (a boat on its way in), or a scenario of
-# src/scenarios.rs: "lines_waiting", "moored", "fueled".
+# Where the game starts: "pier" (the morning of day 1), or a scenario of
+# src/scenarios.rs: "lines_waiting", "moored", "fueled", "stores_order",
+# "taut", "two_waiting", "closing", "summary".
 start = "pier"
 bg_color = "#202838"
 
@@ -11,7 +12,7 @@ reach = 12.0           # how near a thing must be to use it
 
 [boat]
 speed = 40.0           # pixels per second, coming in and going out
-next_after = 3.0       # seconds from one boat leaving to the next coming in
+fuel_chance = 0.85     # the share of boats that want fuel
 tank_min = 15.0        # litres in the tank on arrival, at least
 tank_max = 45.0        # and at most
 tank = 100.0           # litres a full tank holds
@@ -39,3 +40,33 @@ clean_line_tip = 5     # a line caught clean and wrapped with no slip
 quick_seconds = 45.0   # a turnaround at most this long earns the bonus
 quick_bonus = 15
 spill_cost = 4         # a litre spilled
+parted_cost = 15       # a line that parted on the tide
+
+[day]
+seconds = 240.0        # a working day, from opening to closing
+first_at = 3.0         # the first boat comes in this long after opening
+gap_min = 24.0         # seconds between one boat and the next, at least
+gap_max = 50.0         # and at most
+pair_chance = 0.25     # the chance the next boat comes right behind
+pair_gap = 6.0         # and how close behind
+last_at = 0.8          # the share of the day after which no boat is due
+patience = 50.0        # seconds a boat waits at anchor before it gives up
+start_hour = 6         # the port's clock at opening
+end_hour = 18          # and at closing
+
+[tide]
+period = 180.0         # seconds from high water to high water
+slack = 0.5            # how far the tide moves before a fast line goes taut (-1 to 1)
+strain = 10.0          # seconds a taut line holds before it parts
+shift = 2.0            # pixels the boat rides up and down at the berth
+
+[stores]
+chance = 0.6           # the share of boats that order stores
+two_chance = 0.4       # of those, the share that order two
+price = [12, 18, 25]   # ice, rope, provisions
+pace = [0.7, 1.0, 0.8] # the share of walking speed carrying each
+
+[mastery]
+lines = [10, 30, 60]   # clean lines for mastery 1, 2 and 3
+fuel = [5, 14, 28]     # clean fills
+stores = [5, 14, 28]   # stores handed up with no wrong item

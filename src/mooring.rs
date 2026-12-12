@@ -5,7 +5,7 @@
 
 use engine::prelude::*;
 
-use crate::boat::{Boat, LineState, Phase};
+use crate::boat::{Boat, Line, LineState, Phase};
 use crate::layout::{BOLLARDS, quay_below};
 use crate::worker::{Hands, Worker};
 use crate::{Event, Tuning, seconds};
@@ -49,6 +49,7 @@ pub fn press(
     a: bool,
     b: bool,
     frame: u64,
+    tide: f32,
     rng: &mut Rng,
     tuning: &Tuning,
     events: &mut Vec<Event>,
@@ -72,6 +73,8 @@ pub fn press(
                     events.push(Event::Wrapped { boat: boat.id, line: i, wraps });
                     if wraps >= tuning.lines.wraps {
                         boat.lines[i].state = LineState::Fast;
+                        boat.lines[i].tide_at = tide;
+                        boat.lines[i].taut = 0;
                         worker.hands = Hands::Empty;
                         events.push(Event::LineFast { boat: boat.id, line: i });
                         if boat.moored() {
@@ -105,7 +108,7 @@ pub fn press(
             }
             false
         }
-        Hands::Nozzle => false,
+        Hands::Nozzle | Hands::Item { .. } => false,
         Hands::Empty => {
             if !a {
                 return false;
@@ -131,6 +134,14 @@ pub fn press(
                             events.push(Event::LinePickedUp { boat: boat.id, line: i });
                             return true;
                         }
+                    }
+                    // Easing a line the tide has pulled taut: slack it off and
+                    // make it fast again at the new height.
+                    LineState::Fast if boat.lines[i].taut > 0 && worker.near(BOLLARDS[i], reach) => {
+                        boat.lines[i].tide_at = tide;
+                        boat.lines[i].taut = 0;
+                        events.push(Event::LineEased { boat: boat.id, line: i });
+                        return true;
                     }
                     LineState::Fast if boat.ready_to_go() && worker.near(BOLLARDS[i], reach) => {
                         boat.lines[i].state = LineState::Released;
@@ -161,4 +172,38 @@ pub fn press(
             false
         }
     }
+}
+
+/// The tide pulls on the lines of a moored boat. A line made fast at one
+/// height goes taut once the water has moved `slack` from it, and parts if it
+/// is left taut for `strain` seconds: the crew hauls it back aboard to throw
+/// again, and the port pays for it. Runs every step.
+pub fn strain(boat: &mut Boat, tide: f32, tuning: &Tuning, events: &mut Vec<Event>) {
+    if boat.phase != Phase::AtBerth {
+        return;
+    }
+    for (i, line) in boat.lines.iter_mut().enumerate() {
+        if line.state != LineState::Fast {
+            line.taut = 0;
+            continue;
+        }
+        if (tide - line.tide_at).abs() <= tuning.tide.slack {
+            line.taut = 0;
+            continue;
+        }
+        line.taut += 1;
+        if line.taut == 1 {
+            events.push(Event::LineTaut { boat: boat.id, line: i });
+        }
+        if line.taut > seconds(tuning.tide.strain) {
+            *line = Line::new();
+            boat.parted += 1;
+            events.push(Event::LineParted { boat: boat.id, line: i });
+        }
+    }
+}
+
+/// A fast line the tide has pulled taut.
+pub fn taut(boat: &Boat, i: usize) -> bool {
+    boat.lines[i].state == LineState::Fast && boat.lines[i].taut > 0
 }

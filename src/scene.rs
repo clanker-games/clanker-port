@@ -1,12 +1,14 @@
-//! The world as it is drawn: water, quay, yard, the boat, its lines, the pump
-//! and its hose, and the worker. The HUD is drawn after, by `hud`.
+//! The world as it is drawn: water, quay, yard, the boats, their lines, the
+//! tide board, the pump and its hose, the store shed, and the worker. The HUD
+//! is drawn after, by `hud`.
 
 use engine::prelude::*;
 
-use crate::World;
 use crate::boat::{Boat, LineState, Phase};
-use crate::layout::{BOLLARDS, FUEL_POINT, FUEL_SPOT, PUMP, QUAY_BOTTOM, QUAY_EDGE};
+use crate::layout::{BINS, BOLLARDS, FUEL_POINT, FUEL_SPOT, HANDOFF, PUMP, QUAY_BOTTOM, QUAY_EDGE, SHED, TIDE_BOARD};
+use crate::stores::Item;
 use crate::worker::Hands;
+use crate::{World, seconds};
 
 /// The palette's colors that code draws with, by their keys in palette.txt.
 pub mod pal {
@@ -36,23 +38,74 @@ const W: f32 = CANVAS_W as f32;
 
 pub fn draw(world: &World, d: &mut DrawList) {
     ground(world.frame, d);
-    if let Some(boat) = &world.boat {
-        boat_and_crew(boat, world.frame, d);
+    tide_board(world, d);
+    let lift = world.tide() * world.tuning.tide.shift;
+    for boat in &world.boats {
+        boat_and_crew(world, boat, lift, d);
     }
     for (i, at) in BOLLARDS.iter().enumerate() {
         d.sprite("bollard", *at).tag("bollard", i as u32);
     }
     d.sprite("pump", PUMP).tag("pump", 0);
-    if let Some(boat) = &world.boat {
-        lines(world, boat, d);
-        if boat.moored() && !boat.fueled {
+    shed(d);
+    if let Some(boat) = world.boat() {
+        lines(world, boat, lift, d);
+        if boat.moored() && boat.needs_fuel() {
             // The spot to stand to fill it, a yellow mark on the planks.
             let mark = Rect::centered(FUEL_SPOT, 6.0, 2.0);
             d.rect(mark, pal::YELLOW).tag("fuel_spot", boat.id);
         }
+        if boat.moored() && !boat.stores_left().is_empty() {
+            // Where to hand stores up: a crate mark on the planks.
+            d.rect_outline(Rect::centered(HANDOFF, 7.0, 4.0), pal::YELLOW).tag("handoff", boat.id);
+        }
     }
     hose(world, d);
     worker(world, d);
+}
+
+/// A post at the quay's edge marked every half metre, the water's level on it.
+fn tide_board(world: &World, d: &mut DrawList) {
+    let top = TIDE_BOARD - vec2(0.0, 14.0);
+    d.rect(Rect::new(top.x - 1.0, top.y, 3.0, 22.0), pal::HULL_LIT).tag("tide_board", 0);
+    for k in 0..5 {
+        let y = top.y + 2.0 + k as f32 * 4.0;
+        d.line(vec2(top.x - 1.0, y), vec2(top.x + 1.0, y), pal::INK).tag("tide_board", 0);
+    }
+    // High water near the top of the post, low water near the bottom.
+    let level = TIDE_BOARD.y - 4.0 - world.tide() * 8.0;
+    d.line(vec2(top.x - 3.0, level), vec2(top.x + 3.0, level), pal::FOAM).tag("tide_board", 1);
+}
+
+/// The chandler's shed in the yard and its three bins: ice, rope, provisions.
+fn shed(d: &mut DrawList) {
+    d.rect(Rect::new(SHED.x + 2.0, SHED.y + 2.0, SHED.w, SHED.h), pal::INK).blend(Blend::Darker);
+    d.rect(SHED, pal::PLANK_DARK).tag("shed", 0);
+    d.rect(Rect::new(SHED.x, SHED.y, SHED.w, 4.0), pal::RED).tag("shed", 0);
+    d.rect(Rect::new(SHED.x + 24.0, SHED.y + 8.0, 14.0, 14.0), pal::INK).tag("shed", 0);
+    for item in Item::ALL {
+        let at = BINS[item.index()] - vec2(0.0, 5.0);
+        d.rect(Rect::centered(at, 12.0, 7.0), pal::IRON_DARK).tag("bin", item.index() as u32);
+        draw_item(item, at - vec2(0.0, 1.0), d);
+    }
+}
+
+/// One of the stores, as it sits in a bin or in the worker's arms.
+pub fn draw_item(item: Item, at: Vec2, d: &mut DrawList) {
+    match item {
+        Item::Ice => {
+            d.rect(Rect::centered(at, 7.0, 5.0), pal::FOAM).tag("item", 0);
+            d.line(at + vec2(-3.0, -2.0), at + vec2(-1.0, -2.0), pal::HULL_LIT).tag("item", 0);
+        }
+        Item::Rope => {
+            d.circle(at, 3.0, pal::ROPE).tag("item", 1);
+            d.circle(at, 1.0, pal::PLANK_DARK).tag("item", 1);
+        }
+        Item::Provisions => {
+            d.rect(Rect::centered(at, 7.0, 5.0), pal::PLANK_LIT).tag("item", 2);
+            d.line(at + vec2(-3.0, 0.0), at + vec2(3.0, 0.0), pal::PLANK_DARK).tag("item", 2);
+        }
+    }
 }
 
 /// Water above the quay's edge, the planks of the quay, the yard below.
@@ -101,20 +154,41 @@ fn ground(frame: u64, d: &mut DrawList) {
     }
 }
 
-fn boat_and_crew(boat: &Boat, frame: u64, d: &mut DrawList) {
+fn boat_and_crew(world: &World, boat: &Boat, lift: f32, d: &mut DrawList) {
+    let frame = world.frame;
+    // At the berth the boat rides the tide; at anchor it swings a little.
+    let pos = match boat.phase {
+        Phase::AtBerth => boat.pos - vec2(0.0, lift),
+        Phase::Waiting => boat.pos + vec2(0.0, ((frame / 40 + u64::from(boat.id)) % 2) as f32),
+        _ => boat.pos,
+    };
     // A shadow on the water, then the boat, then a wake while it moves.
-    d.sprite("boat", boat.pos + vec2(2.0, 2.0)).blend(Blend::Darker);
-    d.sprite("boat", boat.pos).tag("boat", boat.id);
+    d.sprite("boat", pos + vec2(2.0, 2.0)).blend(Blend::Darker);
+    d.sprite("boat", pos).tag("boat", boat.id);
+    if boat.phase == Phase::Waiting {
+        // The anchor chain off the bow, and a mark when its patience runs short.
+        d.line(pos + vec2(-28.0, 0.0), pos + vec2(-34.0, 4.0), pal::IRON_DARK).tag("anchor", boat.id);
+        let patience = seconds(world.tuning.day.patience);
+        if boat.waited * 3 > patience * 2 && (frame / 15).is_multiple_of(2) {
+            d.text(pos + vec2(-3.0, -20.0), "!", pal::YELLOW).tag("impatient", boat.id);
+        }
+        return;
+    }
+    let boat_pos = pos;
     if boat.phase != Phase::AtBerth {
-        let stern = boat.pos + vec2(29.0, 0.0);
+        let stern = boat_pos + vec2(29.0, 0.0);
         let wiggle = (frame / 6 % 2) as f32;
         let back = if boat.phase == Phase::Arriving { 1.0 } else { -1.0 };
-        let at = if back > 0.0 { stern } else { boat.pos - vec2(29.0, 0.0) };
+        let at = if back > 0.0 { stern } else { boat_pos - vec2(29.0, 0.0) };
         d.line(at + vec2(back * 2.0, -4.0 - wiggle), at + vec2(back * 10.0, -6.0), pal::FOAM);
         d.line(at + vec2(back * 2.0, 4.0 + wiggle), at + vec2(back * 10.0, 6.0), pal::FOAM);
     }
+    if boat.phase == Phase::AtBerth && boat.moored() && !boat.stores_left().is_empty() {
+        // A deckhand at the rail, waiting for the stores.
+        d.sprite("crew", HANDOFF - vec2(0.0, 12.0) - vec2(0.0, lift)).tag("crew", 2);
+    }
     for (i, line) in boat.lines.iter().enumerate() {
-        let at = boat.line_origin(i) - vec2(0.0, 2.0);
+        let at = boat_pos + crate::layout::LINE_FROM[i] - vec2(0.0, 2.0);
         let throwing = matches!(line.state, LineState::Thrown { .. });
         let waiting = line.state == LineState::Aboard && boat.phase == Phase::AtBerth;
         if waiting || throwing {
@@ -124,10 +198,10 @@ fn boat_and_crew(boat: &Boat, frame: u64, d: &mut DrawList) {
 }
 
 /// Each line from where it leaves the boat to wherever its end is.
-fn lines(world: &World, boat: &Boat, d: &mut DrawList) {
+fn lines(world: &World, boat: &Boat, lift: f32, d: &mut DrawList) {
     let total = crate::seconds(world.tuning.lines.throw_seconds).max(2) as f32;
     for (i, line) in boat.lines.iter().enumerate() {
-        let from = boat.line_origin(i);
+        let from = boat.line_origin(i) - vec2(0.0, lift);
         let end = match line.state {
             LineState::Aboard | LineState::Released => None,
             LineState::Thrown { to, left } => {
@@ -141,7 +215,10 @@ fn lines(world: &World, boat: &Boat, d: &mut DrawList) {
             LineState::Wrapping { .. } | LineState::Fast => Some(BOLLARDS[i]),
         };
         if let Some(end) = end {
-            d.line(from, end, pal::ROPE).tag("line", i as u32);
+            // A line the tide has pulled taut shows red, and flickers as it strains.
+            let taut = crate::mooring::taut(boat, i);
+            let color = if taut && (world.frame / 8).is_multiple_of(2) { pal::RED } else { pal::ROPE };
+            d.line(from, end, color).tag("line", i as u32);
             if matches!(line.state, LineState::OnQuay { .. } | LineState::Thrown { .. }) {
                 // The monkey's fist at the end of a heaving line.
                 d.circle(end, 1.0, pal::ROPE).tag("line_end", i as u32);
@@ -163,10 +240,10 @@ fn hose(world: &World, d: &mut DrawList) {
         d.line(hook, mid, pal::INK).tag("hose", 0);
         d.line(mid, hand, pal::INK).tag("hose", 0);
         d.sprite("nozzle", hand).tag("nozzle", 0);
-        if let Some(boat) = &world.boat
+        if let Some(boat) = world.boat()
             && boat.filling
         {
-            let into = boat.pos + FUEL_POINT;
+            let into = boat.pos + FUEL_POINT - vec2(0.0, world.tide() * world.tuning.tide.shift);
             d.line(hand, into, pal::IRON_DARK).tag("hose", 1);
         }
     } else {
@@ -176,7 +253,7 @@ fn hose(world: &World, d: &mut DrawList) {
 
 fn worker(world: &World, d: &mut DrawList) {
     let w = &world.worker;
-    let busy = matches!(w.hands, Hands::Line { .. });
+    let busy = matches!(w.hands, Hands::Line { .. } | Hands::Item { .. });
     let frame = if w.walked > 0 {
         [1, 2, 1, 0][(w.walked / 8 % 4) as usize]
     } else if busy {
@@ -187,4 +264,7 @@ fn worker(world: &World, d: &mut DrawList) {
     // A shadow under the feet, then the figure.
     d.rect(Rect::new(w.pos.x - 3.0, w.pos.y - 1.0, 7.0, 2.0), pal::INK).blend(Blend::Darker);
     d.sprite("worker", w.pos).frame(frame).flip_x(w.facing_left).tag("worker", 0);
+    if let Hands::Item { item } = w.hands {
+        draw_item(item, w.pos - vec2(0.0, 14.0), d);
+    }
 }

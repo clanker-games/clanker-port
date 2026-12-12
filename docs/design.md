@@ -150,3 +150,9 @@ See docs/plan.md for the status. In short:
 | Co-op on the engine's rollback netcode, as in clanker-naval? | Not planned; single player first, but jobs are written as input so a second player could be added |
 | Container cargo only, or also bulk, tankers and ro-ro? | Containers and small general cargo; tankers, bulk and ro-ro after M8 if wanted |
 | Weather and tides? | Tide moves the boat up and down at the pier in M2; weather after M8 |
+| How long is a day? (M2) | 4 minutes, 06:00 to 18:00; boats stop coming at 80% and the day ends when the last leaves |
+| What happens to boats that cannot berth? (M2) | One berth: they wait at anchor in order, and give up after 50 s; a lost boat pays nothing |
+| What does the tide do to a moored boat? (M2) | Lines drift taut; ease one at its bollard, or after 10 s it parts and costs $15 |
+| Do the stores run out? (M2) | No, the bins are endless; X anywhere puts an item back |
+| How fast does mastery come? (M2) | Lines 10/30/60, fuel and stores 5/14/28 clean jobs: level 1 on the first day, level 3 after about a week |
+| When does the game save? (M2) | At the end of each day; loading starts the next morning |

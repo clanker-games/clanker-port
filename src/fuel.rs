@@ -31,7 +31,7 @@ pub fn press(worker: &mut Worker, a: bool, b: bool, events: &mut Vec<Event>) -> 
 
 /// The worker is in place to fill the boat.
 pub fn at_fuel_point(worker: &Worker, boat: &Boat, tuning: &Tuning) -> bool {
-    worker.hands == Hands::Nozzle && boat.moored() && worker.near(FUEL_SPOT, tuning.worker.reach)
+    worker.hands == Hands::Nozzle && boat.wants_fuel && boat.moored() && worker.near(FUEL_SPOT, tuning.worker.reach)
 }
 
 /// The pump runs while `a` is held at the fuel point. Runs every step.
