@@ -6,31 +6,77 @@ use engine::prelude::*;
 use crate::World;
 use crate::layout::deep::{CHANNEL_W, CHANNEL_X0, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TUG_STAIR, TURN};
 use crate::layout::QUAY_EDGE;
-use crate::scene::pal;
+use crate::scene::{self, pal};
 use crate::terminal::Phase;
 
 /// The channel's water, its banks' buoys and the breakwater south of it.
 pub fn ground(world: &World, d: &mut DrawList) {
     let x0 = CHANNEL_X0;
     let w = CHANNEL_W - x0;
-    d.noise(Rect::new(x0, 0.0, w, QUAY_EDGE), &[pal::DEEP, pal::WATER], 24, 11).octaves(2);
-    // The shallows outside the south bank, then the breakwater.
+    scene::water(world.frame, x0, CHANNEL_W, QUAY_EDGE, 11, d);
+    // The shallows outside the south bank, then the headland: a band of rocks,
+    // a concrete wall along its top, and grass behind with the lighthouse.
     d.rect(Rect::new(x0, SOUTH_BANK + 6.0, w, QUAY_EDGE - SOUTH_BANK - 6.0), pal::SHALLOW).blend(Blend::Lighter);
-    let rocks = Rect::new(x0, QUAY_EDGE, w, CANVAS_H as f32 - QUAY_EDGE);
-    d.noise(rocks, &[pal::YARD_DARK, pal::NIGHT, pal::YARD], 6, 31);
-    for i in 0..8u32 {
-        let row = 10.0 + (i * 23 % 62) as f32;
-        let span = w as u64 + 40;
-        let x = x0 + ((u64::from(i) * 47 + span * 4 - (world.frame * u64::from(2 + i % 3) / 12) % span) % span) as f32 - 20.0;
-        d.line(vec2(x, row), vec2(x + 6.0, row), if i % 3 == 0 { pal::FOAM } else { pal::SHALLOW });
+    let land = Rect::new(x0, QUAY_EDGE, w, CANVAS_H as f32 - QUAY_EDGE);
+    d.rect(land, pal::GREEN).tag("headland", 0);
+    d.rect(Rect::new(x0, QUAY_EDGE, w, 8.0), pal::YARD_DARK);
+    let wall = Rect::new(x0, QUAY_EDGE + 8.0, w, 9.0);
+    d.rect(Rect::new(wall.x, wall.y + 2.0, wall.w, wall.h), pal::INK).blend(Blend::Darker);
+    d.rect(wall, pal::YARD).tag("headland", 0);
+    d.line(vec2(wall.x, wall.y), vec2(wall.right(), wall.y), pal::YARD_LIT).tag("headland", 0);
+    d.line(vec2(wall.x, wall.bottom() - 1.0), vec2(wall.right(), wall.bottom() - 1.0), pal::YARD_DARK).tag("headland", 0);
+    let mut x = x0;
+    while x < CHANNEL_W {
+        d.line(vec2(x, wall.y + 1.0), vec2(x, wall.bottom() - 2.0), pal::YARD_DARK).tag("headland", 0);
+        x += 24.0;
+    }
+    // Tufts in the grass: dark below, lit on top, as the light falls.
+    for i in 0..70u32 {
+        let k = scene::hash(i, 41);
+        let at = vec2(x0 + (k % w as u32) as f32, wall.bottom() + 5.0 + ((k >> 10) % 58) as f32);
+        d.line(at, at + vec2(3.0, 0.0), pal::GREEN_DARK);
+        d.line(at + vec2(1.0, -1.0), at + vec2(1.0, -1.0), pal::GREEN_LIT);
+    }
+    // The rocks along the water, in a staggered row.
+    let mut k = 0u32;
+    let mut x = x0 - 6.0;
+    while x < CHANNEL_W + 12.0 {
+        let h = scene::hash(k, 53);
+        let (name, step) = match h % 3 {
+            0 => ("rock_big", 20.0),
+            1 => ("rock_mid", 14.0),
+            _ => ("rock_small", 9.0),
+        };
+        let at = vec2(x, QUAY_EDGE + 2.0 + ((h >> 4) % 4) as f32);
+        d.sprite(name, at + vec2(1.0, 2.0)).frame((h >> 8) % 3).blend(Blend::Darker);
+        d.sprite(name, at).frame((h >> 8) % 3).tag("breakwater", k);
+        x += step;
+        k += 1;
+    }
+    // Foam where the swell meets the rocks.
+    for i in 0..10u32 {
+        let k = scene::hash(i, 61);
+        let x = x0 + (k % w as u32) as f32;
+        let on = !(world.frame / 24 + u64::from(k >> 6) % 4).is_multiple_of(4);
+        if on {
+            d.line(vec2(x, QUAY_EDGE - 1.0), vec2(x + 4.0, QUAY_EDGE - 1.0), pal::FOAM);
+        }
+    }
+    let light = vec2(CHANNEL_W - 30.0, QUAY_EDGE + 52.0);
+    d.rect(Rect::new(light.x - 4.0, light.y - 2.0, 14.0, 4.0), pal::INK).blend(Blend::Darker);
+    d.sprite("lighthouse", light).tag("lighthouse", 0);
+    if (world.frame / 30).is_multiple_of(3) {
+        d.circle(light + vec2(0.0, -30.0), 2.0, pal::YELLOW);
     }
     // Buoys along each bank: green to the north, red to the south, bobbing.
     let mut k = 0;
     let mut x = x0 + 16.0;
     while x < CHANNEL_W {
         let bob = ((world.frame / 20 + k) % 2) as f32;
-        d.circle(vec2(x, NORTH_BANK + bob), 2.5, pal::GREEN).tag("buoy", k as u32);
-        d.circle(vec2(x, SOUTH_BANK + bob), 2.5, pal::RED).tag("buoy", 100 + k as u32);
+        for (y, look, id) in [(NORTH_BANK, 0, k as u32), (SOUTH_BANK, 1, 100 + k as u32)] {
+            d.sprite("buoy", vec2(x + 1.0, y + 2.0)).frame(look).blend(Blend::Darker);
+            d.sprite("buoy", vec2(x, y + bob)).frame(look).tag("buoy", id);
+        }
         k += 1;
         x += 64.0;
     }
@@ -38,13 +84,19 @@ pub fn ground(world: &World, d: &mut DrawList) {
     // yellow buoys north of where its middle should lie.
     for (k, dx) in [-18.0f32, 18.0].iter().enumerate() {
         let bob = ((world.frame / 20 + k as u64) % 2) as f32;
-        d.circle(vec2(TURN.x + dx, NORTH_BANK + bob), 2.5, pal::YELLOW).tag("turn_buoy", k as u32);
+        let at = vec2(TURN.x + dx, NORTH_BANK);
+        d.sprite("buoy", at + vec2(1.0, 2.0)).frame(2).blend(Blend::Darker);
+        d.sprite("buoy", at + vec2(0.0, bob)).frame(2).tag("turn_buoy", k as u32);
     }
     // The pilot's station: a post with its flag, at the quay's east end.
     let post = PILOT_STATION + vec2(10.0, -2.0);
-    d.rect(Rect::new(post.x, post.y - 16.0, 2.0, 16.0), pal::HULL_LIT).tag("pilot_station", 0);
-    d.rect(Rect::new(post.x + 2.0, post.y - 16.0, 4.0, 6.0), pal::HULL_LIT).tag("pilot_station", 0);
-    d.rect(Rect::new(post.x + 6.0, post.y - 16.0, 4.0, 6.0), pal::RED).tag("pilot_station", 0);
+    d.rect(Rect::new(post.x - 6.0, post.y - 1.0, 18.0, 4.0), pal::INK).blend(Blend::Darker);
+    d.sprite("pilot_hut", post + vec2(2.0, 0.0)).tag("pilot_station", 0);
+    let flag = post + vec2(10.0, -14.0);
+    d.rect(Rect::new(flag.x, flag.y - 10.0, 1.0, 10.0), pal::IRON_DARK).tag("pilot_station", 0);
+    let wave = (world.frame / 15 % 2) as f32;
+    d.rect(Rect::new(flag.x + 1.0, flag.y - 10.0, 3.0, 5.0 - wave), pal::HULL_LIT).tag("pilot_station", 0);
+    d.rect(Rect::new(flag.x + 4.0, flag.y - 10.0 + wave, 3.0, 5.0 - wave), pal::RED).tag("pilot_station", 0);
     // The tug's stair, cut into the quay's edge.
     for k in 0..3 {
         let y = QUAY_EDGE + 1.0 + k as f32 * 2.0;
@@ -57,15 +109,8 @@ pub fn tug(world: &World, d: &mut DrawList) {
     let tug = &world.terminal.tug;
     let p = tug.pos;
     let f = if tug.facing_left { -1.0 } else { 1.0 };
-    let hull = [p + vec2(-8.0 * f, -4.0), p + vec2(6.0 * f, -4.0), p + vec2(9.0 * f, 0.0), p + vec2(6.0 * f, 4.0), p + vec2(-8.0 * f, 4.0)];
-    let shadow: Vec<Vec2> = hull.iter().map(|v| *v + vec2(1.0, 2.0)).collect();
-    d.polygon(&shadow, pal::INK).blend(Blend::Darker);
-    d.polygon(&hull, pal::RED).tag("tug", 0);
-    // Its fender, a black rim round the bow, and the wheelhouse.
-    d.line(p + vec2(6.0 * f, -4.0), p + vec2(9.0 * f, 0.0), pal::INK).tag("tug", 0);
-    d.line(p + vec2(9.0 * f, 0.0), p + vec2(6.0 * f, 4.0), pal::INK).tag("tug", 0);
-    d.rect(Rect::centered(p + vec2(-2.0 * f, -2.0), 6.0, 5.0), pal::HULL_LIT).tag("tug", 0);
-    d.rect(Rect::centered(p + vec2(-2.0 * f, -4.0), 4.0, 1.0), pal::NIGHT).tag("tug", 0);
+    d.sprite("tug", p + vec2(1.0, 2.0)).flip_x(tug.facing_left).blend(Blend::Darker);
+    d.sprite("tug", p).flip_x(tug.facing_left).tag("tug", 0);
     if tug.speed() > 2.0 {
         let wiggle = (world.frame / 6 % 2) as f32;
         let stern = p + vec2(-9.0 * f, 0.0);

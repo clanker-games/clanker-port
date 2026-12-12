@@ -9,8 +9,8 @@ use crate::layout::terminal::{
     BAY_Y, CRANE_MAX, CRANE_MIN, GROUND, LANE_Y, ROWS, SLOT_PITCH, SLOT_X0, SLOTS, TROLLEY_MIN, slot,
 };
 use crate::layout::{PORT_W, QUAY_BOTTOM, QUAY_EDGE, TERMINAL_W};
-use crate::scene::pal;
-use crate::terminal::{self, Feeder, Phase, ROW_NAMES, Spot};
+use crate::scene::{self, pal};
+use crate::terminal::{self, Class, Feeder, Phase, ROW_NAMES, Spot};
 
 /// Where the crane's cab rides on its boom, and where its driver sits.
 pub const CAB_Y: f32 = 94.0;
@@ -22,26 +22,23 @@ pub const ROW_COLORS: [Color; 2] = [pal::SHALLOW, pal::GREEN];
 pub fn ground(world: &World, d: &mut DrawList) {
     let x0 = PORT_W;
     let w = TERMINAL_W - PORT_W;
-    d.noise(Rect::new(x0, 0.0, w, QUAY_EDGE), &[pal::DEEP, pal::WATER], 24, 7).octaves(2);
-    for i in 0..10u32 {
-        let row = 6.0 + (i * 19 % 88) as f32;
-        let span = w as u64 + 40;
-        let x = x0 + ((u64::from(i) * 61 + span * 4 - (world.frame * u64::from(3 + i % 3) / 12) % span) % span) as f32 - 20.0;
-        d.line(vec2(x, row), vec2(x + 6.0, row), if i % 3 == 0 { pal::FOAM } else { pal::SHALLOW });
-    }
-    d.rect(Rect::new(x0, QUAY_EDGE, w, QUAY_BOTTOM - QUAY_EDGE), pal::YARD_LIT);
-    d.rect(Rect::new(x0, QUAY_EDGE, w, 3.0), pal::HULL_LIT);
-    for i in 0..8u32 {
-        d.rect(Rect::new(x0 + 24.0 + i as f32 * 40.0, QUAY_EDGE - 2.0, 8.0, 4.0), pal::INK);
-    }
-    let yard = Rect::new(x0, QUAY_BOTTOM, w, CANVAS_H as f32 - QUAY_BOTTOM);
-    d.noise(yard, &[pal::YARD_DARK, pal::YARD, pal::YARD_LIT], 10, 19);
+    scene::water(world.frame, x0, TERMINAL_W, QUAY_EDGE, 19, d);
+    scene::lapping(world.frame, x0, TERMINAL_W, d);
+    scene::edge_tiles("apron", 3, x0, TERMINAL_W, 40.0, d);
+    scene::fenders(x0 + 24.0, TERMINAL_W, d);
+    scene::paving(x0, TERMINAL_W, QUAY_BOTTOM, d);
+    d.rect(Rect::new(x0, QUAY_BOTTOM, w, 1.0), pal::NIGHT);
     // The crane's rails, on the quay and beyond the lane.
     for y in [104.0, 144.0] {
-        d.line(vec2(CRANE_MIN - 14.0, y), vec2(CRANE_MAX + 14.0, y), pal::IRON_DARK).tag("rail", 0);
+        let rail = Rect::new(CRANE_MIN - 14.0, y - 1.0, CRANE_MAX - CRANE_MIN + 28.0, 3.0);
+        d.rect(rail, pal::INK).blend(Blend::Darker).tag("rail", 0);
+        d.line(vec2(rail.x, y), vec2(rail.right(), y), pal::YARD_LIT).tag("rail", 0);
     }
-    // The truck lane, dashed down its middle.
-    d.rect(Rect::new(x0 + 4.0, LANE_Y - 7.0, w - 8.0, 14.0), pal::YARD_DARK).tag("lane", 0);
+    // The truck lane, its asphalt dashed down the middle.
+    let lane = Rect::new(x0 + 4.0, LANE_Y - 7.0, w - 8.0, 14.0);
+    d.noise(lane, &[pal::IRON_DARK, pal::YARD_DARK], 3, 23).tag("lane", 0);
+    d.line(vec2(lane.x, lane.y), vec2(lane.right(), lane.y), pal::YARD).tag("lane", 0);
+    d.line(vec2(lane.x, lane.bottom() - 1.0), vec2(lane.right(), lane.bottom() - 1.0), pal::INK).tag("lane", 0);
     let mut x = x0 + 8.0;
     while x < TERMINAL_W - 8.0 {
         d.line(vec2(x, LANE_Y), vec2(x + 5.0, LANE_Y), pal::YARD_LIT);
@@ -57,11 +54,13 @@ pub fn ground(world: &World, d: &mut DrawList) {
             d.rect_outline(Rect::centered(at - vec2(0.0, 1.0), 20.0, 10.0), pal::YELLOW).tag("box_slot", (row * SLOTS + s) as u32);
         }
         let sign = vec2(SLOT_X0 - SLOT_PITCH + 2.0, *y - 4.0);
+        d.rect(Rect::new(sign.x - 1.0, sign.y, 11.0, 10.0), pal::INK).blend(Blend::Darker);
         d.rect(Rect::new(sign.x - 2.0, sign.y - 1.0, 11.0, 10.0), ROW_COLORS[row]).tag("row_sign", row as u32);
-        d.text(sign, ROW_NAMES[row], pal::INK);
+        d.rect_outline(Rect::new(sign.x - 2.0, sign.y - 1.0, 11.0, 10.0), pal::INK).tag("row_sign", row as u32);
+        d.text(sign + vec2(0.0, 0.0), ROW_NAMES[row], pal::HULL_LIT);
     }
     // The seam between the small quay and the berth.
-    d.rect(Rect::new(x0, QUAY_EDGE, 2.0, CANVAS_H as f32 - QUAY_EDGE), pal::NIGHT);
+    d.rect(Rect::new(x0, QUAY_EDGE, 2.0, QUAY_BOTTOM - QUAY_EDGE), pal::NIGHT);
 }
 
 /// The feeder in sight, if any: its hull and the boxes still in its bays.
@@ -73,36 +72,24 @@ pub fn feeders(world: &World, d: &mut DrawList) {
 
 fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
     let h = f.class.half();
-    // Its outline, bow at +x for a feeder (berthed bow out) and at -x for a
-    // Panamax (in bow first), in its own frame.
+    // Bow at +x for a feeder (berthed bow out), at -x for a Panamax (in bow
+    // first): the sprite, drawn bow to +x, is flipped for those.
     let sign = if f.class.big() { -1.0 } else { 1.0 };
-    let shape = [
-        vec2(-h.x, -h.y + 1.0),
-        vec2(h.x - 12.0, -h.y + 1.0),
-        vec2(h.x, 0.0),
-        vec2(h.x - 12.0, h.y),
-        vec2(-h.x + 6.0, h.y),
-    ];
-    let hull: Vec<Vec2> = shape.iter().map(|v| f.at(vec2(v.x * sign, v.y))).collect();
-    let shadow: Vec<Vec2> = hull.iter().map(|v| *v + vec2(2.0, 3.0)).collect();
-    d.polygon(&shadow, pal::INK).blend(Blend::Darker);
-    d.polygon(&hull, pal::NIGHT).tag("feeder", f.id);
-    let strip = |a: Vec2, b: Vec2, color, d: &mut DrawList| {
-        d.line(f.at(vec2(a.x * sign, a.y)), f.at(vec2(b.x * sign, b.y)), color).tag("feeder", f.id);
+    let (sprite, look) = match f.class {
+        Class::Feeder => ("feeder", 0),
+        Class::Panamax => ("panamax", 1),
+        Class::Neo => ("neo", 2),
     };
-    strip(vec2(-h.x + 6.0, h.y - 2.0), vec2(h.x - 14.0, h.y - 2.0), pal::RED, d);
-    strip(vec2(-h.x + 6.0, h.y - 3.0), vec2(h.x - 14.0, h.y - 3.0), pal::RED, d);
-    strip(vec2(-h.x + 2.0, -h.y + 1.0), vec2(h.x - 12.0, -h.y + 1.0), pal::HULL_LIT, d);
+    let big = f.class.big();
+    d.sprite(sprite, f.pos + vec2(2.0, 3.0)).flip_x(big).rotate(f.heading).blend(Blend::Darker);
+    d.sprite(sprite, f.pos).flip_x(big).rotate(f.heading).tag("feeder", f.id);
     // The bridge aft, raised: drawn up the screen from the deck.
     let aft = f.at(vec2(-(h.x - 12.0) * sign, -h.y + 2.0));
-    d.rect(Rect::new(aft.x - 9.0, aft.y - 18.0, 18.0, 20.0), pal::HULL_LIT).tag("bridge", f.id);
-    d.rect(Rect::new(aft.x - 7.0, aft.y - 15.0, 14.0, 3.0), pal::NIGHT).tag("bridge", f.id);
-    d.rect(Rect::new(aft.x - 3.0, aft.y - 25.0, 6.0, 7.0), pal::RED).tag("bridge", f.id);
+    d.sprite("bridge", aft).frame(look).tag("bridge", f.id);
     // Each bay's hatch, and its boxes stacked on it, the top one last.
     let lift = BAY_Y - crate::layout::terminal::BERTH.y - 2.0;
     for k in 0..f.bays.len() {
         let mid = f.at(vec2(f.bay_off(k), 0.0));
-        d.rect_outline(Rect::centered(mid, (f.class.pitch() - 2.0).min(24.0), 20.0), pal::IRON_DARK).tag("bay", k as u32);
         for (n, row) in f.bays[k].iter().enumerate() {
             let at = mid + vec2(0.0, lift - n as f32 * 3.0);
             let look = Look { row: usize::from(*row & 1), reefer: *row & terminal::REEFER != 0, damaged: false };
@@ -122,21 +109,15 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
 pub fn container(at: Vec2, look: Look, id: u32, d: &mut DrawList) {
     let Look { row, reefer, damaged } = look;
     let r = Rect::centered(at, 18.0, 8.0);
-    d.rect(Rect::new(r.x + 1.0, r.y + 2.0, r.w, r.h), pal::INK).blend(Blend::Darker);
-    d.rect(r, ROW_COLORS[row.min(1)]).tag("box", id);
-    let mut x = r.x + 3.0;
-    while x < r.right() - 1.0 {
-        d.line(vec2(x, r.y + 1.0), vec2(x, r.bottom() - 2.0), pal::INK).blend(Blend::Darker);
-        x += 3.0;
-    }
+    d.sprite("box", at + vec2(1.0, 2.0)).frame(row.min(1) as u32).blend(Blend::Darker);
+    d.sprite("box", at).frame(row.min(1) as u32).tag("box", id);
     if reefer {
         // The white machinery end of a refrigerated box.
-        d.rect(Rect::new(r.x, r.y, 5.0, r.h), pal::FOAM).tag("reefer", id);
-        d.rect(Rect::new(r.x + 1.0, r.y + 2.0, 3.0, 3.0), pal::IRON_DARK).tag("reefer", id);
+        d.sprite("reefer_end", vec2(r.x, r.y)).tag("reefer", id);
     }
-    d.text(vec2(r.right() - 8.0, r.y), ROW_NAMES[row.min(1)], pal::INK);
     if damaged {
         d.rect(Rect::new(r.x, r.y, 4.0, 4.0), pal::RED).tag("dent", id);
+        d.line(vec2(r.x + 1.0, r.y + 3.0), vec2(r.x + 3.0, r.y + 1.0), pal::INK).tag("dent", id);
     }
 }
 
@@ -207,16 +188,8 @@ pub fn tractor(world: &World, d: &mut DrawList) {
     let tr = &t.tractor;
     let p = tr.pos;
     let dir = if tr.facing_left { -1.0 } else { 1.0 };
-    d.rect(Rect::new(p.x - 12.0, p.y + 1.0, 26.0, 3.0), pal::INK).blend(Blend::Darker);
-    // The trailer's flat bed, then the cab at the front.
-    d.rect(Rect::new(p.x - 10.0, p.y - 3.0, 20.0, 5.0), pal::IRON_DARK).tag("tractor", 0);
-    let cab = p + vec2(dir * 14.0, 0.0);
-    d.rect(Rect::centered(cab - vec2(0.0, 4.0), 8.0, 10.0), pal::YELLOW).tag("tractor", 0);
-    d.rect(Rect::centered(cab - vec2(-dir, 7.0), 4.0, 3.0), pal::NIGHT).tag("tractor", 0);
-    for x in [-7.0, 7.0] {
-        d.circle(p + vec2(x, 2.0), 2.0, pal::INK).tag("tractor", 0);
-    }
-    d.circle(cab + vec2(0.0, 2.0), 2.0, pal::INK).tag("tractor", 0);
+    d.rect(Rect::centered(p + vec2(3.0 * dir + 1.0, 4.0), 30.0, 3.0), pal::INK).blend(Blend::Darker);
+    d.sprite("tractor", p).flip_x(tr.facing_left).tag("tractor", 0);
     if let Some(k) = t.on_trailer() {
         let b = &t.boxes[k];
         container(p - vec2(0.0, 5.0), Look::of(b), b.id, d);
@@ -230,32 +203,36 @@ pub fn crane(world: &World, d: &mut DrawList) {
     let t = &world.terminal;
     let c = &t.crane;
     let x = c.x;
-    // Legs and their sills on the two rails.
+    // Legs and their sills on the two rails, each with a shadow.
     for lx in [x - 12.0, x + 12.0] {
-        d.rect(Rect::new(lx - 2.0, 96.0, 4.0, 50.0), pal::RED).tag("crane", 0);
+        d.rect(Rect::new(lx + 1.0, 98.0, 6.0, 50.0), pal::INK).blend(Blend::Darker);
+    }
+    for lx in [x - 12.0, x + 12.0] {
+        d.sprite("crane_leg", vec2(lx, 96.0)).tag("crane", 0);
     }
     for y in [104.0, 144.0] {
-        d.rect(Rect::centered(vec2(x, y), 30.0, 3.0), pal::IRON_DARK).tag("crane", 0);
+        d.sprite("crane_sill", vec2(x, y)).tag("crane", 0);
     }
-    // The boom, out over the ship to the top of the water.
+    // The boom, out over the ship to the top of the water, its machinery
+    // house on the back end.
     let top = TROLLEY_MIN - 26.0;
-    d.rect(Rect::new(x - 5.0, top, 2.0, 150.0 - top), pal::RED).tag("boom", 0);
-    d.rect(Rect::new(x + 3.0, top, 2.0, 150.0 - top), pal::RED).tag("boom", 0);
-    let mut y = top + 4.0;
-    while y < 148.0 {
-        d.line(vec2(x - 3.0, y), vec2(x + 3.0, y + 6.0), pal::RED).tag("boom", 0);
+    d.rect(Rect::new(x - 3.0, top + 4.0, 12.0, 150.0 - top), pal::INK).blend(Blend::Darker);
+    let mut y = top;
+    while y < 150.0 {
+        d.sprite("boom", vec2(x, y)).tag("boom", 0);
         y += 12.0;
     }
+    d.sprite("boom_tip", vec2(x, top)).tag("boom", 0);
+    d.sprite("crane_house", vec2(x, 152.0)).tag("boom", 0);
     // The cab, under the boom over the quay's edge.
-    d.rect(Rect::centered(vec2(x + 8.0, CAB_Y), 8.0, 8.0), pal::HULL_LIT).tag("crane_cab", 0);
-    d.rect(Rect::centered(vec2(x + 8.0, CAB_Y + 1.0), 6.0, 3.0), pal::NIGHT).tag("crane_cab", 0);
+    d.sprite("crane_cab", vec2(x + 8.0, CAB_Y)).tag("crane_cab", 0);
     // The trolley, and the cables down to the spreader.
     let trolley = vec2(x, c.trolley);
     let at = c.spreader();
-    d.rect(Rect::centered(trolley, 12.0, 6.0), pal::YELLOW).tag("trolley", 0);
     for dx in [-4.0, 4.0] {
         d.line(trolley + vec2(dx, 0.0), at + vec2(dx, 0.0), pal::INK).tag("cable", 0);
     }
+    d.sprite("trolley", trolley).tag("trolley", 0);
     if let Some(k) = t.on_spreader() {
         let b = &t.boxes[k];
         container(at, Look::of(b), b.id, d);

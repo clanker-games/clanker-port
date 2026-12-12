@@ -30,6 +30,8 @@ pub mod pal {
     pub const ROPE: Color = Color::hex(0xd9c28f);
     pub const YELLOW: Color = Color::hex(0xe8c040);
     pub const GREEN: Color = Color::hex(0x4fb35a);
+    pub const GREEN_DARK: Color = Color::hex(0x2b6e4a);
+    pub const GREEN_LIT: Color = Color::hex(0x9ad66b);
     pub const IRON_DARK: Color = Color::hex(0x3a3f4a);
 }
 
@@ -60,7 +62,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
     if quay {
         quay_scene::coasters(world, d);
-        quay_scene::breakwater(d);
+        quay_scene::breakwater(world.frame, d);
         quay_scene::yard(world, d);
     }
     for (i, at) in BOLLARDS.iter().enumerate() {
@@ -115,78 +117,140 @@ fn tide_board(world: &World, d: &mut DrawList) {
 
 /// The chandler's shed in the yard and its three bins: ice, rope, provisions.
 fn shed(d: &mut DrawList) {
-    d.rect(Rect::new(SHED.x + 2.0, SHED.y + 2.0, SHED.w, SHED.h), pal::INK).blend(Blend::Darker);
-    d.rect(SHED, pal::PLANK_DARK).tag("shed", 0);
-    d.rect(Rect::new(SHED.x, SHED.y, SHED.w, 4.0), pal::RED).tag("shed", 0);
-    d.rect(Rect::new(SHED.x + 24.0, SHED.y + 8.0, 14.0, 14.0), pal::INK).tag("shed", 0);
+    d.rect(Rect::new(SHED.x + 3.0, SHED.y + 3.0, SHED.w, SHED.h), pal::INK).blend(Blend::Darker);
+    d.sprite("shed", vec2(SHED.x, SHED.y)).tag("shed", 0);
     for item in Item::ALL {
         let at = BINS[item.index()] - vec2(0.0, 5.0);
-        d.rect(Rect::centered(at, 12.0, 7.0), pal::IRON_DARK).tag("bin", item.index() as u32);
+        d.sprite("bin", at).tag("bin", item.index() as u32);
         draw_item(item, at - vec2(0.0, 1.0), d);
     }
 }
 
 /// One of the stores, as it sits in a bin or in the worker's arms.
 pub fn draw_item(item: Item, at: Vec2, d: &mut DrawList) {
-    match item {
-        Item::Ice => {
-            d.rect(Rect::centered(at, 7.0, 5.0), pal::FOAM).tag("item", 0);
-            d.line(at + vec2(-3.0, -2.0), at + vec2(-1.0, -2.0), pal::HULL_LIT).tag("item", 0);
-        }
-        Item::Rope => {
-            d.circle(at, 3.0, pal::ROPE).tag("item", 1);
-            d.circle(at, 1.0, pal::PLANK_DARK).tag("item", 1);
-        }
-        Item::Provisions => {
-            d.rect(Rect::centered(at, 7.0, 5.0), pal::PLANK_LIT).tag("item", 2);
-            d.line(at + vec2(-3.0, 0.0), at + vec2(3.0, 0.0), pal::PLANK_DARK).tag("item", 2);
-        }
+    let sprite = match item {
+        Item::Ice => "ice",
+        Item::Rope => "rope",
+        Item::Provisions => "provisions",
+    };
+    d.sprite(sprite, at).tag("item", item.index() as u32);
+}
+
+/// A number from a cell of the world, the same on every frame: which frame a
+/// tile shows, where a rock sits.
+pub fn hash(a: u32, b: u32) -> u32 {
+    let mut h = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA77) ^ 0x2545_F491;
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^= h >> 12;
+    h = h.wrapping_mul(0x297A_2D39);
+    h ^ (h >> 15)
+}
+
+/// Open water from `x0` to `x1` above `bottom`: its noise, then ripples that
+/// drift slowly left and rise and fade as they go.
+pub fn water(frame: u64, x0: f32, x1: f32, bottom: f32, seed: u32, d: &mut DrawList) {
+    let w = x1 - x0;
+    d.noise(Rect::new(x0, 0.0, w, bottom), &[pal::DEEP, pal::WATER], 24, seed).octaves(2);
+    let count = (w / 22.0) as u32;
+    for i in 0..count {
+        let k = hash(i, seed);
+        let row = 8.0 + (k % (bottom as u32 - 16).max(1)) as f32;
+        let speed = 2 + u64::from(k >> 8) % 3;
+        let span = w as u64 + 40;
+        let x = x0 + ((u64::from(k >> 4) + span * 4 - (frame * speed / 12) % span) % span) as f32 - 20.0;
+        let look = ((frame / 12 + u64::from(k >> 12)) % 4) as u32;
+        d.sprite("ripple", vec2(x, row)).frame(look);
     }
 }
 
-/// Water above the quay's edge, the planks of the quay, the yard below.
+/// The yard's paving from `x0` to `x1`, from `top` to the bottom of the canvas.
+pub fn paving(x0: f32, x1: f32, top: f32, d: &mut DrawList) {
+    let mut row = 0u32;
+    let mut y = top;
+    while y < CANVAS_H as f32 {
+        // Every other row sits half a slab along, as laid.
+        let mut x = x0 - if row % 2 == 1 { 16.0 } else { 0.0 };
+        while x < x1 {
+            let k = hash(x as u32 / 16, y as u32) % 20;
+            let frame = match k {
+                0..=10 => k % 2,
+                11..=13 => 2,
+                14..=16 => 3,
+                17 => 4,
+                _ => 5,
+            };
+            d.sprite("slab", vec2(x, y)).frame(frame);
+            x += 32.0;
+        }
+        y += 16.0;
+        row += 1;
+    }
+}
+
+/// A row of tiles along the quay's edge, each frame picked by its place.
+pub fn edge_tiles(sprite: &'static str, frames: u32, x0: f32, x1: f32, step: f32, d: &mut DrawList) {
+    let mut x = x0;
+    while x < x1 {
+        let frame = hash(x as u32, 7) % frames;
+        d.sprite(sprite, vec2(x, QUAY_EDGE)).frame(frame);
+        x += step;
+    }
+}
+
+/// Tyres hung along the quay's edge as fenders, every 40 pixels from `x0`.
+pub fn fenders(x0: f32, x1: f32, d: &mut DrawList) {
+    let mut x = x0;
+    while x < x1 {
+        d.sprite("fender", vec2(x, QUAY_EDGE - 1.0));
+        x += 40.0;
+    }
+}
+
+/// The edge of the water against a quay: the quay's face in shadow, and a
+/// line of lapping foam that comes and goes.
+pub fn lapping(frame: u64, x0: f32, x1: f32, d: &mut DrawList) {
+    d.rect(Rect::new(x0, QUAY_EDGE - 3.0, x1 - x0, 3.0), pal::INK).blend(Blend::Darker);
+    let mut x = x0;
+    let mut k = 0u32;
+    while x < x1 {
+        let on = (frame / 20 + u64::from(hash(k, 3) % 5)).is_multiple_of(3);
+        if on {
+            d.line(vec2(x, QUAY_EDGE - 1.0), vec2(x + 3.0 + (hash(k, 4) % 4) as f32, QUAY_EDGE - 1.0), pal::SHALLOW);
+        }
+        x += 9.0;
+        k += 1;
+    }
+}
+
+/// Water above the quay's edge, the planks of the quay, the yard below, and
+/// the odds and ends about it.
 fn ground(frame: u64, d: &mut DrawList) {
-    let water = Rect::new(0.0, 0.0, W, QUAY_EDGE);
-    d.noise(water, &[pal::DEEP, pal::WATER], 24, 7).octaves(2);
-    // Ripples that drift slowly left, the tide going out.
-    for i in 0..14u32 {
-        let row = 6.0 + (i * 13 % 88) as f32;
-        let speed = 4 + i % 3;
-        let span = W as u64 + 40;
-        let x = ((u64::from(i) * 47 + span * 4 - (frame * u64::from(speed) / 12) % span) % span) as f32 - 20.0;
-        let color = if i % 3 == 0 { pal::FOAM } else { pal::SHALLOW };
-        d.line(vec2(x, row), vec2(x + 6.0, row), color);
-    }
+    water(frame, 0.0, W, QUAY_EDGE, 7, d);
+    lapping(frame, 0.0, W, d);
+    edge_tiles("deck", 4, 0.0, W, 32.0, d);
+    fenders(14.0, W, d);
 
-    // The quay: a capping beam on its edge, then planks along it.
-    let quay = Rect::new(0.0, QUAY_EDGE, W, QUAY_BOTTOM - QUAY_EDGE);
-    d.rect(quay, pal::PLANK);
-    d.rect(Rect::new(0.0, QUAY_EDGE, W, 3.0), pal::PLANK_LIT);
-    let mut y = QUAY_EDGE + 7.0;
-    while y < QUAY_BOTTOM {
-        d.line(vec2(0.0, y), vec2(W, y), pal::PLANK_DARK);
-        y += 5.0;
-    }
-    for i in 0..12u32 {
-        let x = (i * 29 + (i % 3) * 7) as f32;
-        let row = QUAY_EDGE + 3.0 + ((i % 4) * 5) as f32;
-        d.line(vec2(x, row), vec2(x, row + 4.0), pal::PLANK_DARK);
-    }
-    // Rubber fenders hung on the edge.
-    for i in 0..8u32 {
-        let x = 14.0 + i as f32 * 40.0;
-        d.rect(Rect::new(x, QUAY_EDGE - 2.0, 7.0, 4.0), pal::INK);
-    }
-
-    // The yard.
-    let yard = Rect::new(0.0, QUAY_BOTTOM, W, CANVAS_H as f32 - QUAY_BOTTOM);
-    d.noise(yard, &[pal::YARD_DARK, pal::YARD, pal::YARD_LIT], 10, 11);
+    // The yard, paved, and a yellow safety line along the quay.
+    paving(0.0, W, QUAY_BOTTOM, d);
     d.rect(Rect::new(0.0, QUAY_BOTTOM, W, 1.0), pal::NIGHT);
-    // A yellow safety line along the quay.
     let mut x = 0.0;
     while x < W {
         d.rect(Rect::new(x, QUAY_BOTTOM + 4.0, 6.0, 1.0), pal::YELLOW);
         x += 10.0;
+    }
+    // Things about the yard: nets drying, drums, a crate, a lifebuoy and lamps.
+    for (sprite, frame, at) in [
+        ("nets", 0, vec2(20.0, 168.0)),
+        ("drum", 0, vec2(10.0, 152.0)),
+        ("drum", 1, vec2(18.0, 154.0)),
+        ("crate", 0, vec2(306.0, 166.0)),
+        ("lifebuoy", 0, vec2(309.0, 141.0)),
+        ("lamp", 0, vec2(102.0, 127.0)),
+        ("lamp", 0, vec2(218.0, 127.0)),
+    ] {
+        d.rect(Rect::new(at.x - 3.0, at.y - 1.0, 8.0, 2.0), pal::INK).blend(Blend::Darker);
+        d.sprite(sprite, at).frame(frame);
     }
 }
 

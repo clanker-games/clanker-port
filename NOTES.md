@@ -34,4 +34,6 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- New pixel art all round the port: wooden pier and shed, paved quays, rock breakwaters, a grassy headland with a lighthouse, proper hulls for every ship, a lattice crane, buoys, the tug and the yard tractor, all lit from the top left in one palette.
+
 ## Fixes
