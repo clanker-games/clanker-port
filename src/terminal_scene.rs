@@ -164,7 +164,23 @@ pub fn boxes(world: &World, d: &mut DrawList) {
             if b.reefer && matches!(b.spot, Spot::Yard { .. }) && !b.damaged {
                 power(world, b, at, d);
             }
+            if b.held() {
+                customs(world, b, at, d);
+            }
         }
+    }
+}
+
+/// A box customs holds: a red seal tape round it, and once someone is
+/// looking it over, how far they have got.
+fn customs(world: &World, b: &terminal::Boxed, at: Vec2, d: &mut DrawList) {
+    let r = Rect::centered(at, 18.0, 8.0);
+    d.rect_outline(Rect::new(r.x - 1.0, r.y - 1.0, r.w + 2.0, r.h + 2.0), pal::RED).tag("customs", b.id);
+    if b.looked > 0 {
+        let hold = crate::seconds(world.tuning.customs.hold).max(1) as f32;
+        let w = (18.0 * b.looked as f32 / hold).clamp(1.0, 18.0);
+        d.rect(Rect::new(r.x, r.y - 4.0, 18.0, 2.0), pal::NIGHT).tag("looked", b.id);
+        d.rect(Rect::new(r.x, r.y - 4.0, w, 2.0), pal::GREEN).tag("looked", b.id);
     }
 }
 

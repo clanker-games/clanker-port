@@ -81,6 +81,7 @@ tractor = [6, 18, 36]  # boxes set in their row undamaged
 pilot = [1, 3, 6]      # Panamaxes brought up the channel without touching
 tug = [1, 3, 6]        # Panamaxes pushed alongside without a hard hit
 reefer = [4, 12, 24]   # reefers plugged in before they warmed
+customs = [3, 10, 20]  # flagged boxes inspected and cleared
 
 [crew]
 care_min = 0.55        # the least careful hand on offer
@@ -140,7 +141,6 @@ jitter = 20.0          # seconds either way
 speed = 20.0           # pixels per second, coming in and going out
 per_bay_min = 1        # boxes in each of its six bays
 per_bay_max = 2
-reefer_chance = 0.0    # the share of boxes that are reefers (from the reefer job)
 fee = 900              # dollars when it leaves
 box_price = 70         # dollars for each box that reaches its row in the yard
 
@@ -216,3 +216,9 @@ grace = 45.0           # seconds a reefer may stand in the yard unplugged
 bonus = 40             # paid on top of the box when plugged in time
 spoil_cost = 150       # taken off when its cargo spoils
 reach = 10.0           # how near its slot to stand to plug it in
+
+[customs]
+share = 0.15           # of a Panamax's boxes, flagged for inspection
+hold = 2.0             # seconds of holding Z beside the box
+fee = 30               # paid for each box cleared
+reach = 10.0           # how near its slot to stand to inspect it

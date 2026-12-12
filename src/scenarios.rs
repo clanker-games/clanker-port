@@ -25,7 +25,7 @@ use crate::terminal::{Boxed, Class, Feeder, Phase as FeederPhase, Spot as BoxSpo
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 27] = [
+pub const NAMES: [&str; 28] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -53,6 +53,7 @@ pub const NAMES: [&str; 27] = [
     "turning",
     "deep_crew",
     "reefer",
+    "customs",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -307,6 +308,17 @@ pub fn build(world: &mut World, name: &str) {
             world.terminal.boxes.push(b);
             world.worker.pos = crate::layout::terminal::slot(0, 4) + vec2(-30.0, -24.0);
         }
+        // Off a Panamax: a box customs has flagged in row B, you beside it.
+        "customs" => {
+            open_basin(world);
+            world.quay.due.clear();
+            world.terminal.due.clear();
+            world.terminal.big_due.clear();
+            let id = world.ids.next_id();
+            let b = Boxed::new(id, BoxSpot::Yard { row: 1, slot: 6, left: seconds(30.0) }, 1 + crate::terminal::FLAGGED);
+            world.terminal.boxes.push(b);
+            world.worker.pos = crate::layout::terminal::slot(1, 6) + vec2(-4.0, -8.0);
+        }
         other => panic!("no scenario named {other:?}: the starts are \"pier\" and {NAMES:?}"),
     }
     let empty = matches!(
@@ -330,6 +342,7 @@ pub fn build(world: &mut World, name: &str) {
             | "turning"
             | "deep_crew"
             | "reefer"
+            | "customs"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

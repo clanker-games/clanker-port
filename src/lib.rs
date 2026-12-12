@@ -167,6 +167,7 @@ pub struct MasteryTuning {
     pub pilot: [u32; 3],
     pub tug: [u32; 3],
     pub reefer: [u32; 3],
+    pub customs: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -229,7 +230,6 @@ pub struct FeederTuning {
     pub speed: f32,
     pub per_bay_min: u32,
     pub per_bay_max: u32,
-    pub reefer_chance: f32,
     pub fee: i64,
     pub box_price: i64,
 }
@@ -293,6 +293,19 @@ pub struct PilotTuning {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct CustomsTuning {
+    /// The share of a Panamax's boxes customs wants to see.
+    pub share: f32,
+    /// Seconds of holding Z beside a box to inspect it.
+    pub hold: f32,
+    /// Paid by the shipping line for each box cleared.
+    pub fee: i64,
+    /// How near its slot to stand to inspect it.
+    pub reach: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ReeferTuning {
     /// The share of a ship's boxes that come as reefers, once the yard has power.
     pub share: f32,
@@ -349,6 +362,7 @@ pub struct Tuning {
     pub pilot: PilotTuning,
     pub tug: TugTuning,
     pub reefer: ReeferTuning,
+    pub customs: CustomsTuning,
 }
 
 impl Default for Tuning {
@@ -443,6 +457,8 @@ pub enum Event {
     ReeferPlugged { container: u32 },
     /// A reefer stood unplugged too long and its cargo spoiled.
     ReeferSpoiled { container: u32, cost: i64 },
+    /// Customs cleared a box it had flagged.
+    CustomsCleared { container: u32 },
 }
 
 /// What the game keeps between launches: the day to play next, the money and
@@ -844,6 +860,18 @@ impl World {
                 events,
             );
         }
+        if !used && self.port.panamax() {
+            used = terminal::inspect(
+                worker,
+                &mut self.terminal,
+                input.a,
+                &mut self.ledger,
+                &mut self.mastery,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+        }
         if !used && self.port.terminal_open() {
             used = terminal::mount(worker, &self.terminal, crane_taken, tractor_taken, newly.a, &self.tuning, events);
         }
@@ -1026,6 +1054,7 @@ impl World {
                 Event::QuayHit { cost, .. } => Some(format!("Hit the quay hard! -${cost}")),
                 Event::ReeferPlugged { .. } => Some(format!("Reefer on power. +${}", self.tuning.reefer.bonus)),
                 Event::ReeferSpoiled { cost, .. } => Some(format!("A reefer spoiled! -${cost}")),
+                Event::CustomsCleared { .. } => Some(format!("Cleared by customs. +${}", self.tuning.customs.fee)),
                 _ => continue,
             };
         }

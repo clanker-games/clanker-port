@@ -6,6 +6,7 @@
 # Things set down or knocked: wood and metal.
 bollard = { preset = "knock", pitch = 0.75, stretch = 1.2, energy = -32.0 }
 step_on = { preset = "knock", pitch = 1.3, energy = -36.0 }
+stamp = { preset = "knock", pitch = 0.6, stretch = 0.8, energy = -30.0 }
 crate_down = { preset = "thud", pitch = 1.2, energy = -32.0 }
 pallet_down = { preset = "thud", energy = -29.0 }
 box_down = { preset = "thud", pitch = 0.8, stretch = 1.4, energy = -27.0 }

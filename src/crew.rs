@@ -13,12 +13,12 @@ use crate::worker::Worker;
 use crate::{Tuning, seconds};
 
 /// First names on offer, five for each job so two hires never share one.
-pub const NAMES: [&str; 50] = [
+pub const NAMES: [&str; 55] = [
     "Ana", "Bram", "Cleo", "Dov", "Esme", "Finn", "Gus", "Hana", "Ivo", "Jude", "Kit", "Lev", "Mo",
     "Nell", "Otto", "Pia", "Quin", "Rosa", "Sol", "Tam", "Uma", "Vic", "Wren", "Yan", "Zed",
     "Abe", "Bea", "Cy", "Dot", "Eli", "Fay", "Gil", "Ida", "Jo", "Kai",
     "Lu", "Max", "Noa", "Oli", "Pip", "Ray", "Sam", "Tess", "Vin", "Zoe",
-    "Ari", "Bo", "Cass", "Dex", "Edi",
+    "Ari", "Bo", "Cass", "Dex", "Edi", "Gem", "Hal", "Ines", "Jem", "Kip",
 ];
 
 /// A person hired for a job, as the save keeps them.
@@ -65,6 +65,7 @@ pub fn home(job: Job) -> Vec2 {
         Job::Pilot => crate::layout::deep::PILOT_STATION + vec2(-10.0, 6.0),
         Job::Tug => crate::layout::deep::TUG_STAIR + vec2(12.0, 4.0),
         Job::Reefer => crate::layout::terminal::slot(0, 5) + vec2(0.0, -12.0),
+        Job::Customs => crate::layout::terminal::slot(0, 9) + vec2(0.0, -12.0),
     }
 }
 

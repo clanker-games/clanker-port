@@ -29,10 +29,11 @@ pub enum Job {
     Pilot,
     Tug,
     Reefer,
+    Customs,
 }
 
 impl Job {
-    pub const ALL: [Job; 10] = [
+    pub const ALL: [Job; 11] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -43,10 +44,11 @@ impl Job {
         Job::Pilot,
         Job::Tug,
         Job::Reefer,
+        Job::Customs,
     ];
 
     /// With the deep basin and no reefer points.
-    pub const DEEP: [Job; 9] = [
+    pub const DEEP: [Job; 10] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -56,6 +58,7 @@ impl Job {
         Job::Tractor,
         Job::Pilot,
         Job::Tug,
+        Job::Customs,
     ];
 
     /// The container berth's, with reefer points and no deep basin.
@@ -81,6 +84,7 @@ impl Job {
             Job::Pilot => 7,
             Job::Tug => 8,
             Job::Reefer => 9,
+            Job::Customs => 10,
         }
     }
 
@@ -91,7 +95,7 @@ impl Job {
 
     /// Work at the container berth.
     pub fn at_terminal(self) -> bool {
-        matches!(self, Job::Crane | Job::Tractor | Job::Reefer)
+        matches!(self, Job::Crane | Job::Tractor | Job::Reefer | Job::Customs)
     }
 
     /// Work on the water, bringing a Panamax in.
@@ -112,6 +116,7 @@ impl Job {
             Job::Pilot => "Pilot",
             Job::Tug => "Tug",
             Job::Reefer => "Reefer",
+            Job::Customs => "Customs",
         }
     }
 
@@ -128,6 +133,7 @@ impl Job {
             Job::Pilot => "Pilot",
             Job::Tug => "Tug skipper",
             Job::Reefer => "Reefer tech",
+            Job::Customs => "Inspector",
         }
     }
 
@@ -144,6 +150,7 @@ impl Job {
             Job::Pilot => tuning.mastery.pilot,
             Job::Tug => tuning.mastery.tug,
             Job::Reefer => tuning.mastery.reefer,
+            Job::Customs => tuning.mastery.customs,
         }
     }
 }

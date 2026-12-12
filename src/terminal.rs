@@ -227,10 +227,20 @@ pub struct Boxed {
     pub plugged: bool,
     #[serde(default)]
     pub warm: u32,
+    /// Customs wants to see it before its truck takes it; `looked` counts
+    /// the steps someone has held Z beside it.
+    #[serde(default)]
+    pub flagged: bool,
+    #[serde(default)]
+    pub looked: u32,
+    #[serde(default)]
+    pub cleared: bool,
 }
 
-/// A box in a ship's bay is its row, and `REEFER` added for a reefer.
+/// A box in a ship's bay is its row, with `REEFER` added for a reefer and
+/// `FLAGGED` for one customs wants to see.
 pub const REEFER: u8 = 2;
+pub const FLAGGED: u8 = 4;
 
 impl Boxed {
     /// A box just lifted from a bay.
@@ -243,7 +253,15 @@ impl Boxed {
             reefer: bay_box & REEFER != 0,
             plugged: false,
             warm: 0,
+            flagged: bay_box & FLAGGED != 0,
+            looked: 0,
+            cleared: false,
         }
+    }
+
+    /// A flagged box in the yard that customs has not cleared.
+    pub fn held(&self) -> bool {
+        self.flagged && !self.cleared && matches!(self.spot, Spot::Yard { .. })
     }
 
     /// A reefer standing in the yard with no power.
@@ -412,7 +430,7 @@ impl Terminal {
     pub fn idle(&self) -> bool {
         self.feeders.is_empty()
             && self.boxes.iter().all(|b| matches!(b.spot, Spot::Yard { .. }))
-            && !self.boxes.iter().any(Boxed::needs_power)
+            && !self.boxes.iter().any(|b| b.needs_power() || b.held())
     }
 
     /// Where the spreader can pick from now: the top box of the feeder's bay
@@ -546,6 +564,38 @@ pub fn plug(
     true
 }
 
+/// Inspects the flagged box beside an empty-handed worker who holds `a`:
+/// once held long enough it is cleared, its fee paid.
+#[allow(clippy::too_many_arguments)]
+pub fn inspect(
+    worker: &Worker,
+    terminal: &mut Terminal,
+    a: bool,
+    ledger: &mut Ledger,
+    mastery: &mut Mastery,
+    stats: &mut DayStats,
+    tuning: &Tuning,
+    events: &mut Vec<Event>,
+) -> bool {
+    if !a || worker.hands != Hands::Empty {
+        return false;
+    }
+    let Some(b) = terminal.boxes.iter_mut().find(|b| b.held() && worker.near(box_spot(b), tuning.customs.reach))
+    else {
+        return false;
+    };
+    b.looked += 1;
+    if b.looked >= seconds(tuning.customs.hold) {
+        b.cleared = true;
+        let fee = tuning.customs.fee;
+        ledger.money += fee;
+        stats.earned += fee;
+        mastery.credit(Job::Customs, 1, tuning, events);
+        events.push(Event::CustomsCleared { container: b.id });
+    }
+    true
+}
+
 /// Where a box in the yard stands.
 fn box_spot(b: &Boxed) -> Vec2 {
     match b.spot {
@@ -618,6 +668,14 @@ fn arrive(terminal: &mut Terminal, ids: &mut Ids, class: Class, tuning: &Tuning,
             }
         }
     }
+    // Ships from far ports carry boxes customs wants to see.
+    if class == Class::Panamax {
+        for b in bays.iter_mut().flatten() {
+            if rng.range_f32(0.0, 1.0) < tuning.customs.share {
+                *b += FLAGGED;
+            }
+        }
+    }
     let id = ids.next_id();
     match class {
         Class::Feeder => {
@@ -644,10 +702,11 @@ fn swing(crane: &mut Crane, tuning: &Tuning) {
 }
 
 /// Trucks take the boxes whose time in the yard is up. A reefer's truck
-/// waits until it is on power, or its cargo has spoiled.
+/// waits until it is on power, or its cargo has spoiled, and a flagged
+/// box's until customs has cleared it.
 pub fn trucks(boxes: &mut Vec<Boxed>, events: &mut Vec<Event>) {
     for b in boxes.iter_mut() {
-        if b.needs_power() {
+        if b.needs_power() || b.held() {
             continue;
         }
         if let Spot::Yard { row, slot, left } = b.spot {

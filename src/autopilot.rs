@@ -427,6 +427,14 @@ fn terminal_work(
     {
         return Some(arrive(worker.pos, at, tuning.reefer.reach - 2.0, press));
     }
+    if jobs.contains(&Job::Customs)
+        && let Some(at) = held(world)
+        && !nearer(others, worker, Job::Customs, at)
+    {
+        // Inspecting is a hold, not a press.
+        let hold = |towards: Input| Input { a: true, ..towards };
+        return Some(arrive(worker.pos, at, tuning.customs.reach - 2.0, hold));
+    }
     let taken = |hands: Hands| world.workers().iter().any(|w| w.hands == hands);
     let room = t.free_ground_near(t.crane.x).is_some();
     let aboard = t.alongside().is_some_and(|f| f.left() > 0) || t.on_spreader().is_some();
@@ -479,8 +487,9 @@ fn crane_work(world: &World, prev_a: bool, leave: bool) -> Input {
         }),
     };
     let still = c.vx.abs() < 1.0 && c.tv.abs() < 1.0 && c.hoist == 0;
-    // With no reefer tech on, you climb down to plug one in between lifts.
-    if leave && still && t.on_spreader().is_none() && unplugged(world).is_some() && !reefer_hand(world) {
+    // With no hand of its own in the yard, you climb down between lifts to
+    // plug in a reefer or inspect a box.
+    if leave && still && t.on_spreader().is_none() && yard_calls(world) {
         return Input { b: true, ..Input::NONE };
     }
     let Some(target) = target else {
@@ -538,7 +547,7 @@ fn tractor_work(world: &World, prev_a: bool, leave: bool, home: Vec2) -> Input {
         }
         return steer_body(tr.pos, tr.vel, at, 40.0);
     }
-    if leave && tr.speed() <= tuning.tractor.slow && unplugged(world).is_some() && !reefer_hand(world) {
+    if leave && tr.speed() <= tuning.tractor.slow && yard_calls(world) {
         return Input { b: true, ..Input::NONE };
     }
     let ground = (0..GROUND.len())
@@ -577,9 +586,30 @@ fn unplugged(world: &World) -> Option<Vec2> {
         })
 }
 
-/// Whether a reefer tech is on today.
-fn reefer_hand(world: &World) -> bool {
-    world.hires.iter().any(|hire| hire.hand.job == Job::Reefer)
+/// Where the flagged box customs has looked at least stands, if one waits.
+fn held(world: &World) -> Option<Vec2> {
+    world
+        .terminal
+        .boxes
+        .iter()
+        .filter(|b| b.held())
+        .max_by_key(|b| b.looked)
+        .and_then(|b| match b.spot {
+            terminal::Spot::Yard { row, slot: s, .. } => Some(slot(row, s)),
+            _ => None,
+        })
+}
+
+/// Whether a job is on today.
+fn hand_for(world: &World, job: Job) -> bool {
+    world.hires.iter().any(|hire| hire.hand.job == job)
+}
+
+/// Whether the yard wants you, with no hand of its own: a reefer to plug in
+/// or a box to inspect. You climb down from the crane or the tractor for it.
+fn yard_calls(world: &World) -> bool {
+    (unplugged(world).is_some() && !hand_for(world, Job::Reefer))
+        || (held(world).is_some() && !hand_for(world, Job::Customs))
 }
 
 /// The linesman's next move, if a line wants one: catch, pick up, call for,

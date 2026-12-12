@@ -41,6 +41,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::BankTouched { .. } | Event::QuayHit { .. } => "scrape",
         Event::ReeferPlugged { .. } => "lock_on",
         Event::ReeferSpoiled { .. } => "gave_up",
+        Event::CustomsCleared { .. } => "stamp",
         _ => return None,
     })
 }

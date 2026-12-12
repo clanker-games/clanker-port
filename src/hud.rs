@@ -274,6 +274,10 @@ fn terminal_hint(world: &World) -> String {
             {
                 return "Z: plug in the reefer.".to_string();
             }
+            let held: Vec<_> = t.boxes.iter().filter(|b| b.held()).collect();
+            if w.hands == Hands::Empty && held.iter().any(|b| w.near(terminal::box_at(t, b), tuning.customs.reach)) {
+                return "Hold Z to inspect it for customs.".to_string();
+            }
             if w.near(c.ladder(), tuning.crane.mount_reach) {
                 return "Z: climb up to the crane.".to_string();
             }
@@ -282,6 +286,9 @@ fn terminal_hint(world: &World) -> String {
             }
             if !reefers.is_empty() {
                 return "A reefer in the yard needs power.".to_string();
+            }
+            if !held.is_empty() {
+                return "Customs wants a box looked at.".to_string();
             }
             if (0..GROUND.len()).any(|g| t.on_ground(g).is_some()) {
                 return "Boxes are down. Get the tractor.".to_string();
@@ -429,8 +436,15 @@ fn summary(world: &World, d: &mut DrawList) {
     // With the container berth there are seven jobs to list, so the day's
     // figures fold into fewer rows.
     let big = world.port.terminal_open();
-    let ten = world.port.jobs().len() > 9;
-    let mut rows = if ten {
+    let jobs = world.port.jobs().len();
+    let ten = jobs > 9;
+    let mut rows = if jobs > 10 {
+        // Eleven jobs: the pallets and boxes are on the board's day tab.
+        vec![
+            ("Boats served, lost", format!("{}, {}", s.served, s.lost)),
+            ("Earned, wages", format!("${}, -${}", s.earned, s.wages)),
+        ]
+    } else if ten {
         // Ten jobs: earnings and wages share a row too.
         vec![
             ("Boats served, lost", format!("{}, {}", s.served, s.lost)),
