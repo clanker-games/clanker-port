@@ -18,6 +18,7 @@ use crate::port::{Build, Project};
 use crate::quay::Phase as CoasterPhase;
 use crate::scene::pal;
 use crate::seconds;
+use crate::terminal::Phase as FeederPhase;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -225,12 +226,20 @@ fn ships(world: &World) -> Vec<Row> {
         let (label, act) = waiting_button(waiting, first_coaster == Some(c.id), true, c.id);
         out.push(Row { cells: row("Coaster", &c.name, state, tone), label, act, detail });
     }
-    let mut due: Vec<(u32, bool)> = world.day.schedule.iter().map(|at| (*at, false)).collect();
-    due.extend(world.quay.due.iter().map(|at| (*at, true)));
+    for f in &world.terminal.feeders {
+        let (state, tone, detail) = match f.phase {
+            FeederPhase::Arriving => ("Coming in".to_string(), pal::HULL_LIT, "On its way alongside.".to_string()),
+            FeederPhase::Alongside => ("Alongside".to_string(), pal::GREEN, format!("{} boxes aboard.", f.left())),
+            FeederPhase::Departing => ("Leaving".to_string(), pal::HULL_LIT, "It paid as it left.".to_string()),
+        };
+        out.push(Row { cells: row("Feeder", &f.name, state, tone), label: String::new(), act: None, detail });
+    }
+    let mut due: Vec<(u32, &str)> = world.day.schedule.iter().map(|at| (*at, "Boat")).collect();
+    due.extend(world.quay.due.iter().map(|at| (*at, "Coaster")));
+    due.extend(world.terminal.due.iter().map(|at| (*at, "Feeder")));
     due.sort();
-    for (at, coaster) in due {
+    for (at, kind) in due {
         let time = day::time_at(at, tuning);
-        let kind = if coaster { "Coaster" } else { "Boat" };
         out.push(Row {
             cells: row(kind, "-", format!("Due {time}"), pal::YARD_LIT),
             label: String::new(),
@@ -239,7 +248,13 @@ fn ships(world: &World) -> Vec<Row> {
         });
     }
     for gone in &world.day.stats.log {
-        let kind = if gone.coaster { "Coaster" } else { "Boat" };
+        let kind = if gone.feeder {
+            "Feeder"
+        } else if gone.coaster {
+            "Coaster"
+        } else {
+            "Boat"
+        };
         let (state, tone, detail) = match gone.paid {
             Some(amount) => (format!("Paid ${amount}"), pal::GREEN, format!("It paid ${amount}.")),
             None => ("Gave up".to_string(), pal::RED, "It gave up waiting.".to_string()),

@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 use crate::day::{Day, DayStats, Logged};
 use crate::economy::{Bill, Ledger};
 use crate::forklift::{self, Forklift, Pallet, Spot};
-use crate::layout::{BERTHS, LASH_FROM, LASH_TO, LOCKS, PORT_W};
+use crate::layout::{BERTHS, LASH_FROM, LASH_TO, LOCKS, QUAY_END};
 use crate::mastery::{Job, Mastery};
 use crate::port::Port;
 use crate::worker::{Hands, Worker};
@@ -28,7 +28,7 @@ pub const NAMES: [&str; 8] =
 pub const BERTH: usize = 1;
 
 /// A coaster comes in from, and leaves to, past the right edge of the port.
-pub const OFFSHORE_X: f32 = PORT_W + 90.0;
+pub const EXIT: Vec2 = Vec2 { x: QUAY_END + 30.0, y: -40.0 };
 
 /// A coaster leaving is clear of the berth, and the next may come in, this far
 /// past it.
@@ -129,7 +129,7 @@ impl Quay {
         let at = BERTHS[BERTH].at;
         !self.coasters.iter().any(|c| match c.phase {
             Phase::Arriving | Phase::Unlashing | Phase::Unloading => true,
-            Phase::Departing => c.pos.x < at.x + CLEAR,
+            Phase::Departing => c.pos.distance(at) < CLEAR,
             Phase::Waiting => false,
         })
     }
@@ -172,12 +172,11 @@ fn arrive(quay: &mut Quay, ids: &mut Ids, tuning: &Tuning, events: &mut Vec<Even
     let name = NAMES[quay.rng.index(NAMES.len())].to_string();
     let lo = c.pallets_min as i32;
     let cargo = quay.rng.range_i32(lo, (c.pallets_max as i32 + 1).max(lo + 1)) as u32;
-    let at = BERTHS[BERTH].at;
     let queue = quay.coasters.iter().any(|c| c.phase == Phase::Waiting);
     let mut coaster = Coaster {
         id: ids.next_id(),
         name,
-        pos: vec2(OFFSHORE_X, at.y),
+        pos: EXIT,
         phase: Phase::Arriving,
         locks: [Lock::default(); 4],
         cargo,
@@ -191,7 +190,6 @@ fn arrive(quay: &mut Quay, ids: &mut Ids, tuning: &Tuning, events: &mut Vec<Even
         events.push(Event::CoasterArriving { coaster: coaster.id });
     } else {
         coaster.phase = Phase::Waiting;
-        coaster.pos.y = BERTHS[BERTH].anchorage.y;
         events.push(Event::CoasterWaiting { coaster: coaster.id });
     }
     quay.coasters.push(coaster);
@@ -281,8 +279,10 @@ pub fn step(
                 }
             }
             Phase::Departing => {
-                let out = (c.pos.x - berth.at.x).max(0.0);
-                c.pos.x += (5.0 + out * 1.2).min(top) * DT;
+                let out = c.pos.distance(berth.at);
+                let speed = (5.0 + out * 1.2).min(top) * DT;
+                let to = EXIT - c.pos;
+                c.pos += if to.length() <= speed { to } else { to.normalized() * speed };
             }
         }
     }
@@ -295,10 +295,10 @@ pub fn step(
 
     let mut k = 0;
     while k < quay.coasters.len() {
-        if quay.coasters[k].phase == Phase::Departing && quay.coasters[k].pos.x >= OFFSHORE_X {
+        if quay.coasters[k].phase == Phase::Departing && quay.coasters[k].pos.distance(EXIT) < 1.0 {
             let gone = quay.coasters.remove(k);
             let paid = gone.served.then(|| bill(&gone, tuning).total);
-            day.stats.log.push(Logged { name: gone.name.clone(), coaster: true, paid });
+            day.stats.log.push(Logged { name: gone.name.clone(), coaster: true, feeder: false, paid });
             if gone.served {
                 let bill = bill(&gone, tuning);
                 events.push(Event::Paid { boat: gone.id, amount: bill.total });

@@ -4,7 +4,7 @@
 # src/scenarios.rs: "lines_waiting", "moored", "fueled", "stores_order",
 # "taut", "two_waiting", "closing", "summary", "hiring", "hired", "careless",
 # "building", "quay", "coaster_lashing", "coaster_unloading", "forklift",
-# "port_crew", "board".
+# "port_crew", "board", "berth", "feeder", "crane_load", "berth_crew".
 start = "pier"
 bg_color = "#202838"
 
@@ -74,7 +74,9 @@ lines = [10, 30, 60]   # clean lines for mastery 1, 2 and 3
 fuel = [5, 14, 28]     # clean fills
 stores = [5, 14, 28]   # stores handed up with no wrong item
 lashing = [8, 24, 48]  # twistlocks freed with no miss
-forklift = [8, 24, 48] # pallets set down gently in the yard
+forklift = [8, 24, 48]
+crane = [8, 24, 48]    # boxes set down with the load still
+tractor = [6, 18, 36]  # boxes set in their row undamaged
 
 [crew]
 care_min = 0.55        # the least careful hand on offer
@@ -90,6 +92,10 @@ quay_cost = 2500       # dollars for the small quay, right of the pier
 quay_days = 2          # mornings until it is open
 dredge_cost = 1500     # dollars to dredge the quay's berth to 5 m
 dredge_days = 1
+berth_cost = 6000      # the container berth: its quay, crane, lane, yard and tractor
+berth_days = 3
+deep_cost = 4000       # dredging the container berth to 9 m, after the berth is bought
+deep_days = 2
 
 [coaster]
 per_day = 2            # coasters due a day, once the quay is open and dredged
@@ -118,3 +124,39 @@ reach = 7.0            # how near the forks must be to the pallet or slot
 mount_reach = 14.0     # how near the forklift you must stand to climb on
 damage_cost = 80       # dollars off for a damaged pallet
 truck_seconds = 25.0   # a truck takes a pallet from the yard this long after
+
+[feeder]
+per_day = 1            # feeders a day once the container berth is open and dredged
+first_at = 0.15        # the share of the day the first is due, give or take
+jitter = 20.0          # seconds either way
+speed = 20.0           # pixels per second, coming in and going out
+per_bay_min = 1        # boxes in each of its six bays
+per_bay_max = 2
+reefer_chance = 0.0    # the share of boxes that are reefers (from the reefer job)
+fee = 900              # dollars when it leaves
+box_price = 70         # dollars for each box that reaches its row in the yard
+
+[crane]
+gantry_accel = 40.0    # the crane along its rails, pixels per second per second
+gantry_top = 24.0
+gantry_drag = 3.0      # the share of speed lost each second when let go
+trolley_accel = 90.0   # the trolley out over the ship and in over the lane
+trolley_top = 45.0
+trolley_drag = 3.0
+period = 2.2           # seconds for the box to swing back and forth
+damp = 0.9             # how fast a swing dies away by itself
+swing_ok = 3.0         # pixels: pick up or set down with the box swinging more and it lands hard
+reach = 6.0            # how near the crane must be to a bay, truck or ground spot, along the quay
+hook = 5.0             # how near the spreader must be to the hold or the lane, across
+hoist_seconds = 0.6    # the hoist going down and up, the crane held still
+mount_reach = 14.0     # how near the ladder you must stand to climb up
+damage_cost = 120      # dollars off for a box landed hard
+
+[tractor]
+accel = 90.0           # pixels per second per second, under the arrows
+drag = 2.0
+top = 60.0
+slow = 6.0             # the fastest it may be going to take or leave a box
+reach = 6.0            # how near a box, the crane or a slot it must be
+mount_reach = 14.0
+truck_seconds = 30.0   # a road truck takes a box from the yard this long after

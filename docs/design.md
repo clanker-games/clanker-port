@@ -170,3 +170,10 @@ See docs/plan.md for the status. In short:
 | When does a hand hired during the day start? (M5) | The next morning; one let go works out the day. Wages are for the day worked |
 | What can the harbor master do on the ships tab? (M5) | Call a waiting ship in next; assigning ships to berths waits for a second berth of the same kind (M6) |
 | Is the board mouse only? (M5) | Mouse or keys: arrows, Z and X work every button too, so the game stays playable on a pad |
+| How often do feeders come? (M6) | One a day once dredged to 9 m, at about 15% into the day; more berths or cranes can raise it later |
+| Do feeders load boxes for the trip out? (M6) | Not yet: unload only, as with coasters |
+| How is the yard planned? (M6) | Two rows, A and B, each box marked for one; stacking by weight and departure order waits for the straddle carrier |
+| What does the swing cost? (M6) | A pick is refused until the swing is small; a box set down swinging is damaged ($120 off its $70), never dropped |
+| Where does the crane put boxes with no tractor under it? (M6) | On ten spots along the lane; the tractor takes them from there. Boxes left on the lane at day's end are lost and unpaid |
+| What if a feeder isn't finished by overtime? (M6) | It leaves and pays its fee in proportion to the boxes taken off |
+| When do the reefer tech and the tug come? (M6) | Moved to M7 with the bigger ships; feeders berth by themselves for now |

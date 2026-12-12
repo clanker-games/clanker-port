@@ -2,11 +2,11 @@
 
 ## Status (2026-12-12)
 
-M5 is done and tested headless: 102 tests pass and `cargo lint` is clean. `cargo sim run --input "$(cat out/board.script)" --sheet every:60 --frames 900` (after `cargo test` writes the script) opens the port board ten seconds into a day, clicks through its tabs with the mouse and closes it. M1 to M5 are on `main` in msholmesdev/clanker-port.
+M6 is done and tested headless: 113 tests pass and `cargo lint` is clean. `cargo sim run --set start=feeder` opens with a feeder alongside and you in the crane; `cargo sim run --input "$(cat out/berth.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you build nothing, walk to the berth, climb the crane, unload the feeder onto the lane, and tow every box to its row. M1 to M6 are on `main` in msholmesdev/clanker-port.
 
-Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, and whether hires feel worth their wage, how the forklift's weight feels under real keys, and how the board reads and clicks with a real mouse. No sound yet.
+Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight feels under real keys, how the board reads and clicks with a real mouse, and how the crane's swing and the tractor feel under real keys. No sound yet.
 
-Next: M6.
+Next: M7.
 
 ## Milestones
 
@@ -61,9 +61,15 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - The day keeps a log of every ship gone and what it paid.
 - Checks: `tests/board.rs` (the day waits; tabs by keys and clicks; the ships list and calling in; hiring mid-day; building with the mouse; the summary's buttons; scrolling; the day's log adds up to the day's earnings; the board and cursor draw; hints; a day with the board opened in it saves and adds up).
 
-### M6, the container berth
+### M6, the container berth: done
 
-- Feeders; quay crane, yard tractor, reefer tech; the tug.
+- Feeders; quay crane, yard tractor. The reefer tech and the tug move to M7, where the bigger ships need them.
+- Built: two new projects on the board's Build tab. The box berth ($6,000, 3 days, after the quay) adds a third screen to the port: the berth, a quay crane on rails, a lane under it and a yard of two rows, A and B. Dredge to 9 m ($4,000, 2 days, after the berth) and a feeder comes each day, with 8 to 12 boxes in six bays, each marked for row A or B.
+- The quay crane: climb its ladder (`a`). Left and right run the crane along the rails, up and down move the trolley out over the ship and back over the lane. The spreader swings on its cables as you speed up and slow down, and settles by itself. `a` picks the box under it, but only when the swing is small (the outline turns yellow); `a` again sets it on the tractor if the tractor is under it, or on a free spot on the lane. A box set down while still swinging is damaged. `b` climbs down. The view follows the crane.
+- The yard tractor: drives with weight like the forklift. `a` takes a box from the lane when slow, and sets it in a free slot of its row; a box in the wrong row is refused with a toast. Each box in its row pays $70 (less $120 if damaged); a truck collects it later.
+- A feeder leaves when its boxes are all off and pays its $900 fee; at overtime it leaves anyway and pays for the share it got off. Two new jobs with mastery and hires: Crane driver and Trucker. The board lists the feeder on Ships, and the summary folds into shorter rows with a Boxes line.
+- Checks: `tests/terminal.rs` (building in order, an older save, the swing lags and settles, no pick while swinging, setting on the tractor, damage, the row rule, a whole day unloading a feeder alone, a crew of seven, the board and summary).
+
 
 ### M7, deep water
 

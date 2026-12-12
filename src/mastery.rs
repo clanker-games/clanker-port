@@ -21,10 +21,15 @@ pub enum Job {
     Stores,
     Lashing,
     Forklift,
+    Crane,
+    Tractor,
 }
 
 impl Job {
-    pub const ALL: [Job; 5] = [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift];
+    pub const ALL: [Job; 7] =
+        [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift, Job::Crane, Job::Tractor];
+    /// The pier's and the small quay's jobs, before the container berth.
+    pub const QUAY: [Job; 5] = [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift];
     /// The pier's jobs, the only ones until the small quay is built.
     pub const PIER: [Job; 3] = [Job::Lines, Job::Fuel, Job::Stores];
 
@@ -35,12 +40,19 @@ impl Job {
             Job::Stores => 2,
             Job::Lashing => 3,
             Job::Forklift => 4,
+            Job::Crane => 5,
+            Job::Tractor => 6,
         }
     }
 
     /// Work on the small quay, not the pier.
     pub fn on_quay(self) -> bool {
         matches!(self, Job::Lashing | Job::Forklift)
+    }
+
+    /// Work at the container berth.
+    pub fn at_terminal(self) -> bool {
+        matches!(self, Job::Crane | Job::Tractor)
     }
 
     /// The job's name on screen.
@@ -51,6 +63,8 @@ impl Job {
             Job::Stores => "Chandler",
             Job::Lashing => "Lashing",
             Job::Forklift => "Forklift",
+            Job::Crane => "Crane",
+            Job::Tractor => "Tractor",
         }
     }
 
@@ -62,6 +76,8 @@ impl Job {
             Job::Stores => "Chandler",
             Job::Lashing => "Lasher",
             Job::Forklift => "Driver",
+            Job::Crane => "Crane driver",
+            Job::Tractor => "Trucker",
         }
     }
 
@@ -73,23 +89,25 @@ impl Job {
             Job::Stores => tuning.mastery.stores,
             Job::Lashing => tuning.mastery.lashing,
             Job::Forklift => tuning.mastery.forklift,
+            Job::Crane => tuning.mastery.crane,
+            Job::Tractor => tuning.mastery.tractor,
         }
     }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mastery {
-    /// Clean jobs done, by `Job::index`. A save from before the quay holds
-    /// three; the quay's two start at none.
-    #[serde(deserialize_with = "five")]
-    pub done: [u32; 5],
+    /// Clean jobs done, by `Job::index`. An older save holds fewer: three
+    /// before the quay, five before the container berth; the rest start at none.
+    #[serde(deserialize_with = "padded")]
+    pub done: [u32; 7],
 }
 
 /// Reads a count per job, padding a shorter list from an older save.
-fn five<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u32; 5], D::Error> {
+fn padded<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u32; 7], D::Error> {
     let list: Vec<u32> = Vec::deserialize(d)?;
-    let mut done = [0; 5];
-    for (k, n) in list.into_iter().take(5).enumerate() {
+    let mut done = [0; 7];
+    for (k, n) in list.into_iter().take(7).enumerate() {
         done[k] = n;
     }
     Ok(done)

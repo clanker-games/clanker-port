@@ -27,6 +27,8 @@ pub mod quay_scene;
 pub mod scenarios;
 pub mod scene;
 pub mod stores;
+pub mod terminal;
+pub mod terminal_scene;
 pub mod worker;
 
 use engine::prelude::*;
@@ -41,6 +43,7 @@ use mastery::{Job, Mastery};
 use port::{Port, Project};
 use quay::Quay;
 use stores::Item;
+use terminal::Terminal;
 use worker::{Hands, Worker};
 
 /// Steps a second.
@@ -156,6 +159,8 @@ pub struct MasteryTuning {
     pub stores: [u32; 3],
     pub lashing: [u32; 3],
     pub forklift: [u32; 3],
+    pub crane: [u32; 3],
+    pub tractor: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -165,6 +170,10 @@ pub struct BuildTuning {
     pub quay_days: u32,
     pub dredge_cost: i64,
     pub dredge_days: u32,
+    pub berth_cost: i64,
+    pub berth_days: u32,
+    pub deep_cost: i64,
+    pub deep_days: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -201,6 +210,51 @@ pub struct ForkliftTuning {
     pub truck_seconds: f32,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FeederTuning {
+    pub per_day: u32,
+    pub first_at: f32,
+    pub jitter: f32,
+    pub speed: f32,
+    pub per_bay_min: u32,
+    pub per_bay_max: u32,
+    pub reefer_chance: f32,
+    pub fee: i64,
+    pub box_price: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CraneTuning {
+    pub gantry_accel: f32,
+    pub gantry_top: f32,
+    pub gantry_drag: f32,
+    pub trolley_accel: f32,
+    pub trolley_top: f32,
+    pub trolley_drag: f32,
+    pub period: f32,
+    pub damp: f32,
+    pub swing_ok: f32,
+    pub reach: f32,
+    pub hook: f32,
+    pub hoist_seconds: f32,
+    pub mount_reach: f32,
+    pub damage_cost: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TractorTuning {
+    pub accel: f32,
+    pub drag: f32,
+    pub top: f32,
+    pub slow: f32,
+    pub reach: f32,
+    pub mount_reach: f32,
+    pub truck_seconds: f32,
+}
+
 /// The numbers a person tunes while watching. `tuning.toml` is where they live.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -220,6 +274,9 @@ pub struct Tuning {
     pub build: BuildTuning,
     pub coaster: CoasterTuning,
     pub forklift: ForkliftTuning,
+    pub feeder: FeederTuning,
+    pub crane: CraneTuning,
+    pub tractor: TractorTuning,
 }
 
 impl Default for Tuning {
@@ -290,6 +347,18 @@ pub enum Event {
     BoardClosed,
     /// A ship waiting at anchor moved to the head of the queue.
     CalledIn { ship: u32 },
+    FeederArriving { feeder: u32 },
+    FeederBerthed { feeder: u32 },
+    FeederLeaving { feeder: u32, paid: i64 },
+    BoxPicked { container: u32 },
+    BoxSet { container: u32, on_trailer: bool, damaged: bool },
+    BoxLoaded { container: u32 },
+    BoxStacked { container: u32, row: usize, slot: usize },
+    BoxCollected { container: u32 },
+    /// The tractor tried to set a box in the other row.
+    WrongRow { row: usize },
+    /// The crane tried to pick a box with the spreader swinging.
+    Swinging,
 }
 
 /// What the game keeps between launches: the day to play next, the money and
@@ -341,6 +410,9 @@ pub struct World {
     /// What is built, and the small quay's day.
     pub port: Port,
     pub quay: Quay,
+    /// The container berth's day.
+    #[serde(default)]
+    pub terminal: Terminal,
     pub toast: Option<Toast>,
     /// The port board, while it is open.
     #[serde(default)]
@@ -367,6 +439,7 @@ impl World {
             hires: Vec::new(),
             port: Port::default(),
             quay: Quay::for_day(number, &Port::default(), &tuning),
+            terminal: Terminal::default(),
             toast: None,
             board: None,
             prev_input: Input::NONE,
@@ -411,7 +484,24 @@ impl World {
 
     /// Where workers may stand: the pier, and the small quay once it is open.
     pub fn walk(&self) -> Rect {
-        if self.port.quay_open() { layout::QUAY_WALK } else { layout::WALK }
+        if self.port.terminal_open() {
+            layout::TERMINAL_WALK
+        } else if self.port.quay_open() {
+            layout::QUAY_WALK
+        } else {
+            layout::WALK
+        }
+    }
+
+    /// How far the port runs to the right now.
+    pub fn width(&self) -> f32 {
+        if self.port.terminal_open() {
+            layout::TERMINAL_W
+        } else if self.port.quay_open() {
+            layout::PORT_W
+        } else {
+            layout::SCREEN_W
+        }
     }
 
     /// The world's x at the canvas's left edge: the view follows you along the
@@ -420,7 +510,11 @@ impl World {
         if !self.port.quay_open() {
             return 0.0;
         }
-        (self.worker.pos.x - layout::SCREEN_W / 2.0).clamp(0.0, layout::PORT_W - layout::SCREEN_W)
+        let x = match self.worker.hands {
+            Hands::Crane => self.terminal.crane.x,
+            _ => self.worker.pos.x,
+        };
+        (x - layout::SCREEN_W / 2.0).clamp(0.0, self.width() - layout::SCREEN_W)
     }
 
     /// Everyone on the pier: you first, then the hires in order.
@@ -471,6 +565,18 @@ impl World {
                 &mut self.ledger,
                 self.frame,
                 closing,
+                overtime,
+                &self.tuning,
+                events,
+            );
+        }
+        if self.port.feeders() || !self.terminal.feeders.is_empty() || !self.terminal.boxes.is_empty() {
+            terminal::step(
+                &mut self.terminal,
+                self.day.clock,
+                &mut self.ids,
+                &mut self.ledger,
+                &mut self.day.stats,
                 overtime,
                 &self.tuning,
                 events,
@@ -530,7 +636,8 @@ impl World {
                 self.day.stats.mastered.push((*job, *level));
             }
         }
-        if closing && self.boats.is_empty() && self.quay.coasters.is_empty() {
+        let terminal_done = self.terminal.feeders.is_empty() && (self.terminal.idle() || overtime);
+        if closing && self.boats.is_empty() && self.quay.coasters.is_empty() && terminal_done {
             self.end_day(events);
         }
     }
@@ -549,6 +656,8 @@ impl World {
         let berth = self.berth();
         let nozzle_free = self.nozzle_holder().is_none();
         let forklift_taken = self.workers().iter().any(|w| w.hands == Hands::Forklift);
+        let crane_taken = self.workers().iter().any(|w| w.hands == Hands::Crane);
+        let tractor_taken = self.workers().iter().any(|w| w.hands == Hands::Tractor);
         let walk = self.walk();
         let worker = match who {
             Who::You => &mut self.worker,
@@ -559,6 +668,34 @@ impl World {
                 worker,
                 &mut self.quay.forklift,
                 &mut self.quay.pallets,
+                input,
+                newly,
+                &mut self.ledger,
+                &mut self.mastery,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+            return;
+        }
+        if worker.hands == Hands::Crane {
+            terminal::drive(
+                worker,
+                &mut self.terminal,
+                &mut self.ids,
+                input,
+                newly,
+                &mut self.mastery,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+            return;
+        }
+        if worker.hands == Hands::Tractor {
+            terminal::tow(
+                worker,
+                &mut self.terminal,
                 input,
                 newly,
                 &mut self.ledger,
@@ -594,8 +731,11 @@ impl World {
         if !used && self.port.quay_open() {
             used = quay::lash(worker, &mut self.quay, newly.a, self.frame, &mut self.mastery, &self.tuning, events);
             if !used {
-                forklift::mount(worker, &self.quay.forklift, forklift_taken, newly.a, &self.tuning, events);
+                used = forklift::mount(worker, &self.quay.forklift, forklift_taken, newly.a, &self.tuning, events);
             }
+        }
+        if !used && self.port.terminal_open() {
+            terminal::mount(worker, &self.terminal, crane_taken, tractor_taken, newly.a, &self.tuning, events);
         }
         if worker.hands == Hands::Nozzle {
             *holding = Some(input.a);
@@ -611,11 +751,14 @@ impl World {
             match worker.hands {
                 Hands::Nozzle => events.push(Event::NozzleHung),
                 Hands::Item { item } => events.push(Event::ItemReturned { item }),
-                Hands::Forklift => events.push(Event::Dismounted),
+                Hands::Forklift | Hands::Crane | Hands::Tractor => events.push(Event::Dismounted),
                 _ => {}
             }
             worker.hands = Hands::Empty;
         }
+        // Boxes still in the lane at the end of overtime go back on a
+        // later ship, unpaid.
+        self.terminal.boxes.retain(|b| matches!(b.spot, terminal::Spot::Yard { .. }));
         let wages = crew::wages(&self.hires);
         if wages > 0 {
             self.ledger.money -= wages;
@@ -633,6 +776,7 @@ impl World {
         self.hires = crew::turn_out(&self.crew, number);
         self.port.morning(events);
         self.quay = Quay::for_day(number, &self.port, &self.tuning);
+        self.terminal = Terminal::for_day(number, &self.port, &self.tuning);
         events.push(Event::DayStarted { day: number });
     }
 
@@ -746,6 +890,14 @@ impl World {
                 Event::PalletSet { damaged: true, .. } => {
                     Some(format!("Too fast! Damaged. -${}", self.tuning.forklift.damage_cost))
                 }
+                Event::FeederArriving { .. } => Some("A feeder is coming in.".to_string()),
+                Event::BoxSet { damaged: true, .. } => {
+                    Some(format!("It swung! Damaged. -${}", self.tuning.crane.damage_cost))
+                }
+                Event::WrongRow { row } => {
+                    Some(format!("That box goes in row {}.", terminal::ROW_NAMES[(*row).min(1)]))
+                }
+                Event::Swinging => Some("Steady the spreader first.".to_string()),
                 _ => continue,
             };
         }
@@ -896,6 +1048,46 @@ impl Game for World {
         {
             return Err("the forklift's driver is not on it".to_string());
         }
+        for hands in [Hands::Crane, Hands::Tractor] {
+            let n = workers.iter().filter(|w| w.hands == hands).count();
+            if n > 1 {
+                return Err(format!("{n} workers drive the one {hands:?}"));
+            }
+        }
+        let t = &self.terminal;
+        for spot in [terminal::Spot::Spreader, terminal::Spot::Trailer] {
+            let n = t.boxes.iter().filter(|b| b.spot == spot).count();
+            if n > 1 {
+                return Err(format!("{n} boxes on the one {spot:?}"));
+            }
+        }
+        for g in 0..layout::terminal::GROUND.len() {
+            let n = t.boxes.iter().filter(|b| b.spot == terminal::Spot::Ground { spot: g }).count();
+            if n > 1 {
+                return Err(format!("{n} boxes on ground spot {g}"));
+            }
+        }
+        for row in 0..2 {
+            for s in 0..layout::terminal::SLOTS {
+                let n = t
+                    .boxes
+                    .iter()
+                    .filter(|b| matches!(b.spot, terminal::Spot::Yard { row: r, slot: k, .. } if r == row && k == s))
+                    .count();
+                if n > 1 {
+                    return Err(format!("{n} boxes in yard row {row} slot {s}"));
+                }
+            }
+        }
+        if t.feeders.len() > 1 {
+            return Err(format!("{} feeders at the one container berth", t.feeders.len()));
+        }
+        if !self.port.feeders() && !t.due.is_empty() {
+            return Err("feeders are due at a berth that cannot take them".to_string());
+        }
+        if !self.day.working() && !t.feeders.is_empty() {
+            return Err("the day is over with a feeder still in sight".to_string());
+        }
         let on_forks = self.quay.pallets.iter().filter(|p| p.spot == forklift::Spot::Forks).count();
         if on_forks > 1 {
             return Err(format!("{on_forks} pallets on the one forklift's forks"));
@@ -970,6 +1162,7 @@ impl Game for World {
         world.hires = crew::turn_out(&world.crew, world.day.number);
         world.port = kept.port;
         world.quay = Quay::for_day(world.day.number, &world.port, &world.tuning);
+        world.terminal = Terminal::for_day(world.day.number, &world.port, &world.tuning);
         Ok(world)
     }
 }

@@ -22,6 +22,9 @@ v0.3, dated today, and commits nothing. -->
 - Build a small quay and dredge its berth, on the port board. Coasters come.
 - Free a coaster's deck cargo: press as the light crosses each lock. Then drive its pallets to the yard on the forklift, gently.
 - The port board (Enter, or the mouse): the day's ships, the crew and building. The day waits while it is open. Call a waiting ship in next.
+- Build a box berth past the quay, then dredge it to 9 m, and a feeder comes alongside each day.
+- Drive the quay crane: run it along the rails, move the spreader out over the bays, and wait for the swing to settle before you pick a box or set it down. A box set down swinging is damaged.
+- Set boxes on the lane, then tow them to their row (A or B) with the yard tractor. Each box in its row pays; the feeder pays its fee when it leaves.
 
 ## Interface
 

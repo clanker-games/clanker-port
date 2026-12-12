@@ -9,7 +9,9 @@ use crate::boat::{Boat, LineState, Phase};
 use crate::day::Stage;
 use crate::fuel::{self, PUMP_REACH};
 use crate::forklift::{self, Spot};
-use crate::layout::{APRON, BINS, BOLLARDS, HANDOFF, LOCKS, PUMP, QUAY_X, YARD_SLOTS, quay_below};
+use crate::layout::terminal::{GROUND, LANE_Y, SLOTS, slot};
+use crate::layout::{APRON, BINS, BOLLARDS, HANDOFF, LOCKS, PUMP, QUAY_END, QUAY_X, YARD_SLOTS, quay_below};
+use crate::terminal::{Feeder, Phase as FeederPhase, ROW_NAMES};
 use crate::quay::{self, Coaster};
 use crate::mastery::TOP;
 use crate::mooring::{self, in_band, meter};
@@ -31,7 +33,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
         return;
     }
-    if on_quay(world) {
+    if on_terminal(world) {
+        if let Some(f) = world.terminal.alongside() {
+            feeder_bar(f, d);
+        }
+    } else if on_quay(world) {
         if let Some(c) = world.quay.coaster() {
             coaster_bar(c, d);
         }
@@ -41,6 +47,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.camera(vec2(world.camera_x(), 0.0));
     gauges(world, d);
     quay_gauges(world, d);
+    tractor_gauge(world, d);
     d.camera(Vec2::ZERO);
     if let Some(toast) = &world.toast {
         let w = 8.0 * toast.text.len() as f32 + 8.0;
@@ -81,6 +88,123 @@ fn top_bar(world: &World, d: &mut DrawList) {
         && let Some(bill) = world.ledger.last()
     {
         right(d, 2.0, &format!("+${}", bill.total), pal::GREEN, 0);
+    }
+}
+
+/// You are at the container berth, or working its crane or tractor.
+pub fn on_terminal(world: &World) -> bool {
+    let w = &world.worker;
+    world.port.terminal_open() && (w.pos.x > QUAY_END - 10.0 || matches!(w.hands, Hands::Crane | Hands::Tractor))
+}
+
+/// The feeder alongside: its name and the boxes still aboard.
+fn feeder_bar(f: &Feeder, d: &mut DrawList) {
+    d.rect(Rect::new(0.0, 11.0, W, 10.0), pal::NIGHT).tag("hud", 5);
+    d.text(vec2(4.0, 12.0), &f.name, pal::HULL_LIT).tag("hud", 5);
+    let at = 4.0 + 8.0 * (f.name.len() as f32 + 1.0);
+    let left = format!("BOXES {}", f.left());
+    let color = if f.left() == 0 { pal::GREEN } else { pal::YARD_LIT };
+    d.text(vec2(at, 12.0), &left, color).tag("hud", 5);
+}
+
+/// The tractor's speed, green when slow enough to take or leave a box.
+fn tractor_gauge(world: &World, d: &mut DrawList) {
+    if !world.workers().iter().any(|w| w.hands == Hands::Tractor) {
+        return;
+    }
+    let tr = &world.terminal.tractor;
+    let t = &world.tuning.tractor;
+    let at = tr.pos + vec2(-10.0, -22.0);
+    d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 9);
+    let share = (tr.speed() / t.top).clamp(0.0, 1.0);
+    let color = if tr.speed() <= t.slow { pal::GREEN } else { pal::RED };
+    d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
+}
+
+/// The next thing to do at the container berth.
+fn terminal_hint(world: &World) -> String {
+    let w = &world.worker;
+    let t = &world.terminal;
+    let tuning = &world.tuning;
+    let c = &t.crane;
+    let steady = c.steady(tuning);
+    match w.hands {
+        Hands::Crane => {
+            if t.on_spreader().is_some() {
+                let at = c.spreader();
+                if (at.y - LANE_Y).abs() > tuning.crane.hook {
+                    return "Bring it in over the lane.".to_string();
+                }
+                let tr = &t.tractor;
+                let under = t.on_trailer().is_none()
+                    && (tr.pos.x - at.x).abs() <= tuning.crane.reach
+                    && (tr.pos.y - LANE_Y).abs() <= tuning.crane.hook;
+                let ground = (0..GROUND.len())
+                    .any(|g| (GROUND[g] - at.x).abs() <= tuning.crane.reach && t.on_ground(g).is_none());
+                if !under && !ground {
+                    return "Line up on a free mark in the lane.".to_string();
+                }
+                if !steady {
+                    return "Let the swing die, then Z.".to_string();
+                }
+                return if under { "Z: set it on the tractor.".to_string() } else { "Z: set it down.".to_string() };
+            }
+            if t.alongside().is_some_and(|f| f.left() > 0) {
+                if t.bay_under(tuning).is_none() {
+                    return "Run out over a bay of the ship.".to_string();
+                }
+                return if steady { "Z: pick up the box.".to_string() } else { "Let the swing die, then Z.".to_string() };
+            }
+            "No boxes aboard. X: climb down.".to_string()
+        }
+        Hands::Tractor => {
+            let tr = &t.tractor;
+            let slow = tr.speed() <= tuning.tractor.slow;
+            if let Some(k) = t.on_trailer() {
+                let row = t.boxes[k].row;
+                let name = ROW_NAMES[row];
+                let near = (0..SLOTS)
+                    .any(|s| slot(row, s).distance(tr.pos) <= tuning.tractor.reach && !t.slot_taken(row, s));
+                if !near {
+                    return format!("Take it to a slot in row {name}.");
+                }
+                return if slow { format!("Z: set it in row {name}.") } else { "Slow down to set it down.".to_string() };
+            }
+            let near = (0..GROUND.len()).any(|g| {
+                t.on_ground(g).is_some() && vec2(GROUND[g], LANE_Y).distance(tr.pos) <= tuning.tractor.reach
+            });
+            if near {
+                return if slow { "Z: load the box.".to_string() } else { "Slow down to load it.".to_string() };
+            }
+            if (0..GROUND.len()).any(|g| t.on_ground(g).is_some()) {
+                return "Drive up to a box in the lane.".to_string();
+            }
+            if t.alongside().is_some() {
+                return "Wait in the lane under the crane.".to_string();
+            }
+            "Nothing to move. X: climb off.".to_string()
+        }
+        _ => {
+            if w.near(c.ladder(), tuning.crane.mount_reach) {
+                return "Z: climb up to the crane.".to_string();
+            }
+            if w.near(t.tractor.pos, tuning.tractor.mount_reach) {
+                return "Z: climb on the tractor.".to_string();
+            }
+            if (0..GROUND.len()).any(|g| t.on_ground(g).is_some()) {
+                return "Boxes are down. Get the tractor.".to_string();
+            }
+            if t.alongside().is_some_and(|f| f.left() > 0) {
+                return "A feeder is in. Climb the crane.".to_string();
+            }
+            if let Some(f) = t.feeders.iter().find(|f| f.phase == FeederPhase::Arriving) {
+                return format!("The {} is coming in.", f.name);
+            }
+            if !world.port.feeders() {
+                return "Dredge to 9 m to bring feeders.".to_string();
+            }
+            "The berth is quiet.".to_string()
+        }
     }
 }
 
@@ -208,25 +332,45 @@ fn summary(world: &World, d: &mut DrawList) {
     let mut y = panel.y + 8.0;
     d.text(vec2(x, y), format!("END OF DAY {}", world.day.number), pal::YELLOW).tag("hud", 6);
     y += 14.0;
-    let mut rows = vec![
-        ("Boats served", s.served.to_string()),
-        ("Boats lost", s.lost.to_string()),
-        ("Earned", format!("${}", s.earned)),
-        ("Wages", format!("-${}", s.wages)),
-    ];
-    if world.port.coasters() || s.coasters > 0 {
-        rows.push(("Coasters, pallets", format!("{}, {}", s.coasters, s.pallets)));
+    // With the container berth there are seven jobs to list, so the day's
+    // figures fold into fewer rows.
+    let big = world.port.terminal_open();
+    let mut rows = if big {
+        vec![
+            ("Boats served, lost", format!("{}, {}", s.served, s.lost)),
+            ("Earned", format!("${}", s.earned)),
+            ("Wages", format!("-${}", s.wages)),
+            ("Pallets, boxes", format!("{}, {}", s.pallets, s.boxes)),
+        ]
     } else {
-        rows.push(("Spilled", format!("{} L", s.spilled)));
+        vec![
+            ("Boats served", s.served.to_string()),
+            ("Boats lost", s.lost.to_string()),
+            ("Earned", format!("${}", s.earned)),
+            ("Wages", format!("-${}", s.wages)),
+        ]
+    };
+    if !big {
+        if world.port.coasters() || s.coasters > 0 {
+            rows.push(("Coasters, pallets", format!("{}, {}", s.coasters, s.pallets)));
+        } else {
+            rows.push(("Spilled", format!("{} L", s.spilled)));
+        }
     }
     if s.built > 0 {
         rows.push(("Building", format!("-${}", s.built)));
     } else if s.damaged > 0 {
-        rows.push(("Pallets damaged", s.damaged.to_string()));
+        rows.push(("Damaged", s.damaged.to_string()));
     } else {
         rows.push(("Lines parted", s.parted.to_string()));
     }
-    let step = if world.port.quay_open() { 9.0 } else { 10.0 };
+    let step = if big {
+        8.0
+    } else if world.port.quay_open() {
+        9.0
+    } else {
+        10.0
+    };
     for (label, value) in rows {
         d.text(vec2(x, y), label, pal::HULL_LIT).tag("hud", 6);
         d.text(vec2(edge - 8.0 * value.len() as f32, y), &value, pal::HULL_LIT).tag("hud", 6);
@@ -252,7 +396,11 @@ fn mastery_list(world: &World, x: f32, edge: f32, mut y: f32, d: &mut DrawList) 
     d.text(vec2(edge - 8.0 * 5.0, y), "HIRED", pal::YELLOW).tag("hud", 6);
     y += if world.port.quay_open() { 11.0 } else { 12.0 };
     let jobs = world.port.jobs();
-    let step = if jobs.len() > 3 { 9.0 } else { 10.0 };
+    let step = match jobs.len() {
+        0..=3 => 10.0,
+        4..=5 => 9.0,
+        _ => 8.0,
+    };
     for job in jobs.iter().copied() {
         let level = world.mastery.level(job, &world.tuning);
         let up = s.mastered.iter().any(|(j, _)| *j == job);
@@ -284,6 +432,9 @@ pub fn hint(world: &World) -> String {
     }
     if let Stage::Summary { .. } = world.day.stage {
         return "Z: next day. Enter: the port board.".to_string();
+    }
+    if on_terminal(world) {
+        return terminal_hint(world);
     }
     if on_quay(world) {
         return quay_hint(world);
@@ -336,7 +487,7 @@ pub fn hint(world: &World) -> String {
             }
             return format!("Take the {name} to the crew.");
         }
-        Hands::Empty | Hands::Forklift => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor => {}
     }
     for (i, line) in boat.lines.iter().enumerate() {
         match line.state {

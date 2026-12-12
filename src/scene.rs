@@ -8,7 +8,7 @@ use crate::boat::{Boat, LineState, Phase};
 use crate::layout::{BINS, BOLLARDS, FUEL_POINT, FUEL_SPOT, HANDOFF, PUMP, QUAY_BOTTOM, QUAY_EDGE, SHED, TIDE_BOARD};
 use crate::stores::Item;
 use crate::worker::{Hands, Worker};
-use crate::{World, quay_scene, seconds};
+use crate::{World, quay_scene, seconds, terminal_scene};
 
 /// The palette's colors that code draws with, by their keys in palette.txt.
 pub mod pal {
@@ -40,8 +40,14 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.camera(vec2(world.camera_x(), 0.0));
     ground(world.frame, d);
     let quay = world.port.quay_open();
+    let berth = world.port.terminal_open();
     if quay {
         quay_scene::ground(world, d);
+    }
+    if berth {
+        terminal_scene::ground(world, d);
+        terminal_scene::feeders(world, d);
+        terminal_scene::boxes(world, d);
     }
     tide_board(world, d);
     let lift = world.tide() * world.tuning.tide.shift;
@@ -74,7 +80,14 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if quay {
         quay_scene::forklift(world, d);
     }
+    if berth {
+        terminal_scene::tractor(world, d);
+    }
     worker(world, d);
+    if berth {
+        terminal_scene::crane(world, d);
+        crane_driver(world, d);
+    }
     if quay {
         quay_scene::load_on_forks(world, d);
     }
@@ -278,10 +291,26 @@ fn worker(world: &World, d: &mut DrawList) {
     figure(&world.worker, "worker", "worker", 0, d);
 }
 
+/// Whoever drives the crane, in its cab, drawn over the crane.
+fn crane_driver(world: &World, d: &mut DrawList) {
+    let at = terminal_scene::cab(world);
+    for (k, hire) in world.hires.iter().enumerate() {
+        if hire.worker.hands == Hands::Crane {
+            d.sprite("hire", at).frame(0).tag("hire", k as u32);
+        }
+    }
+    if world.worker.hands == Hands::Crane {
+        d.sprite("worker", at).frame(0).tag("worker", 0);
+    }
+}
+
 /// A worker on the pier: you in a yellow hard hat, a hire in white and red.
 /// On the forklift they sit in its cab.
 fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut DrawList) {
-    if w.hands == Hands::Forklift {
+    if w.hands == Hands::Crane {
+        return;
+    }
+    if matches!(w.hands, Hands::Forklift | Hands::Tractor) {
         d.sprite(sprite, w.pos - vec2(0.0, 6.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
         return;
     }

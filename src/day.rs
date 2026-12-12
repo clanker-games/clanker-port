@@ -29,6 +29,9 @@ pub struct DayStats {
     pub coasters: u32,
     pub pallets: u32,
     pub damaged: u32,
+    /// Boxes set in their row in the container yard.
+    #[serde(default)]
+    pub boxes: u32,
     /// Paid for building.
     pub built: i64,
     /// The mastery levels reached today.
@@ -42,6 +45,9 @@ pub struct DayStats {
 pub struct Logged {
     pub name: String,
     pub coaster: bool,
+    /// A feeder at the container berth.
+    #[serde(default)]
+    pub feeder: bool,
     /// What it paid, or None if it gave up.
     pub paid: Option<i64>,
 }

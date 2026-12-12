@@ -21,6 +21,10 @@ pub enum Hands {
     Item { item: Item },
     /// Driving the forklift.
     Forklift,
+    /// In the container crane's cab.
+    Crane,
+    /// Driving the yard tractor.
+    Tractor,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -54,7 +58,7 @@ pub fn step(worker: &mut Worker, boat: Option<&Boat>, input: &Input, walk: Rect,
         _ => false,
     };
     let way = vec2(input.axis_x(), input.axis_y());
-    if worker.hands == Hands::Forklift {
+    if matches!(worker.hands, Hands::Forklift | Hands::Crane | Hands::Tractor) {
         return;
     }
     if busy || (way.x == 0.0 && way.y == 0.0) {

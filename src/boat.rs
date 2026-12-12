@@ -294,7 +294,7 @@ pub fn step(
         if boats[i].phase == Phase::Departing && boats[i].pos.x >= OFFSHORE_X {
             let gone = boats.remove(i);
             let paid = gone.served.then(|| economy::bill(&gone, tuning).total);
-            stats.log.push(Logged { name: gone.name.clone(), coaster: false, paid });
+            stats.log.push(Logged { name: gone.name.clone(), coaster: false, feeder: false, paid });
             if gone.served {
                 let bill = economy::bill(&gone, tuning);
                 events.push(Event::Paid { boat: gone.id, amount: bill.total });

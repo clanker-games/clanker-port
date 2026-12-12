@@ -40,11 +40,17 @@ fn every_start_draws_the_pier_the_worker_and_the_hud() {
             "coaster_unloading",
             "forklift",
             "port_crew",
+            "berth",
+            "feeder",
+            "crane_load",
+            "berth_crew",
         ];
         assert_eq!(boats == 0, empty.contains(&start), "{start}");
         assert_eq!(list.tagged("coaster").count() > 0, !world.quay.coasters.is_empty(), "{start}");
         assert_eq!(list.tagged("forklift").count() > 0, world.port.quay_open(), "{start}");
         assert_eq!(list.tagged("hire").count(), world.hires.len(), "{start}");
+        assert_eq!(list.tagged("crane").count() > 0, world.port.terminal_open(), "{start}");
+        assert_eq!(list.tagged("feeder").count() > 0, !world.terminal.feeders.is_empty(), "{start}");
         // The frame renders, and its top-left is the HUD's dark bar.
         let frame = render(&world, Overlay::Off);
         assert_eq!(frame.pixel(0, 0), port::scene::pal::INK, "{start}");
@@ -53,7 +59,7 @@ fn every_start_draws_the_pier_the_worker_and_the_hud() {
 
 #[test]
 fn every_hint_fits_on_the_canvas() {
-    for start in ["pier", "port_crew", "coaster_lashing", "forklift", "building"] {
+    for start in ["pier", "port_crew", "coaster_lashing", "forklift", "building", "berth", "berth_crew"] {
         let tuning = Tuning { start: start.to_string(), ..Tuning::default() };
         let mut world = World::new(3, tuning);
         for _ in 0..(60 * 120) {

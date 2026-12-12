@@ -93,7 +93,7 @@ fn tabs_turn_with_the_keys_or_a_click_and_close_shuts_it() {
 #[test]
 fn the_ships_tab_lists_every_ship_of_the_day() {
     let mut world = at("board");
-    world.day.stats.log.push(Logged { name: "Gull".into(), coaster: false, paid: Some(120) });
+    world.day.stats.log.push(Logged { name: "Gull".into(), coaster: false, feeder: false, paid: Some(120) });
     let rows = board::rows(&world, Tab::Ships);
     let due = world.day.schedule.len() + world.quay.due.len();
     assert_eq!(rows.len(), world.boats.len() + due + 1);
@@ -183,7 +183,7 @@ fn the_summary_opens_the_board_and_starts_the_next_day() {
 fn a_long_list_scrolls_to_keep_the_pick_in_view() {
     let mut world = at("board");
     for k in 0..12 {
-        world.day.stats.log.push(Logged { name: format!("Old {k}"), coaster: false, paid: None });
+        world.day.stats.log.push(Logged { name: format!("Old {k}"), coaster: false, feeder: false, paid: None });
     }
     let count = board::rows(&world, Tab::Ships).len();
     assert!(count > board::VISIBLE);

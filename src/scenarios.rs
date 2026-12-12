@@ -3,7 +3,8 @@
 //! `cargo sim run --set start=moored --shot end` shows one. Each clears the
 //! day's schedule, so no other boat comes in unless the scenario says so:
 //! "hired", "careless" and "port_crew" keep a whole day's boats, for the hands
-//! to work; "quay" keeps the day's coasters.
+//! to work; "quay" keeps the day's coasters, "berth" the day's feeder, and
+//! "berth_crew" everything.
 
 use engine::prelude::*;
 
@@ -17,11 +18,13 @@ use crate::forklift::{Pallet, Spot};
 use crate::layout::{BERTHS, LOCKS};
 use crate::port::Build;
 use crate::quay::{Coaster, Lock, Phase as Phase2, Quay};
+use crate::layout::terminal::LANE_Y;
 use crate::stores::Item;
+use crate::terminal::{Boxed, Feeder, Phase as FeederPhase, Spot as BoxSpot, Terminal};
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 18] = [
+pub const NAMES: [&str; 22] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -40,6 +43,10 @@ pub const NAMES: [&str; 18] = [
     "forklift",
     "port_crew",
     "board",
+    "berth",
+    "feeder",
+    "crane_load",
+    "berth_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -185,6 +192,54 @@ pub fn build(world: &mut World, name: &str) {
         "port_crew" => {
             open_quay(world);
             world.day.schedule = day::plan(&mut world.rng, &world.tuning);
+            for job in Job::QUAY {
+                world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
+                world.crew.push(crew::candidate(job, 1, &world.tuning));
+            }
+            world.hires = crew::turn_out(&world.crew, world.day.number);
+        }
+        // The morning the container berth opens, dredged, its feeder due;
+        // nothing else comes. You stand by the crane's ladder.
+        "berth" => {
+            open_berth(world);
+            world.quay.due.clear();
+            world.worker.pos = world.terminal.crane.ladder() + vec2(-8.0, 6.0);
+        }
+        // A feeder alongside, full; you in the crane's cab.
+        "feeder" => {
+            open_berth(world);
+            world.quay.due.clear();
+            world.terminal.due.clear();
+            let f = feeder_alongside(world);
+            world.terminal.crane.x = f.bay_x(0);
+            world.terminal.feeders.push(f);
+            world.worker.hands = Hands::Crane;
+            world.worker.pos = world.terminal.crane.ladder();
+        }
+        // You in the cab with a box on the spreader over the lane, swinging,
+        // the tractor waiting under it.
+        "crane_load" => {
+            open_berth(world);
+            world.quay.due.clear();
+            world.terminal.due.clear();
+            let mut f = feeder_alongside(world);
+            let row = f.bays[0].pop().unwrap_or(0);
+            world.terminal.feeders.push(f);
+            let id = world.ids.next_id();
+            let t = &mut world.terminal;
+            t.boxes.push(Boxed { id, spot: BoxSpot::Spreader, row: usize::from(row), damaged: false });
+            t.crane.x = 760.0;
+            t.crane.trolley = LANE_Y;
+            t.crane.swing = vec2(0.0, 8.0);
+            t.tractor.pos = vec2(760.0, LANE_Y);
+            world.worker.hands = Hands::Crane;
+            world.worker.pos = world.terminal.crane.ladder();
+        }
+        // A whole day at the port with its container berth, a hand at every
+        // job: the day's boats, coasters and feeder.
+        "berth_crew" => {
+            open_berth(world);
+            world.day.schedule = day::plan(&mut world.rng, &world.tuning);
             for job in Job::ALL {
                 world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
                 world.crew.push(crew::candidate(job, 1, &world.tuning));
@@ -205,6 +260,10 @@ pub fn build(world: &mut World, name: &str) {
             | "coaster_unloading"
             | "forklift"
             | "port_crew"
+            | "berth"
+            | "feeder"
+            | "crane_load"
+            | "berth_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }
@@ -214,6 +273,30 @@ pub fn open_quay(world: &mut World) {
     world.port.quay = Build::Done;
     world.port.dredge = Build::Done;
     world.quay = Quay::for_day(world.day.number, &world.port, &world.tuning);
+}
+
+/// Everything built: the quay and the container berth, both dredged, and
+/// today's coasters and feeder due.
+pub fn open_berth(world: &mut World) {
+    world.port.berth = Build::Done;
+    world.port.deep = Build::Done;
+    open_quay(world);
+    world.terminal = Terminal::for_day(world.day.number, &world.port, &world.tuning);
+}
+
+/// A feeder alongside the container berth, two boxes in each bay.
+fn feeder_alongside(world: &mut World) -> Feeder {
+    let id = world.ids.next_id();
+    let bays: [Vec<u8>; 6] = [vec![0, 1], vec![1, 0], vec![0, 0], vec![1, 1], vec![0, 1], vec![1, 0]];
+    Feeder {
+        id,
+        name: crate::terminal::NAMES[0].to_string(),
+        pos: crate::layout::terminal::BERTH,
+        phase: FeederPhase::Alongside,
+        bays,
+        cargo: 12,
+        berthed_at: world.day.clock,
+    }
 }
 
 /// A coaster at the quay's berth.

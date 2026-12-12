@@ -14,6 +14,7 @@ use crate::fuel::PUMP_REACH;
 use crate::forklift::{self, FORKS};
 use crate::layout::{APRON, BINS, BOLLARDS, FUEL_SPOT, HANDOFF, LOCKS, PUMP, WORKER_START, YARD_SLOTS, quay_below};
 use crate::quay;
+use crate::layout::terminal::{BAY_Y, BAYS, GROUND, LANE_Y, slot};
 use crate::mastery::Job;
 use crate::mooring::{self, in_band, meter};
 use crate::seconds;
@@ -50,10 +51,19 @@ pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: V
     if worker.hands == Hands::Forklift {
         return forklift_work(world, prev_a, jobs.len() > 1, home);
     }
+    if worker.hands == Hands::Crane {
+        return crane_work(world, prev_a, jobs.len() > 1);
+    }
+    if worker.hands == Hands::Tractor {
+        return tractor_work(world, prev_a, jobs.len() > 1, home);
+    }
     if let Some(input) = pier_work(world, worker, &others, jobs, reach, prev_a, press) {
         return input;
     }
     if let Some(input) = quay_work(world, worker, &others, jobs, prev_a, press) {
+        return input;
+    }
+    if let Some(input) = terminal_work(world, worker, &others, jobs, press) {
         return input;
     }
     walk_to(worker.pos, home)
@@ -111,7 +121,7 @@ fn pier_work(
             }
             return Some(arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press));
         }
-        Hands::Empty | Hands::Forklift => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor => {}
     }
 
     if jobs.contains(&Job::Lines)
@@ -249,8 +259,13 @@ fn forklift_work(world: &World, prev_a: bool, leave: bool, home: Vec2) -> Input 
 
 /// The arrows that bring the forklift to `target` and stop it there.
 fn steer(lift: &forklift::Forklift, target: Vec2, top: f32) -> Input {
+    steer_body(lift.pos, lift.vel, target, top)
+}
+
+/// The arrows that bring a body at `pos` going `vel` to `target` and stop it.
+fn steer_body(pos: Vec2, vel: Vec2, target: Vec2, top: f32) -> Input {
     let gain = 2.5;
-    let mut want = (target - lift.pos) * gain;
+    let mut want = (target - pos) * gain;
     if want.length() > top {
         want = want.normalized() * top;
     }
@@ -263,9 +278,148 @@ fn steer(lift: &forklift::Forklift, target: Vec2, top: f32) -> Input {
             0
         }
     };
-    let x = push(want.x, lift.vel.x);
-    let y = push(want.y, lift.vel.y);
+    let x = push(want.x, vel.x);
+    let y = push(want.y, vel.y);
     Input { left: x < 0, right: x > 0, up: y < 0, down: y > 0, ..Input::NONE }
+}
+
+/// The container berth's jobs, walking: climb the crane while there are
+/// boxes to bring ashore and room in the lane for them, get on the tractor
+/// while there are boxes in the lane.
+fn terminal_work(
+    world: &World,
+    worker: &Worker,
+    others: &[Other],
+    jobs: &[Job],
+    press: impl Fn(Input) -> Input + Copy,
+) -> Option<Input> {
+    if !world.port.terminal_open() || worker.hands != Hands::Empty {
+        return None;
+    }
+    let t = &world.terminal;
+    let tuning = &world.tuning;
+    let taken = |hands: Hands| world.workers().iter().any(|w| w.hands == hands);
+    let room = t.free_ground_near(t.crane.x).is_some();
+    let aboard = t.alongside().is_some_and(|f| f.left() > 0) || t.on_spreader().is_some();
+    let ladder = t.crane.ladder();
+    if jobs.contains(&Job::Crane) && !taken(Hands::Crane) && aboard && room && !nearer(others, worker, Job::Crane, ladder)
+    {
+        return Some(arrive(worker.pos, ladder, tuning.crane.mount_reach - 3.0, press));
+    }
+    let lane = (0..GROUND.len()).any(|g| t.on_ground(g).is_some()) || t.on_trailer().is_some();
+    let tr = t.tractor.pos;
+    if jobs.contains(&Job::Tractor) && !taken(Hands::Tractor) && lane && !nearer(others, worker, Job::Tractor, tr) {
+        return Some(arrive(worker.pos, tr, tuning.tractor.mount_reach - 3.0, press));
+    }
+    None
+}
+
+/// The crane driver's next move: run out over the nearest bay with boxes,
+/// pick the top one once the spreader hangs still, bring it in over the
+/// tractor waiting in the lane or a free mark on the ground, and set it down
+/// once still again. The driver eases off against the swing so the box comes
+/// to rest over its mark. You climb down, `leave`,
+/// when there is nothing to move or nowhere to put it; a hired driver stays.
+fn crane_work(world: &World, prev_a: bool, leave: bool) -> Input {
+    let t = &world.terminal;
+    let tuning = &world.tuning;
+    let c = &t.crane;
+    let target = match t.on_spreader() {
+        Some(_) => {
+            let tr = &t.tractor;
+            let waiting = t.on_trailer().is_none()
+                && (tr.pos.y - LANE_Y).abs() <= 2.0
+                && (tr.pos.x - c.x).abs() <= 30.0
+                && tr.speed() <= 1.0;
+            if waiting {
+                Some(vec2(tr.pos.x, LANE_Y))
+            } else {
+                t.free_ground_near(c.x).map(|g| vec2(GROUND[g], LANE_Y))
+            }
+        }
+        None => t.alongside().and_then(|f| {
+            (0..BAYS.len())
+                .filter(|&k| !f.bays[k].is_empty())
+                .min_by(|&a, &b| (f.bay_x(a) - c.x).abs().total_cmp(&(f.bay_x(b) - c.x).abs()))
+                .map(|k| vec2(f.bay_x(k), BAY_Y))
+        }),
+    };
+    let still = c.vx.abs() < 1.0 && c.tv.abs() < 1.0 && c.hoist == 0;
+    let Some(target) = target else {
+        if leave && still {
+            return Input { b: true, ..Input::NONE };
+        }
+        return crane_push(world, vec2(c.x, c.trolley));
+    };
+    let at = c.spreader();
+    let there = (at.x - target.x).abs() <= tuning.crane.reach - 3.0 && (at.y - target.y).abs() <= tuning.crane.hook - 2.0;
+    let calm = c.swing.length() <= tuning.crane.swing_ok * 0.6 && c.sv.length() <= 4.0;
+    if there && calm && c.hoist == 0 {
+        return if prev_a { Input::NONE } else { Input { a: true, ..Input::NONE } };
+    }
+    crane_push(world, target)
+}
+
+/// The arrows that bring the crane over `target` and hold it, easing off as
+/// the box swings toward it so it does not swing past.
+fn crane_push(world: &World, target: Vec2) -> Input {
+    let c = &world.terminal.crane;
+    let push = |off: f32, v: f32, sv: f32| -> i32 {
+        let want = off * 3.0 - v * 2.0 - sv;
+        if want > 3.0 {
+            1
+        } else if want < -3.0 {
+            -1
+        } else {
+            0
+        }
+    };
+    let x = push(target.x - c.x, c.vx, c.sv.x);
+    let y = push(target.y - c.trolley, c.tv, c.sv.y);
+    Input { left: x < 0, right: x > 0, up: y < 0, down: y > 0, ..Input::NONE }
+}
+
+/// The tractor driver's next move: load the box on the ground nearest, or
+/// wait in the lane under the crane for one, and take it to a free slot of
+/// its row. You climb off, `leave`, once there is nothing to move.
+fn tractor_work(world: &World, prev_a: bool, leave: bool, home: Vec2) -> Input {
+    let t = &world.terminal;
+    let tuning = &world.tuning;
+    let tr = &t.tractor;
+    let reach = tuning.tractor.reach - 2.0;
+    let slow = tr.speed() <= tuning.tractor.slow * 0.6;
+    let press = || if prev_a { Input::NONE } else { Input { a: true, ..Input::NONE } };
+    if let Some(k) = t.on_trailer() {
+        let row = t.boxes[k].row;
+        let Some(s) = t.free_slot_near(row, tr.pos) else {
+            return steer_body(tr.pos, tr.vel, tr.pos, 20.0);
+        };
+        let at = slot(row, s);
+        if tr.pos.distance(at) <= reach && slow {
+            return press();
+        }
+        return steer_body(tr.pos, tr.vel, at, 40.0);
+    }
+    let ground = (0..GROUND.len())
+        .filter(|&g| t.on_ground(g).is_some())
+        .min_by(|&a, &b| (GROUND[a] - tr.pos.x).abs().total_cmp(&(GROUND[b] - tr.pos.x).abs()));
+    if let Some(g) = ground {
+        let at = vec2(GROUND[g], LANE_Y);
+        if tr.pos.distance(at) <= reach && slow {
+            return press();
+        }
+        return steer_body(tr.pos, tr.vel, at, 40.0);
+    }
+    let coming = t.on_spreader().is_some() || t.alongside().is_some_and(|f| f.left() > 0);
+    let crane_driven = world.workers().iter().any(|w| w.hands == Hands::Crane);
+    if coming && crane_driven {
+        return steer_body(tr.pos, tr.vel, vec2(t.crane.x, LANE_Y), 30.0);
+    }
+    if leave && tr.speed() <= tuning.tractor.slow {
+        return Input { b: true, ..Input::NONE };
+    }
+    let park = if leave { tr.pos } else { home + vec2(0.0, 14.0) };
+    steer_body(tr.pos, tr.vel, park, 30.0)
 }
 
 /// The linesman's next move, if a line wants one: catch, pick up, call for,

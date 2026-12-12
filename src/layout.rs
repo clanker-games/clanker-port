@@ -66,6 +66,12 @@ pub const SCREEN_W: f32 = 320.0;
 /// The port once the small quay is built: it runs on to the right, and the
 /// view follows you along it.
 pub const PORT_W: f32 = 640.0;
+/// Where the small quay ends and the container terminal begins.
+pub const QUAY_END: f32 = PORT_W;
+/// The port once the container berth is built: a third screen.
+pub const TERMINAL_W: f32 = 960.0;
+/// Where the worker may stand once the container berth is built.
+pub const TERMINAL_WALK: Rect = Rect::new(6.0, 106.0, 948.0, 68.0);
 /// Where the worker may stand once the quay is built.
 pub const QUAY_WALK: Rect = Rect::new(6.0, 106.0, 628.0, 68.0);
 /// Where the quay starts: right of the pier.
@@ -119,3 +125,42 @@ pub const YARD_SLOTS: [Vec2; 6] = [
 ];
 /// Where the forklift is parked each morning.
 pub const FORKLIFT_HOME: Vec2 = vec2(606.0, 140.0);
+
+/// The container terminal, right of the small quay.
+pub mod terminal {
+    use engine::prelude::*;
+
+    /// The feeder's middle once alongside.
+    pub const BERTH: Vec2 = Vec2 { x: 800.0, y: 80.0 };
+    /// A feeder comes from, and leaves for, off the top right.
+    pub const OFFSHORE: Vec2 = Vec2 { x: 1010.0, y: -60.0 };
+    /// The x of each of the feeder's bays, from its middle, and the y of a box
+    /// in its hold.
+    pub const BAYS: [f32; 6] = [-75.0, -45.0, -15.0, 15.0, 45.0, 75.0];
+    pub const BAY_Y: f32 = 80.0;
+    /// The crane runs on rails along the quay between these x.
+    pub const CRANE_MIN: f32 = 690.0;
+    pub const CRANE_MAX: f32 = 910.0;
+    pub const CRANE_HOME: f32 = 700.0;
+    /// Its trolley runs out over the ship and in over the lane.
+    pub const TROLLEY_MIN: f32 = 64.0;
+    pub const TROLLEY_MAX: f32 = 146.0;
+    /// The crane's ladder, from the gantry's x, on the quay.
+    pub const LADDER: Vec2 = Vec2 { x: -16.0, y: 118.0 };
+    /// The truck lane under the crane, and where a box set on the ground lies.
+    pub const LANE_Y: f32 = 134.0;
+    pub const GROUND: [f32; 10] = [690.0, 714.0, 738.0, 762.0, 786.0, 810.0, 834.0, 858.0, 882.0, 906.0];
+    /// The yard's two rows, A above B, and their slots.
+    pub const ROWS: [f32; 2] = [153.0, 165.0];
+    pub const SLOT_X0: f32 = 668.0;
+    pub const SLOT_PITCH: f32 = 24.0;
+    pub const SLOTS: usize = 12;
+    /// Where the yard tractor may drive, and where it parks.
+    pub const DRIVE: Rect = Rect::new(650.0, 124.0, 300.0, 48.0);
+    pub const TRACTOR_HOME: Vec2 = Vec2 { x: 934.0, y: 134.0 };
+
+    /// The middle of yard slot `slot` of row `row`.
+    pub fn slot(row: usize, slot: usize) -> Vec2 {
+        vec2(SLOT_X0 + slot as f32 * SLOT_PITCH, ROWS[row.min(1)])
+    }
+}

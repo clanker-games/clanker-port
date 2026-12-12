@@ -14,15 +14,22 @@ pub enum Project {
     Quay,
     /// The quay's berth dredged to 5 m, deep enough for a coaster.
     Dredge,
+    /// A container berth beyond the quay: a quay crane on rails, a truck
+    /// lane, a stacking yard and a yard tractor.
+    Berth,
+    /// The container berth dredged to 9 m, deep enough for a feeder.
+    Deep,
 }
 
 impl Project {
-    pub const ALL: [Project; 2] = [Project::Quay, Project::Dredge];
+    pub const ALL: [Project; 4] = [Project::Quay, Project::Dredge, Project::Berth, Project::Deep];
 
     pub fn name(self) -> &'static str {
         match self {
             Project::Quay => "Small quay",
             Project::Dredge => "Dredge to 5 m",
+            Project::Berth => "Box berth",
+            Project::Deep => "Dredge to 9 m",
         }
     }
 
@@ -30,6 +37,8 @@ impl Project {
         match self {
             Project::Quay => tuning.build.quay_cost,
             Project::Dredge => tuning.build.dredge_cost,
+            Project::Berth => tuning.build.berth_cost,
+            Project::Deep => tuning.build.deep_cost,
         }
     }
 
@@ -38,6 +47,8 @@ impl Project {
         match self {
             Project::Quay => "A coaster quay, a yard, a forklift.",
             Project::Dredge => "Coasters can come alongside.",
+            Project::Berth => "A crane, a lane, a yard, a tractor.",
+            Project::Deep => "Feeders can come alongside.",
         }
     }
 
@@ -45,6 +56,8 @@ impl Project {
         match self {
             Project::Quay => tuning.build.quay_days,
             Project::Dredge => tuning.build.dredge_days,
+            Project::Berth => tuning.build.berth_days,
+            Project::Deep => tuning.build.deep_days,
         }
     }
 }
@@ -65,6 +78,11 @@ pub enum Build {
 pub struct Port {
     pub quay: Build,
     pub dredge: Build,
+    /// The container berth and its dredging to 9 m.
+    #[serde(default)]
+    pub berth: Build,
+    #[serde(default)]
+    pub deep: Build,
 }
 
 impl Port {
@@ -72,6 +90,8 @@ impl Port {
         match project {
             Project::Quay => self.quay,
             Project::Dredge => self.dredge,
+            Project::Berth => self.berth,
+            Project::Deep => self.deep,
         }
     }
 
@@ -79,6 +99,8 @@ impl Port {
         match project {
             Project::Quay => &mut self.quay,
             Project::Dredge => &mut self.dredge,
+            Project::Berth => &mut self.berth,
+            Project::Deep => &mut self.deep,
         }
     }
 
@@ -92,9 +114,27 @@ impl Port {
         self.quay == Build::Done && self.dredge == Build::Done
     }
 
-    /// The jobs there are now: the pier's, and the quay's once it is open.
+    /// The container berth is open: its crane and tractor can be worked.
+    pub fn terminal_open(&self) -> bool {
+        self.berth == Build::Done
+    }
+
+    /// Feeders come: the berth is open and dredged to 9 m.
+    pub fn feeders(&self) -> bool {
+        self.berth == Build::Done && self.deep == Build::Done
+    }
+
+    /// The jobs there are now: the pier's, the quay's once it is open, and
+    /// the container berth's once that is.
     pub fn jobs(&self) -> &'static [crate::mastery::Job] {
-        if self.quay_open() { &crate::mastery::Job::ALL } else { &crate::mastery::Job::PIER }
+        use crate::mastery::Job;
+        if self.terminal_open() {
+            &Job::ALL
+        } else if self.quay_open() {
+            &Job::QUAY
+        } else {
+            &Job::PIER
+        }
     }
 
     /// Why `project` cannot be bought with `money`, or None if it can.
@@ -103,6 +143,8 @@ impl Port {
             Build::Done => Some("Built."),
             Build::Building { .. } => Some("Building."),
             Build::Not if project == Project::Dredge && self.quay == Build::Not => Some("Build the quay first."),
+            Build::Not if project == Project::Berth && self.quay == Build::Not => Some("Build the quay first."),
+            Build::Not if project == Project::Deep && self.berth == Build::Not => Some("Build the berth first."),
             Build::Not if money < project.cost(tuning) => Some("Not enough money."),
             Build::Not => None,
         }
