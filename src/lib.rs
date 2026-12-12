@@ -47,9 +47,11 @@ pub mod dusk;
 pub mod terminal;
 pub mod terminal_scene;
 pub mod contracts;
+pub mod storm;
 pub mod weather;
 pub mod worker;
 
+use crate::storm::Gale;
 use crate::weather::Weather;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -608,6 +610,23 @@ pub struct WeatherTuning {
     pub wind_wrap: f32,
     /// How far east a heaving line is blown at most.
     pub wind_throw: f32,
+    /// The share of later days that are stormy, and the first day one can be.
+    pub storm_chance: f32,
+    pub storm_from: u32,
+}
+
+/// A storm day's squall (M39).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StormTuning {
+    /// The squall comes between these shares of the working day.
+    pub at_min: f32,
+    pub at_max: f32,
+    /// Seconds it is called before it comes, and seconds it blows.
+    pub warning: f32,
+    pub lasts: f32,
+    /// Seconds a line not doubled holds in the gusts before it parts.
+    pub strain: f32,
 }
 
 /// What the upgrades on the board change.
@@ -774,6 +793,7 @@ pub struct Tuning {
     pub warehouse: WarehouseTuning,
     pub upgrade: UpgradeTuning,
     pub weather: WeatherTuning,
+    pub storm: StormTuning,
     pub contract: ContractTuning,
     pub freight: FreightTuning,
     pub bunker: BunkerTuning,
@@ -910,6 +930,12 @@ pub enum Event {
     CrateTaken { boat: u32 },
     CrateSold { fresh: bool, pay: i64 },
     CrateBack { boat: u32 },
+    /// A storm's squall is called, comes, and passes (M39).
+    StormCalled,
+    StormBlowing,
+    StormPassed,
+    /// A line doubled up against the storm.
+    LineDoubled { boat: u32, line: usize },
     /// A goal on the ladder met (M35), its bonus paid.
     GoalMet { goal: u32, reward: i64 },
     BoardOpened,
@@ -1092,6 +1118,11 @@ impl World {
     }
 
     /// The tide now, -1 to 1.
+    /// Where the day stands with its storm, if it has one (M39).
+    pub fn gale(&self) -> Gale {
+        storm::gale(self.terminal.weather, self.day.number, self.day.clock, &self.tuning)
+    }
+
     pub fn tide(&self) -> f32 {
         self.day.tide(&self.tuning)
     }
@@ -1314,13 +1345,27 @@ impl World {
     fn work(&mut self, input: &Input, newly: Input, events: &mut Vec<Event>) {
         let closing = self.day.closing(&self.tuning);
         let overtime = self.day.clock >= Day::length(&self.tuning) + self.overtime();
+        let was = self.gale();
         self.day.clock += 1;
+        let gale = self.gale();
+        if gale != was {
+            events.push(match gale {
+                Gale::Coming => Event::StormCalled,
+                Gale::Blowing => Event::StormBlowing,
+                Gale::Calm => Event::StormPassed,
+            });
+        }
         for _ in 0..day::due(&mut self.day) {
             boat::arrive(&mut self.boats, &mut self.ids, &mut self.rng, &self.tuning, events);
-            if self.port.market()
-                && let Some(b) = self.boats.last_mut()
-            {
-                b.catch = market::catch_for(b.id, &self.tuning);
+            if let Some(b) = self.boats.last_mut() {
+                if self.port.market() {
+                    b.catch = market::catch_for(b.id, &self.tuning);
+                }
+                // In a storm a boat waits at anchor for it to pass.
+                if gale == Gale::Blowing && b.phase == boat::Phase::Arriving {
+                    b.phase = boat::Phase::Waiting;
+                    b.pos.y = layout::ANCHORAGE.y;
+                }
             }
         }
         let first = events.len();
@@ -1421,6 +1466,7 @@ impl World {
             self.frame,
             closing,
             overtime,
+            gale == Gale::Blowing,
             &self.tuning,
             events,
         );
@@ -1429,7 +1475,7 @@ impl World {
         let berth = self.berth();
         if let Some(i) = berth {
             mooring::fly(&mut self.boats[i], events);
-            mooring::strain(&mut self.boats[i], tide, &self.tuning, events);
+            mooring::strain(&mut self.boats[i], tide, gale, &self.tuning, events);
         }
 
         // Each hire's input is what a good hand at their job would do, now
@@ -1510,6 +1556,7 @@ impl World {
         let barge_taken = self.workers().iter().any(|w| w.hands == Hands::Barge);
         let width = self.width();
         let walk = self.walk();
+        let gale = self.gale();
         let worker = match who {
             Who::You => &mut self.worker,
             Who::Hire(k) => &mut self.hires[k].worker,
@@ -1616,6 +1663,7 @@ impl World {
                 self.frame,
                 tide,
                 self.terminal.weather,
+                gale,
                 &mut self.rng,
                 &self.tuning,
                 events,
@@ -2069,6 +2117,7 @@ impl World {
                     Weather::Wind => format!("Day {day}. Windy: lines blow wide."),
                     Weather::Fog if self.port.terminal_open() => format!("Day {day}. Fog: ships come in slow."),
                     Weather::Fog => format!("Day {day}. Fog on the water."),
+                    Weather::Storm => format!("Day {day}. A storm is due today."),
                     _ => format!("Day {day}. Boats are due."),
                 }),
                 Event::Hired { job } => Some(format!("Hired a {}.", job.hand_name().to_lowercase())),
@@ -2125,6 +2174,10 @@ impl World {
                 Event::FireStarted { east: false } => Some("Fire in the yard!".to_string()),
                 Event::FireStarted { east: true } => Some("Fire in the east yard!".to_string()),
                 Event::FireOut { .. } => Some("The fire is out.".to_string()),
+                Event::StormCalled => Some("Storm coming! Double the lines.".to_string()),
+                Event::StormBlowing => Some("The storm is here. Hold on!".to_string()),
+                Event::StormPassed => Some("The storm has passed.".to_string()),
+                Event::LineDoubled { .. } => Some("Line doubled up.".to_string()),
                 Event::CrateSold { fresh: true, pay } => Some(format!("Fresh fish! +${pay}")),
                 Event::CrateSold { pay, .. } => Some(format!("Fish sold. +${pay}")),
                 Event::FerryDocked { .. } => Some("The ferry is in. Drive the cars off!".to_string()),

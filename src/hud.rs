@@ -909,6 +909,9 @@ pub fn hint(world: &World) -> String {
         if let Some(going) = world.boats.iter().find(|b| b.phase == Phase::Departing && b.served) {
             return format!("The {} is leaving.", going.name);
         }
+        if world.gale() == crate::storm::Gale::Blowing {
+            return "The storm is here. Boats wait.".to_string();
+        }
         if world.day.closing(&world.tuning) {
             return "Closing time. The day is nearly done.".to_string();
         }
@@ -955,6 +958,17 @@ pub fn hint(world: &World) -> String {
         }
         Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } | Hands::Crate { .. } => {}
     }
+    let gale = world.gale();
+    if gale.near() && boat.moored() {
+        for (i, line) in boat.lines.iter().enumerate() {
+            if line.state == LineState::Fast && !line.doubled {
+                if w.near(BOLLARDS[i], world.tuning.worker.reach) {
+                    return format!("Z: double up the {} line.", end_name(i));
+                }
+                return "Storm! Double up both lines.".to_string();
+            }
+        }
+    }
     for (i, line) in boat.lines.iter().enumerate() {
         match line.state {
             LineState::Thrown { .. } => return "Catch the line! Z as it lands.".to_string(),
@@ -992,6 +1006,9 @@ pub fn hint(world: &World) -> String {
             return "Z: take a crate of fish.".to_string();
         }
         return "It has fish. Go to its hatch.".to_string();
+    }
+    if gale == crate::storm::Gale::Blowing {
+        return "No boat leaves in the storm.".to_string();
     }
     "All done. Cast off: Z at each bollard.".to_string()
 }

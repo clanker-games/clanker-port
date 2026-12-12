@@ -62,11 +62,14 @@ pub struct Line {
     pub tide_at: f32,
     /// Steps it has been taut, the tide having moved too far since.
     pub taut: u32,
+    /// Doubled up against a storm (M39).
+    #[serde(default)]
+    pub doubled: bool,
 }
 
 impl Line {
     pub fn new() -> Line {
-        Line { state: LineState::Aboard, clean: false, slips: 0, tide_at: 0.0, taut: 0 }
+        Line { state: LineState::Aboard, clean: false, slips: 0, tide_at: 0.0, taut: 0, doubled: false }
     }
 }
 
@@ -255,6 +258,7 @@ pub fn step(
     frame: u64,
     closing: bool,
     overtime: bool,
+    hold: bool,
     tuning: &Tuning,
     events: &mut Vec<Event>,
 ) {
@@ -266,7 +270,10 @@ pub fn step(
                 let spot = vec2(ANCHORAGE.x + slot * ANCHOR_GAP, ANCHORAGE.y);
                 slot += 1.0;
                 approach(&mut b.pos, spot, top);
-                b.waited += 1;
+                // Nobody minds waiting out a storm.
+                if !hold {
+                    b.waited += 1;
+                }
                 if closing || b.waited > seconds(tuning.day.patience) {
                     give_up(b, stats, events);
                 }
@@ -317,7 +324,8 @@ pub fn step(
         }
     }
 
-    if berth_free(boats)
+    if !hold
+        && berth_free(boats)
         && let Some(next) = boats.iter_mut().find(|b| b.phase == Phase::Waiting)
     {
         next.phase = Phase::Arriving;

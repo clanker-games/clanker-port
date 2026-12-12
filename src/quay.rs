@@ -200,7 +200,7 @@ pub fn light(frame: u64, since: u64, tuning: &Tuning) -> f32 {
 /// Pixels either side of a lock that count as the light on it: fewer in the
 /// wind, when the deck cargo shifts (M21).
 pub fn lash_band(weather: Weather, tuning: &Tuning) -> f32 {
-    let wind = if weather == Weather::Wind { tuning.weather.wind_wrap } else { 1.0 };
+    let wind = if weather.windy() { tuning.weather.wind_wrap } else { 1.0 };
     tuning.coaster.lash_band * wind
 }
 

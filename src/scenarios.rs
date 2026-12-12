@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 69] = [
+pub const NAMES: [&str; 71] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -96,6 +96,8 @@ pub const NAMES: [&str; 69] = [
     "ferry_crew",
     "market",
     "market_crew",
+    "storm",
+    "storm_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -431,6 +433,30 @@ pub fn build(world: &mut World, name: &str) {
             let left = seconds(world.tuning.ferry.stay_max);
             world.ferries.cars.push(Car { id: b, pos: BAYS[1], paint: 0, upright: true, spot: Spot::Parked { bay: 1, left } });
             world.worker.pos = RAMP_END + vec2(10.0, 4.0);
+        }
+        // A storm day (M39), its squall just called: a fishing boat tied off,
+        // fuelled and with no stores wanted, its lines single; you by the
+        // bow bollard.
+        "storm" => {
+            world.day.number = world.tuning.weather.storm_from;
+            world.terminal.weather = Weather::Storm;
+            let w = crate::storm::window(Weather::Storm, world.day.number, &world.tuning).unwrap();
+            world.day.clock = w.called + seconds(1.0);
+            let mut boat = moored(world);
+            boat.sold = boat.tank_full - boat.tank;
+            boat.tank = boat.tank_full;
+            boat.fueled = true;
+            boat.order.clear();
+            world.worker.pos = BOLLARDS[0] + vec2(0.0, 4.0);
+            world.boats.push(boat);
+        }
+        // A whole storm day at the pier and the small quay with a hand at
+        // each of their jobs, the linesman among them.
+        "storm_crew" => {
+            build(world, "port_crew");
+            world.day.number = world.tuning.weather.storm_from;
+            world.terminal.weather = Weather::Storm;
+            world.hires = crew::turn_out(&world.crew, world.day.number);
         }
         // The fish market built (M37) and a fishing boat tied off with three
         // crates in its hold, fuel and stores already seen to; you at its
@@ -934,6 +960,7 @@ pub fn build(world: &mut World, name: &str) {
             | "ferry"
             | "ferry_crew"
             | "market_crew"
+            | "storm_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

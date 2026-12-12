@@ -405,6 +405,14 @@ fn pier_work(
         Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } => {}
     }
 
+    // A storm called or blowing: double up the lines first (M39).
+    if jobs.contains(&Job::Lines) && world.gale().near() && boat.moored() {
+        for (i, line) in boat.lines.iter().enumerate() {
+            if !line.doubled && !nearer(others, worker, Job::Lines, BOLLARDS[i]) {
+                return Some(arrive(worker.pos, BOLLARDS[i], reach, press));
+            }
+        }
+    }
     if jobs.contains(&Job::Lines)
         && let Some(input) = lines_work(world, worker, others, boat, reach, press)
     {
@@ -434,7 +442,7 @@ fn pier_work(
     if jobs.contains(&Job::Fish) && !boat.settled && crate::market::left(boat) > 0 && !nearer(others, worker, Job::Fish, HATCH) {
         return Some(arrive(worker.pos, HATCH, tuning.market.reach - 3.0, press));
     }
-    if jobs.contains(&Job::Lines) && boat.ready_to_go() {
+    if jobs.contains(&Job::Lines) && boat.ready_to_go() && world.gale() != crate::storm::Gale::Blowing {
         // Cast off: once one line is free the boat is no longer moored.
         for (i, line) in boat.lines.iter().enumerate() {
             if line.state == LineState::Fast && !nearer(others, worker, Job::Lines, BOLLARDS[i]) {

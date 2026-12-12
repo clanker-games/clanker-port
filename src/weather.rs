@@ -18,6 +18,8 @@ pub enum Weather {
     Clear,
     Wind,
     Fog,
+    /// A storm day (M39): windy all day, with a squall that passes once.
+    Storm,
 }
 
 impl Weather {
@@ -34,6 +36,8 @@ impl Weather {
             Weather::Wind
         } else if roll < w.wind_chance + w.fog_chance {
             Weather::Fog
+        } else if roll < w.wind_chance + w.fog_chance + w.storm_chance && day >= w.storm_from {
+            Weather::Storm
         } else {
             Weather::Clear
         }
@@ -45,13 +49,19 @@ impl Weather {
             Weather::Clear => "CLEAR",
             Weather::Wind => "WIND",
             Weather::Fog => "FOG",
+            Weather::Storm => "STORM",
         }
+    }
+
+    /// Wind or a storm: the gusts push cranes and blow lines wide.
+    pub fn windy(self) -> bool {
+        matches!(self, Weather::Wind | Weather::Storm)
     }
 
     /// How much harder than the tide alone a ship is set north in the
     /// channel.
     pub fn set(self, tuning: &Tuning) -> f32 {
-        if self == Weather::Wind { tuning.weather.wind_set } else { 1.0 }
+        if self.windy() { tuning.weather.wind_set } else { 1.0 }
     }
 
     /// The share of its top speed a ship keeps to under the pilot.
@@ -62,7 +72,7 @@ impl Weather {
     /// The wind's push on a crane's spreader at step `clock`, in pixels a
     /// second a second along the quay: gusting one way, then the other.
     pub fn gust(self, clock: u32, tuning: &Tuning) -> f32 {
-        if self != Weather::Wind {
+        if !self.windy() {
             return 0.0;
         }
         let w = &tuning.weather;

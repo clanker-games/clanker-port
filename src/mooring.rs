@@ -7,6 +7,7 @@ use engine::prelude::*;
 
 use crate::boat::{Boat, Line, LineState, Phase};
 use crate::layout::{BOLLARDS, quay_below};
+use crate::storm::Gale;
 use crate::weather::Weather;
 use crate::worker::{Hands, Worker};
 use crate::{Event, Tuning, seconds};
@@ -25,7 +26,7 @@ pub fn meter(frame: u64, since: u64, tuning: &Tuning) -> f32 {
 /// The share of the wrap meter that counts as a good wrap today: narrower
 /// in the wind, as the line snatches.
 pub fn band(weather: Weather, tuning: &Tuning) -> f32 {
-    let wind = if weather == Weather::Wind { tuning.weather.wind_wrap } else { 1.0 };
+    let wind = if weather.windy() { tuning.weather.wind_wrap } else { 1.0 };
     tuning.lines.wrap_band * wind
 }
 
@@ -59,6 +60,7 @@ pub fn press(
     frame: u64,
     tide: f32,
     weather: Weather,
+    gale: Gale,
     rng: &mut Rng,
     tuning: &Tuning,
     events: &mut Vec<Event>,
@@ -144,6 +146,16 @@ pub fn press(
                             return true;
                         }
                     }
+                    // Doubling up a line against a storm that is coming or
+                    // blowing: a second line from the same bollard.
+                    LineState::Fast if gale.near() && !boat.lines[i].doubled && worker.near(BOLLARDS[i], reach) => {
+                        let line = &mut boat.lines[i];
+                        line.doubled = true;
+                        line.taut = 0;
+                        line.tide_at = tide;
+                        events.push(Event::LineDoubled { boat: boat.id, line: i });
+                        return true;
+                    }
                     // Easing a line the tide has pulled taut: slack it off and
                     // make it fast again at the new height.
                     LineState::Fast if boat.lines[i].taut > 0 && worker.near(BOLLARDS[i], reach) => {
@@ -152,7 +164,7 @@ pub fn press(
                         events.push(Event::LineEased { boat: boat.id, line: i });
                         return true;
                     }
-                    LineState::Fast if boat.ready_to_go() && worker.near(BOLLARDS[i], reach) => {
+                    LineState::Fast if boat.ready_to_go() && gale != Gale::Blowing && worker.near(BOLLARDS[i], reach) => {
                         boat.lines[i].state = LineState::Released;
                         events.push(Event::CastOff { boat: boat.id, line: i });
                         if boat.lines.iter().all(|line| line.state == LineState::Released) {
@@ -172,7 +184,7 @@ pub fn press(
                 {
                     let mut wobble = vec2(rng.range_f32(-3.0, 3.0), rng.range_f32(0.0, 3.0));
                     // In the wind it is blown east of you as it flies.
-                    if weather == Weather::Wind {
+                    if weather.windy() {
                         wobble.x += tuning.weather.wind_throw * rng.range_f32(0.6, 1.0);
                     }
                     let to = crate::worker::clamp_to(worker.pos + wobble, crate::layout::WALK);
@@ -191,7 +203,7 @@ pub fn press(
 /// height goes taut once the water has moved `slack` from it, and parts if it
 /// is left taut for `strain` seconds: the crew hauls it back aboard to throw
 /// again, and the port pays for it. Runs every step.
-pub fn strain(boat: &mut Boat, tide: f32, tuning: &Tuning, events: &mut Vec<Event>) {
+pub fn strain(boat: &mut Boat, tide: f32, gale: Gale, tuning: &Tuning, events: &mut Vec<Event>) {
     if boat.phase != Phase::AtBerth {
         return;
     }
@@ -200,7 +212,9 @@ pub fn strain(boat: &mut Boat, tide: f32, tuning: &Tuning, events: &mut Vec<Even
             line.taut = 0;
             continue;
         }
-        if (tide - line.tide_at).abs() <= tuning.tide.slack {
+        // In a storm's gusts a single line strains whatever the tide.
+        let gusts = gale == Gale::Blowing && !line.doubled;
+        if !gusts && (tide - line.tide_at).abs() <= tuning.tide.slack {
             line.taut = 0;
             continue;
         }
@@ -208,7 +222,8 @@ pub fn strain(boat: &mut Boat, tide: f32, tuning: &Tuning, events: &mut Vec<Even
         if line.taut == 1 {
             events.push(Event::LineTaut { boat: boat.id, line: i });
         }
-        if line.taut > seconds(tuning.tide.strain) {
+        let holds = if gusts { tuning.storm.strain } else { tuning.tide.strain };
+        if line.taut > seconds(holds) {
             *line = Line::new();
             boat.parted += 1;
             events.push(Event::LineParted { boat: boat.id, line: i });

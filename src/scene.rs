@@ -180,24 +180,55 @@ pub fn draw(world: &World, d: &mut DrawList) {
     crate::dusk::draw(world, d);
 }
 
+/// Streaks over open water, blowing in from the west.
+fn streaks(world: &World, view: Rect, d: &mut DrawList) {
+    let t = world.frame as f32;
+    for k in 0..24u32 {
+        let row = (k * 37 % 23) as f32;
+        let y = 4.0 + row * 4.0;
+        let speed = 0.9 + (k % 5) as f32 * 0.25;
+        let span = view.w + 40.0;
+        let x = view.x + (k as f32 * 53.0 + t * speed).rem_euclid(span) - 20.0;
+        let len = 10.0 + (k % 3) as f32 * 5.0;
+        d.line(vec2(x, y), vec2(x + len, y), pal::FOAM.with_alpha(170)).tag("wind", k);
+    }
+}
+
+/// A storm's squall (M39): the sky darkens as it is called, and while it
+/// blows, slanting rain over everything.
+fn storm(world: &World, view: Rect, d: &mut DrawList) {
+    use crate::storm::Gale;
+    let gale = world.gale();
+    let dark = match gale {
+        Gale::Calm => return,
+        Gale::Coming => 50,
+        Gale::Blowing => 100,
+    };
+    d.rect(view, pal::NIGHT.with_alpha(dark)).tag("storm", 0);
+    if gale != Gale::Blowing {
+        return;
+    }
+    let t = world.frame as f32;
+    for k in 0..70u32 {
+        let x0 = (k * 97 % 331) as f32;
+        let y0 = (k * 59 % 181) as f32;
+        let speed = 3.0 + (k % 4) as f32;
+        let x = view.x + (x0 + t * speed * 0.5).rem_euclid(view.w + 20.0) - 10.0;
+        let y = view.y + (y0 + t * speed).rem_euclid(view.h + 10.0) - 5.0;
+        d.line(vec2(x, y), vec2(x + 2.0, y + 5.0), pal::FOAM.with_alpha(140)).tag("rain", k);
+    }
+}
+
 /// The day's weather over everything: streaks blowing across the water on a
 /// windy day, and fog that leaves only the ground near you clear.
 fn weather(world: &World, d: &mut DrawList) {
     let view = Rect::new(world.camera_x(), world.camera_y(), W, crate::layout::SCREEN_H);
     match world.terminal.weather {
         Weather::Clear => {}
-        Weather::Wind => {
-            // Streaks over open water, blowing in from the west.
-            let t = world.frame as f32;
-            for k in 0..24u32 {
-                let row = (k * 37 % 23) as f32;
-                let y = 4.0 + row * 4.0;
-                let speed = 0.9 + (k % 5) as f32 * 0.25;
-                let span = view.w + 40.0;
-                let x = view.x + (k as f32 * 53.0 + t * speed).rem_euclid(span) - 20.0;
-                let len = 10.0 + (k % 3) as f32 * 5.0;
-                d.line(vec2(x, y), vec2(x + len, y), pal::FOAM.with_alpha(170)).tag("wind", k);
-            }
+        Weather::Wind => streaks(world, view, d),
+        Weather::Storm => {
+            streaks(world, view, d);
+            storm(world, view, d);
         }
         Weather::Fog => {
             // A pale veil over every row, but for a circle round you, and
@@ -530,6 +561,14 @@ fn lines(world: &World, boat: &Boat, lift: f32, d: &mut DrawList) {
             }
             if line.state == LineState::Fast {
                 d.circle(BOLLARDS[i], 3.0, pal::ROPE).tag("line_eye", i as u32);
+            }
+            if line.state == LineState::Fast && line.doubled {
+                // The second line of a doubled-up pair, a little apart.
+                let off = if i == 0 { vec2(3.0, 0.0) } else { vec2(-3.0, 0.0) };
+                d.line(from + off, BOLLARDS[i] + vec2(0.0, 1.0), pal::YELLOW).tag("doubled", i as u32);
+            } else if line.state == LineState::Fast && world.gale().near() {
+                // A line still to double: its bollard marked.
+                d.rect_outline(Rect::centered(BOLLARDS[i] + vec2(0.0, 6.0), 9.0, 3.0), pal::YELLOW).tag("to_double", i as u32);
             }
         }
     }

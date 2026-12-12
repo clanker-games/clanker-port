@@ -2,7 +2,7 @@
 
 ## Status (2026-12-12)
 
-M1 to M38 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 302 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M38 are on `main` in msholmesdev/clanker-port.
+M1 to M39 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 311 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M39 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -327,6 +327,14 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - A new game opens with a card over the pier: the game's name, the four keys, and what the game is about. It goes as soon as you walk, after 20 seconds standing still, or when the board opens; no scenario start shows it, and the game runs on underneath it.
 - Checks: `tests/welcome.rs`, 5 tests.
 - Picture: `shots-m38/welcome.png`.
+
+### M39, storm days: done
+
+- From day 8, about one day in ten is a storm (taken from the clear days): windy all day, as on a windy day, and once, between 30% and 60% of the way through, a squall.
+- The squall is called 25 seconds before it comes ("Storm coming! Double the lines.") and the sky darkens. Z at a bollard with a fast line then doubles it up: a second, yellow line beside it, and the bollard's mark goes. For the 40 seconds it blows there is rain, no boat comes in to the pier (they wait at anchor without losing patience) and none casts off; a single line strains in the gusts whatever the tide and parts after 12 seconds. A doubled line still feels the tide and still wants easing.
+- The linesman doubles the lines first when a storm is near, and does not try to cast off while it blows.
+- Checks: `tests/storm.rs`, 9 tests: which days, the squall's timing, doubling, doubled lines holding, single lines parting, no cast-off in the storm, boats waiting at anchor, a crew's storm day, and the darker sky.
+- Pictures: `shots-m39/called.png`, `shots-m39/line_parted.png`, `shots-m39/doubled.png` (the stern doubled in the rain; the bow parted on the tide, not eased).
 
 ## Open questions
 

@@ -339,6 +339,15 @@ fog_speed = 0.6        # the share of its top speed a ship keeps to in fog
 fog_clear = 64.0       # pixels round you that the fog leaves clear
 wind_wrap = 0.7        # the share of the wrap meter's good band left in the wind
 wind_throw = 14.0      # pixels at most a heaving line is blown east of you
+storm_chance = 0.1     # the share of later days that are stormy (M39)
+storm_from = 8         # and the first day one can be
+
+[storm]
+at_min = 0.3           # the squall comes between these shares of the working day
+at_max = 0.6
+warning = 25.0         # seconds it is called before it comes
+lasts = 40.0           # seconds it blows
+strain = 12.0          # seconds a line that is not doubled holds in the gusts before it parts
 
 [contract]
 per_day = 2500         # a contract pays this for each day it covers, at the end of its last
