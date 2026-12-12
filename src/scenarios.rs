@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 47] = [
+pub const NAMES: [&str; 49] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -74,6 +74,8 @@ pub const NAMES: [&str; 47] = [
     "windy",
     "foggy",
     "contract",
+    "pier_wind",
+    "pier_fog",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -95,6 +97,16 @@ pub fn build(world: &mut World, name: &str) {
         "contract" => {
             build(world, "anchorage");
             world.port.contracts.offer = Some(crate::contracts::offer(world.day.number, &world.tuning));
+        }
+        // The boat's lines waiting on a windy day: a thrown line blows east.
+        "pier_wind" => {
+            build(world, "lines_waiting");
+            world.terminal.weather = Weather::Wind;
+        }
+        // A boat moored at the pier in fog.
+        "pier_fog" => {
+            build(world, "moored");
+            world.terminal.weather = Weather::Fog;
         }
         "lines_waiting" => {
             let boat = berthed(world);

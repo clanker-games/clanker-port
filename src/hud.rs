@@ -109,7 +109,7 @@ fn top_bar(world: &World, d: &mut DrawList) {
         && let Some(bill) = world.ledger.last()
     {
         right(d, 2.0, &format!("+${}", bill.total), pal::GREEN, 0);
-    } else if world.port.terminal_open() && world.terminal.weather != Weather::Clear {
+    } else if world.terminal.weather != Weather::Clear {
         right(d, 2.0, world.terminal.weather.name(), pal::FOAM, 0);
     }
 }
@@ -489,11 +489,12 @@ fn gauges(world: &World, d: &mut DrawList) {
             let at = BOLLARDS[i] + vec2(-16.0, 14.0);
             let bar = Rect::new(at.x, at.y, 32.0, 5.0);
             d.rect(bar, pal::INK).tag("hud", 2);
-            let band = world.tuning.lines.wrap_band * 30.0;
+            let width = mooring::band(world.terminal.weather, &world.tuning);
+            let band = width * 30.0;
             d.rect(Rect::new(at.x + 16.0 - band / 2.0, at.y + 1.0, band, 3.0), pal::GREEN)
                 .tag("hud", 2);
             let cursor = meter(world.frame, since, &world.tuning);
-            let color = if in_band(cursor, &world.tuning) { pal::HULL_LIT } else { pal::YELLOW };
+            let color = if in_band(cursor, width) { pal::HULL_LIT } else { pal::YELLOW };
             d.rect(Rect::new(at.x + 1.0 + cursor * 29.0, at.y, 2.0, 5.0), color).tag("hud", 2);
             for k in 0..world.tuning.lines.wraps {
                 let fill = if k < wraps { pal::ROPE } else { pal::NIGHT };
@@ -530,7 +531,7 @@ fn summary(world: &World, d: &mut DrawList) {
     d.text(vec2(x, y), format!("END OF DAY {}", world.day.number), pal::YELLOW).tag("hud", 6);
     // Tomorrow's weather, when it is anything but clear.
     let next = Weather::of_day(world.day.number + 1, &world.tuning);
-    if world.port.terminal_open() && next != Weather::Clear {
+    if next != Weather::Clear {
         let text = format!("NEXT {}", next.name());
         d.text(vec2(edge - 8.0 * text.len() as f32, y), text, pal::FOAM).tag("hud", 6);
     }

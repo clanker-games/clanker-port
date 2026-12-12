@@ -393,6 +393,10 @@ pub struct WeatherTuning {
     pub fog_speed: f32,
     /// Pixels round you that fog leaves clear.
     pub fog_clear: f32,
+    /// The wrap meter's good band in the wind, as a share of the calm one.
+    pub wind_wrap: f32,
+    /// How far east a heaving line is blown at most.
+    pub wind_throw: f32,
 }
 
 /// What the upgrades on the board change.
@@ -1251,6 +1255,7 @@ impl World {
                 newly.b,
                 self.frame,
                 tide,
+                self.terminal.weather,
                 &mut self.rng,
                 &self.tuning,
                 events,
@@ -1415,7 +1420,7 @@ impl World {
         self.terminal.weather = weather;
         self.east.weather = weather;
         events.push(Event::DayStarted { day: number });
-        if weather == Weather::Fog && self.port.terminal_open() {
+        if weather == Weather::Fog {
             events.push(Event::Fog);
         }
     }
@@ -1554,7 +1559,9 @@ impl World {
                 Event::MasteryUp { job, level } => Some(format!("{} mastery {level}!", job.name())),
                 Event::DayStarted { day } => Some(match self.terminal.weather {
                     Weather::Wind if self.port.terminal_open() => format!("Day {day}. Windy: steady the cranes."),
+                    Weather::Wind => format!("Day {day}. Windy: lines blow wide."),
                     Weather::Fog if self.port.terminal_open() => format!("Day {day}. Fog: ships come in slow."),
+                    Weather::Fog => format!("Day {day}. Fog on the water."),
                     _ => format!("Day {day}. Boats are due."),
                 }),
                 Event::Hired { job } => Some(format!("Hired a {}.", job.hand_name().to_lowercase())),

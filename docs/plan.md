@@ -173,6 +173,13 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Checks: `tests/contracts.rs` (offer, take from tomorrow, kept or lost; the Ships tab's row and Z; a late ship breaking it for the forfeit; ships on time keeping it and the last evening paying; ships left at anchor; none before the east berth). `tests/progress.rs` now takes each contract and checks some are settled.
 - Start: `contract` (the anchorage with the board open and an offer at the top).
 
+### M19, weather on the pier: done
+
+- The weather now comes from day 4 on whatever is built, not only once the box berth is open: the top bar names it, the morning toast says what it means on the pier ("Windy: lines blow wide.", "Fog on the water."), the horn sounds, and the summary forecasts tomorrow.
+- Wind on the pier: a heaving line is blown up to 14 px east of you as it flies, so you step after it to catch it, and the wrap meter's good band is 70% as wide. Fog on the pier only veils the view.
+- Checks: `tests/weather.rs` adds a line blown east in the wind and not in a calm, the narrower band, and fog and streaks drawn on the pier.
+- Starts: `pier_wind` (lines waiting on a windy day) and `pier_fog` (a boat moored in fog).
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

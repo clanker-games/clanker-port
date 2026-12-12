@@ -154,9 +154,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if quay {
         quay_scene::load_on_forks(world, d);
     }
-    if berth {
-        weather(world, d);
-    }
+    weather(world, d);
 }
 
 /// The day's weather over everything: streaks blowing across the water on a

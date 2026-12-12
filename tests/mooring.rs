@@ -99,7 +99,7 @@ fn wraps_in_the_green_make_the_line_fast_and_a_wrap_outside_it_slips() {
 
     // One press out of the band: a slip, no wrap.
     press(&mut world, Input::NONE);
-    play_until(&mut world, 120, |_| Input::NONE, |w| !in_band(meter(w.frame, since, &w.tuning), &w.tuning));
+    play_until(&mut world, 120, |_| Input::NONE, |w| !in_band(meter(w.frame, since, &w.tuning), w.tuning.lines.wrap_band));
     let slip = press(&mut world, A);
     assert!(slip.contains(&Event::Slipped { boat: 0, line: 0 }), "{slip:?}");
 
@@ -107,7 +107,7 @@ fn wraps_in_the_green_make_the_line_fast_and_a_wrap_outside_it_slips() {
     let mut fast = Vec::new();
     for _ in 0..3 {
         press(&mut world, Input::NONE);
-        play_until(&mut world, 120, |_| Input::NONE, |w| in_band(meter(w.frame, since, &w.tuning), &w.tuning));
+        play_until(&mut world, 120, |_| Input::NONE, |w| in_band(meter(w.frame, since, &w.tuning), w.tuning.lines.wrap_band));
         fast = press(&mut world, A);
         assert!(fast.iter().any(|e| matches!(e, Event::Wrapped { .. })), "{fast:?}");
     }

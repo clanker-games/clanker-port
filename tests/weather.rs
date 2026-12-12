@@ -165,3 +165,31 @@ fn the_evening_summary_tells_tomorrows_weather() {
         list.commands().iter().filter_map(|c| if let Op::Text { text, .. } = &c.op { Some(text.clone()) } else { None }).collect();
     assert!(texts.iter().any(|t| t == "NEXT WIND"), "{texts:?}");
 }
+
+#[test]
+fn on_the_pier_wind_blows_a_thrown_line_east_and_narrows_the_wrap() {
+    use port::boat::LineState;
+    use port::mooring;
+    let tuning = Tuning::default();
+    assert_eq!(mooring::band(Weather::Clear, &tuning), tuning.lines.wrap_band);
+    assert!(mooring::band(Weather::Wind, &tuning) < tuning.lines.wrap_band * 0.8);
+    for (weather, blown) in [(Weather::Clear, false), (Weather::Wind, true)] {
+        let mut world = at("lines_waiting");
+        world.terminal.weather = weather;
+        let me = world.worker.pos;
+        common::press(&mut world, common::A);
+        let boat = world.boat().expect("the boat");
+        let to = boat.lines.iter().find_map(|l| if let LineState::Thrown { to, .. } = l.state { Some(to) } else { None });
+        let to = to.expect("a line thrown");
+        assert_eq!(to.x - me.x > 5.0, blown, "{weather:?}: {to:?} from {me:?}");
+    }
+}
+
+#[test]
+fn weather_shows_on_the_pier_too() {
+    let mut world = at("moored");
+    world.terminal.weather = Weather::Fog;
+    assert!(drawn(&world).tagged("fog").count() > 100);
+    world.terminal.weather = Weather::Wind;
+    assert!(drawn(&world).tagged("wind").count() > 10);
+}

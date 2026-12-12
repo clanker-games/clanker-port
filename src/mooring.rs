@@ -7,6 +7,7 @@ use engine::prelude::*;
 
 use crate::boat::{Boat, Line, LineState, Phase};
 use crate::layout::{BOLLARDS, quay_below};
+use crate::weather::Weather;
 use crate::worker::{Hands, Worker};
 use crate::{Event, Tuning, seconds};
 
@@ -21,9 +22,16 @@ pub fn meter(frame: u64, since: u64, tuning: &Tuning) -> f32 {
     1.0 - (2.0 * t - 1.0).abs()
 }
 
-/// The cursor is in the good band, around the middle.
-pub fn in_band(cursor: f32, tuning: &Tuning) -> bool {
-    (cursor - 0.5).abs() <= tuning.lines.wrap_band / 2.0
+/// The share of the wrap meter that counts as a good wrap today: narrower
+/// in the wind, as the line snatches.
+pub fn band(weather: Weather, tuning: &Tuning) -> f32 {
+    let wind = if weather == Weather::Wind { tuning.weather.wind_wrap } else { 1.0 };
+    tuning.lines.wrap_band * wind
+}
+
+/// The cursor is in the good band, `band` wide, around the middle.
+pub fn in_band(cursor: f32, band: f32) -> bool {
+    (cursor - 0.5).abs() <= band / 2.0
 }
 
 /// Moves thrown lines through the air. Runs every step.
@@ -50,6 +58,7 @@ pub fn press(
     b: bool,
     frame: u64,
     tide: f32,
+    weather: Weather,
     rng: &mut Rng,
     tuning: &Tuning,
     events: &mut Vec<Event>,
@@ -68,7 +77,7 @@ pub fn press(
                 if !a {
                     return false;
                 }
-                if in_band(meter(frame, since, tuning), tuning) {
+                if in_band(meter(frame, since, tuning), band(weather, tuning)) {
                     let wraps = wraps + 1;
                     events.push(Event::Wrapped { boat: boat.id, line: i, wraps });
                     if wraps >= tuning.lines.wraps {
@@ -161,7 +170,11 @@ pub fn press(
                 if boat.lines[i].state == LineState::Aboard
                     && worker.near(quay_below(boat.line_origin(i)), CALL_REACH)
                 {
-                    let wobble = vec2(rng.range_f32(-3.0, 3.0), rng.range_f32(0.0, 3.0));
+                    let mut wobble = vec2(rng.range_f32(-3.0, 3.0), rng.range_f32(0.0, 3.0));
+                    // In the wind it is blown east of you as it flies.
+                    if weather == Weather::Wind {
+                        wobble.x += tuning.weather.wind_throw * rng.range_f32(0.6, 1.0);
+                    }
                     let to = crate::worker::clamp_to(worker.pos + wobble, crate::layout::WALK);
                     let left = seconds(tuning.lines.throw_seconds).max(2);
                     boat.lines[i].state = LineState::Thrown { to, left };

@@ -1,8 +1,10 @@
-//! The day's weather (M17). Most days are clear. On a windy day gusts push
-//! the cranes' spreaders to and fro and the wind sets big ships harder in
-//! the channel; on a foggy day you see clearly only near you, and big ships
-//! keep to a slow speed under the pilot. The first days are always clear,
-//! and each day's weather is known the evening before.
+//! The day's weather (M17, and on the pier since M19). Most days are clear.
+//! On a windy day gusts push the cranes' spreaders to and fro, the wind sets
+//! big ships harder in the channel, blows heaving lines east as they fly and
+//! narrows the wrap meter's good band; on a foggy day you see clearly only
+//! near you, and big ships keep to a slow speed under the pilot. The first
+//! days are always clear, and each day's weather is known the evening
+//! before.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};

@@ -153,7 +153,7 @@ fn pier_work(
         Hands::Line { line } => {
             if let LineState::Wrapping { since, .. } = boat.lines[line].state {
                 let cursor = meter(world.frame, since, tuning);
-                return Some(if in_band(cursor, tuning) && !prev_a {
+                return Some(if in_band(cursor, mooring::band(world.terminal.weather, tuning)) && !prev_a {
                     Input { a: true, ..Input::NONE }
                 } else {
                     Input::NONE
