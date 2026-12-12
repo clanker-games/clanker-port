@@ -198,6 +198,8 @@ pub struct BuildTuning {
     pub mega_days: u32,
     pub gate_cost: i64,
     pub gate_days: u32,
+    pub rail_cost: i64,
+    pub rail_days: u32,
 }
 
 /// Once the east berth is built: how many ships come.
@@ -326,6 +328,25 @@ pub struct GateTuning {
     /// Loaded within this many seconds of parking earns stacker mastery.
     pub quick: f32,
     /// Paid for each box loaded on a truck.
+    pub fee: i64,
+}
+
+/// The railhead: trains call for the boxes marked for rail.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RailTuning {
+    /// The share of boxes marked for rail once the railhead is built.
+    pub share: f32,
+    /// The first train is due this share of the day after opening; the east
+    /// berth's `east_later` after that.
+    pub first_at: f32,
+    pub east_later: f32,
+    /// Seconds from one train leaving to the next coming.
+    pub gap: f32,
+    /// Seconds a train stands at the siding.
+    pub dwell: f32,
+    pub speed: f32,
+    /// Paid for each box on the train when it leaves.
     pub fee: i64,
 }
 
@@ -460,6 +481,7 @@ pub struct Tuning {
     pub east: EastTuning,
     pub gate: GateTuning,
     pub stacker: StackerTuning,
+    pub rail: RailTuning,
 }
 
 impl Default for Tuning {
@@ -566,6 +588,15 @@ pub enum Event {
     TruckLoaded { truck: u32, container: u32, quick: bool },
     /// A truck went out through the gate, empty if nobody loaded it in time.
     TruckLeft { truck: u32, empty: bool },
+    /// A train came onto the siding for the boxes marked for rail.
+    TrainArriving { train: u32 },
+    /// The reach stacker set a box on a wagon.
+    WagonLoaded { train: u32, container: u32 },
+    /// A box went to the wrong way out: a rail box to a truck, or a road box
+    /// to a wagon.
+    WrongWay { container: u32 },
+    /// A train left, paid for the boxes it carries.
+    TrainLeft { train: u32, boxes: u32, paid: i64 },
 }
 
 /// What the game keeps between launches: the day to play next, the money and
@@ -701,7 +732,9 @@ impl World {
     /// Where workers may stand: the pier, and the small quay once it is open.
     pub fn walk(&self) -> Rect {
         let walk = self.walk_quay();
-        if self.port.gate() {
+        if self.port.rail() {
+            Rect::new(walk.x, walk.y, walk.w, layout::gate::RAIL_DRIVE_BOTTOM - walk.y)
+        } else if self.port.gate() {
             Rect::new(walk.x, walk.y, walk.w, layout::gate::WALK_BOTTOM - walk.y)
         } else {
             walk
@@ -763,7 +796,8 @@ impl World {
             Hands::Tractor => t.tractor.pos.y,
             _ => self.worker.pos.y,
         };
-        (y - 130.0).clamp(0.0, layout::gate::LAND_BOTTOM - layout::SCREEN_H)
+        let bottom = if self.port.rail() { layout::gate::RAIL_BOTTOM } else { layout::gate::LAND_BOTTOM };
+        (y - 130.0).clamp(0.0, bottom - layout::SCREEN_H)
     }
 
     /// The berth whose crane, tractor, ship or tug `worker` is on, and how
@@ -1388,6 +1422,13 @@ impl World {
                     Some(format!("That box goes in row {}.", terminal::ROW_NAMES[(*row).min(1)]))
                 }
                 Event::Swinging => Some("Steady the spreader first.".to_string()),
+                Event::TrainArriving { .. } => Some("A train is coming in to the siding.".to_string()),
+                Event::WrongWay { container } => {
+                    let rail = self.terminal.boxes.iter().chain(&self.east.boxes).any(|b| b.id == *container && b.rail);
+                    Some(if rail { "That box goes by train." } else { "That box goes by road." }.to_string())
+                }
+                Event::TrainLeft { boxes: 0, .. } => Some("The train left empty.".to_string()),
+                Event::TrainLeft { boxes, paid, .. } => Some(format!("The train left with {boxes}. +${paid}")),
                 Event::PanamaxArriving { ship } => {
                     let class = self.terminal.feeders.iter().find(|f| f.id == *ship).map(|f| f.class.name());
                     Some(format!("A {} waits for its pilot.", class.unwrap_or("Panamax")))

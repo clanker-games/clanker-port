@@ -25,7 +25,7 @@ use crate::terminal::{Boxed, Class, Feeder, Phase as FeederPhase, Spot as BoxSpo
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 39] = [
+pub const NAMES: [&str; 41] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -65,6 +65,8 @@ pub const NAMES: [&str; 39] = [
     "gate",
     "gate_crew",
     "stacker",
+    "rail",
+    "rail_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -498,6 +500,40 @@ pub fn build(world: &mut World, name: &str) {
             world.crew.sort_by_key(|hand| (hand.job.index(), hand.east));
             world.hires = crew::turn_out(&world.crew, world.day.number);
         }
+        // The railhead built and a train standing at the siding, two wagons
+        // loaded; you on the reach stacker with a rail box, by an empty one.
+        "rail" => {
+            world.port.rail = Build::Done;
+            build(world, "gate");
+            for k in [0usize, 3, 4] {
+                world.terminal.boxes[k].rail = true;
+            }
+            let mut wagons = vec![None; crate::layout::gate::WAGONS];
+            for (w, wagon) in wagons.iter_mut().take(2).enumerate() {
+                let mut b = Boxed::new(world.ids.next_id(), BoxSpot::Stacker, w as u8);
+                b.rail = true;
+                *wagon = Some(b);
+            }
+            world.terminal.train = Some(crate::gate::Train {
+                id: world.ids.next_id(),
+                x: crate::layout::gate::TRAIN_STOP,
+                phase: crate::gate::TrainPhase::Standing,
+                since: world.day.clock,
+                wagons,
+            });
+            world.terminal.next_train = world.day.clock + seconds(world.tuning.rail.gap);
+            world.worker.hands = Hands::Stacker;
+            world.terminal.stacker.pos = vec2(846.0, 258.0);
+            world.terminal.stacker.facing_left = true;
+            world.worker.pos = world.terminal.stacker.pos;
+            world.terminal.boxes[3].spot = BoxSpot::Stacker;
+        }
+        // A whole day with both berths, the gate and the railhead, a hand at
+        // every job.
+        "rail_crew" => {
+            world.port.rail = Build::Done;
+            build(world, "gate_crew");
+        }
         other => panic!("no scenario named {other:?}: the starts are \"pier\" and {NAMES:?}"),
     }
     let empty = matches!(
@@ -533,6 +569,8 @@ pub fn build(world: &mut World, name: &str) {
             | "gate"
             | "gate_crew"
             | "stacker"
+            | "rail"
+            | "rail_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

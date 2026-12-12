@@ -312,6 +312,9 @@ pub struct Boxed {
     pub looked: u32,
     #[serde(default)]
     pub cleared: bool,
+    /// Marked for rail: it leaves on a train, not a truck.
+    #[serde(default)]
+    pub rail: bool,
 }
 
 /// A box in a ship's bay is its row, with `REEFER` added for a reefer and
@@ -333,6 +336,7 @@ impl Boxed {
             flagged: bay_box & FLAGGED != 0,
             looked: 0,
             cleared: false,
+            rail: false,
         }
     }
 
@@ -450,6 +454,17 @@ pub struct Terminal {
     /// The clock the next truck may come through the gate.
     #[serde(default)]
     pub next_truck: u32,
+    /// The railhead is open: some boxes are marked for rail, and a train
+    /// calls at this berth's siding, `track`, for them.
+    #[serde(default)]
+    pub rail: bool,
+    #[serde(default)]
+    pub track: usize,
+    #[serde(default)]
+    pub train: Option<crate::gate::Train>,
+    /// The clock the next train is due, once set.
+    #[serde(default)]
+    pub next_train: u32,
 }
 
 impl Default for Terminal {
@@ -471,6 +486,10 @@ impl Default for Terminal {
             trucks: Vec::new(),
             stacker: crate::gate::Stacker::default(),
             next_truck: 0,
+            rail: false,
+            track: 0,
+            train: None,
+            next_train: 0,
         }
     }
 }
@@ -482,7 +501,7 @@ impl Terminal {
         let p = &tuning.panamax;
         // With the east berth open, the harbor master sends the ships.
         if port.east_open() {
-            return Terminal { rng, reefers: port.reefers(), outer: true, gate: port.gate(), ..Terminal::default() };
+            return Terminal { rng, reefers: port.reefers(), outer: true, gate: port.gate(), rail: port.rail(), ..Terminal::default() };
         }
         let big_day = port.panamax() && number.is_multiple_of(p.every.max(1));
         // On a Panamax's day it has the berth to itself.
@@ -497,7 +516,7 @@ impl Terminal {
         } else {
             Vec::new()
         };
-        Terminal { due, big_due, rng, reefers: port.reefers(), neo_day, gate: port.gate(), ..Terminal::default() }
+        Terminal { due, big_due, rng, reefers: port.reefers(), neo_day, gate: port.gate(), rail: port.rail(), ..Terminal::default() }
     }
 
     /// The east berth on the morning of day `number`, once it is open: the
@@ -507,7 +526,7 @@ impl Terminal {
             return Terminal::default();
         }
         let rng = Rng::new(u64::from(number) * 5_120_917 + 71);
-        Terminal { rng, reefers: port.reefers(), gate: port.gate(), ..Terminal::default() }
+        Terminal { rng, reefers: port.reefers(), gate: port.gate(), rail: port.rail(), track: 1, ..Terminal::default() }
     }
 
     /// Where the channel starts, from the west: further east past the east
@@ -593,6 +612,7 @@ impl Terminal {
         self.feeders.is_empty()
             && self.boxes.iter().all(|b| matches!(b.spot, Spot::Yard { .. } | Spot::Stacker))
             && !self.boxes.iter().any(|b| b.needs_power() || b.held())
+            && self.train.as_ref().is_none_or(|train| train.wagons.iter().all(Option::is_none))
     }
 
     /// Where the spreader can pick from now: the top box of the feeder's bay
@@ -682,7 +702,7 @@ pub fn step(
     swing(&mut terminal.crane, tuning);
     warm(&mut terminal.boxes, ledger, stats, tuning, events);
     if terminal.gate {
-        crate::gate::step(terminal, clock, ids, overtime, tuning, events);
+        crate::gate::step(terminal, clock, ids, overtime, ledger, stats, tuning, events);
     } else {
         trucks(&mut terminal.boxes, events);
     }
@@ -1062,7 +1082,10 @@ fn pick(terminal: &mut Terminal, ids: &mut Ids, tuning: &Tuning, events: &mut Ve
         return;
     };
     let id = ids.next_id();
-    terminal.boxes.push(Boxed::new(id, Spot::Spreader, bay_box));
+    let mut container = Boxed::new(id, Spot::Spreader, bay_box);
+    // With the railhead, some boxes go on by train.
+    container.rail = terminal.rail && terminal.rng.range_f32(0.0, 1.0) < tuning.rail.share;
+    terminal.boxes.push(container);
     terminal.crane.hoist = seconds(tuning.crane.hoist_seconds);
     events.push(Event::BoxPicked { container: id });
 }

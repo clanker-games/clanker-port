@@ -6,13 +6,22 @@
 //!
 //! The reach stacker drives like the tractor: the arrows push it, it rolls on
 //! when let go, and it has to be nearly stopped to lift or set down.
+//!
+//! With the railhead built too, some boxes are marked for rail. A train
+//! calls at the berth's siding below the road a few times a day and stands
+//! a while; the stacker sets rail boxes on its wagons, and the train pays
+//! for each one as it leaves. A rail box will not go on a truck, nor a road
+//! box on a wagon.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::day::DayStats;
 use crate::economy::Ledger;
-use crate::layout::gate::{BAY_Y, BAYS, DRIVE, ENTRY_X, ROAD_Y, STACKER_HOME};
+use crate::layout::gate::{
+    BAY_Y, BAYS, DRIVE, ENTRY_X, FIRST_WAGON, RAIL_DRIVE_BOTTOM, ROAD_Y, STACKER_HOME, TRACKS, TRAIN_STOP, WAGON_PITCH,
+    WAGONS,
+};
 use crate::layout::terminal::{SLOTS, slot};
 use crate::mastery::{Job, Mastery};
 use crate::terminal::{Boxed, Spot, Terminal};
@@ -82,13 +91,67 @@ impl Stacker {
     }
 }
 
-/// Boxes in the yard a truck could take now: not held by customs.
+/// Where a train is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrainPhase {
+    /// Running in along the siding.
+    Coming,
+    /// Standing at the siding for its boxes.
+    Standing,
+    /// Running out east.
+    Leaving,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Train {
+    pub id: u32,
+    /// Its engine's front, along the berth's track.
+    pub x: f32,
+    pub phase: TrainPhase,
+    /// The clock it stopped.
+    pub since: u32,
+    /// What each wagon carries, the first behind the engine first.
+    pub wagons: Vec<Option<Boxed>>,
+}
+
+impl Train {
+    /// The middle of wagon `k`'s deck, on `track`.
+    pub fn wagon_at(&self, k: usize, track: usize) -> Vec2 {
+        vec2(self.x - FIRST_WAGON - k as f32 * WAGON_PITCH, TRACKS[track.min(1)] - 4.0)
+    }
+
+    /// The empty wagons, while it stands.
+    pub fn room(&self) -> impl Iterator<Item = usize> + '_ {
+        let standing = self.phase == TrainPhase::Standing;
+        (0..self.wagons.len()).filter(move |&k| standing && self.wagons[k].is_none())
+    }
+}
+
+/// Where the stacker may drive: down to the siding once the railhead is
+/// built.
+pub fn drive_rect(terminal: &Terminal) -> Rect {
+    if terminal.rail { Rect::new(DRIVE.x, DRIVE.y, DRIVE.w, RAIL_DRIVE_BOTTOM - DRIVE.y) } else { DRIVE }
+}
+
+/// A box in the yard someone could take now, not held by customs.
+fn in_yard(b: &Boxed) -> bool {
+    matches!(b.spot, Spot::Yard { .. }) && !b.held()
+}
+
+/// Boxes in the yard, or on the stacker, a truck could take now.
 pub fn loadable(terminal: &Terminal) -> usize {
-    terminal
-        .boxes
-        .iter()
-        .filter(|b| (matches!(b.spot, Spot::Yard { .. }) && !b.held()) || b.spot == Spot::Stacker)
-        .count()
+    terminal.boxes.iter().filter(|b| !b.rail && (in_yard(b) || b.spot == Spot::Stacker)).count()
+}
+
+/// Rail boxes in the yard, or on the stacker, for the train.
+pub fn for_rail(terminal: &Terminal) -> usize {
+    terminal.boxes.iter().filter(|b| b.rail && (in_yard(b) || b.spot == Spot::Stacker)).count()
+}
+
+/// The train standing with an empty wagon, if one is.
+pub fn train_room(terminal: &Terminal) -> bool {
+    terminal.train.as_ref().is_some_and(|train| train.room().next().is_some())
 }
 
 /// The first bay no truck is using.
@@ -109,7 +172,20 @@ fn drive_to(from: Vec2, to: Vec2, step: f32) -> Vec2 {
 
 /// Sends trucks in while there are boxes for them, brings them to their bays,
 /// and sends them out loaded, or empty once they have waited long enough.
-pub fn step(terminal: &mut Terminal, clock: u32, ids: &mut Ids, overtime: bool, tuning: &Tuning, events: &mut Vec<Event>) {
+#[allow(clippy::too_many_arguments)]
+pub fn step(
+    terminal: &mut Terminal,
+    clock: u32,
+    ids: &mut Ids,
+    overtime: bool,
+    ledger: &mut Ledger,
+    stats: &mut DayStats,
+    tuning: &Tuning,
+    events: &mut Vec<Event>,
+) {
+    if terminal.rail {
+        rail(terminal, clock, ids, overtime, ledger, stats, tuning, events);
+    }
     let g = &tuning.gate;
     let wanting = terminal.trucks.iter().filter(|t| t.phase != Phase::Out && t.cargo.is_none()).count();
     if !overtime
@@ -157,6 +233,73 @@ pub fn step(terminal: &mut Terminal, clock: u32, ids: &mut Ids, overtime: bool, 
     });
 }
 
+/// The train: due at set times, runs in to stand at the siding, and runs
+/// out once its time is up or its wagons are full, paid for what it carries.
+#[allow(clippy::too_many_arguments)]
+fn rail(
+    terminal: &mut Terminal,
+    clock: u32,
+    ids: &mut Ids,
+    overtime: bool,
+    ledger: &mut Ledger,
+    stats: &mut DayStats,
+    tuning: &Tuning,
+    events: &mut Vec<Event>,
+) {
+    let r = &tuning.rail;
+    if terminal.next_train == 0 {
+        let at = r.first_at + r.east_later * terminal.track as f32;
+        terminal.next_train = seconds(tuning.day.seconds * at).max(1);
+    }
+    if terminal.train.is_none() && !overtime && clock >= terminal.next_train {
+        let id = ids.next_id();
+        terminal.train = Some(Train {
+            id,
+            x: -40.0,
+            phase: TrainPhase::Coming,
+            since: clock,
+            wagons: vec![None; WAGONS],
+        });
+        events.push(Event::TrainArriving { train: id });
+    }
+    let Some(train) = terminal.train.as_mut() else {
+        return;
+    };
+    let step = r.speed * DT;
+    match train.phase {
+        TrainPhase::Coming => {
+            // It slows the last stretch in, to stop at its mark.
+            let left = TRAIN_STOP - train.x;
+            train.x += step.min(left).min((left * 2.0 * DT).max(8.0 * DT));
+            if TRAIN_STOP - train.x < 0.05 {
+                train.x = TRAIN_STOP;
+                train.phase = TrainPhase::Standing;
+                train.since = clock;
+            }
+        }
+        TrainPhase::Standing => {
+            let full = train.wagons.iter().all(Option::is_some);
+            if full || clock.saturating_sub(train.since) >= seconds(r.dwell) {
+                train.phase = TrainPhase::Leaving;
+                let boxes = train.wagons.iter().flatten().count() as u32;
+                let paid = r.fee * i64::from(boxes)
+                    - train.wagons.iter().flatten().filter(|b| b.damaged).count() as i64 * tuning.crane.damage_cost / 2;
+                ledger.money += paid;
+                stats.earned += paid;
+                stats.railed += boxes;
+                events.push(Event::TrainLeft { train: train.id, boxes, paid });
+            }
+        }
+        TrainPhase::Leaving => {
+            train.x += step;
+            if train.x > TRAIN_STOP + 500.0 {
+                terminal.train = None;
+                terminal.next_train = clock + seconds(r.gap);
+            }
+        }
+    }
+}
+
 /// Driving the reach stacker: arrows push it, Z lifts a box from the yard or
 /// sets the one on its arms on a waiting truck or back in its row, X climbs
 /// off when it is nearly stopped.
@@ -190,7 +333,9 @@ pub fn drive(
         stacker.facing_left = stacker.vel.x < 0.0;
     }
     let next = stacker.pos + stacker.vel * DT;
-    let clamped = vec2(next.x.clamp(DRIVE.x, DRIVE.right()), next.y.clamp(DRIVE.y, DRIVE.bottom()));
+    let drive = drive_rect(terminal);
+    let stacker = &mut terminal.stacker;
+    let clamped = vec2(next.x.clamp(drive.x, drive.right()), next.y.clamp(drive.y, drive.bottom()));
     if clamped.x != next.x {
         stacker.vel.x = 0.0;
     }
@@ -251,6 +396,26 @@ pub fn handle(
                 .trucks
                 .iter()
                 .position(|t| t.waiting() && t.parked_at().distance(at) <= reach + 4.0);
+            let track = terminal.track;
+            let wagon = terminal
+                .train
+                .as_ref()
+                .and_then(|train| train.room().find(|&w| train.wagon_at(w, track).distance(at) <= reach + 4.0));
+            let rail = terminal.boxes[k].rail;
+            if (rail && truck.is_some()) || (!rail && wagon.is_some()) {
+                events.push(Event::WrongWay { container: terminal.boxes[k].id });
+                return;
+            }
+            if let (Some(w), Some(train)) = (wagon, terminal.train.as_mut()) {
+                let container = terminal.boxes.remove(k);
+                let id = container.id;
+                if !container.damaged {
+                    mastery.credit(Job::Stacker, 1, tuning, events);
+                }
+                train.wagons[w] = Some(container);
+                events.push(Event::WagonLoaded { train: train.id, container: id });
+                return;
+            }
             if let Some(n) = truck {
                 let container = terminal.boxes.remove(k);
                 let truck = &mut terminal.trucks[n];

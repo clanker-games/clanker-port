@@ -525,7 +525,7 @@ fn terminal_work(
     if jobs.contains(&Job::Stacker)
         && t.gate
         && !taken(Hands::Stacker)
-        && (trucks_want(world) || t.on_stacker().is_some())
+        && (stacker_wanted(world) || t.on_stacker().is_some())
         && !nearer(others, worker, Job::Stacker, st)
     {
         return Some(arrive(worker.pos, st, tuning.stacker.mount_reach - 3.0, press));
@@ -538,10 +538,22 @@ fn trucks_want(world: &World) -> bool {
     world.terminal.trucks.iter().any(|truck| truck.phase != crate::gate::Phase::Out && truck.cargo.is_none())
 }
 
+/// A train stands with room, and rail boxes wait for it.
+fn train_wants(world: &World) -> bool {
+    crate::gate::train_room(&world.terminal) && crate::gate::for_rail(&world.terminal) > 0
+}
+
+/// Trucks or a train want boxes from the yard.
+fn stacker_wanted(world: &World) -> bool {
+    trucks_want(world) || train_wants(world)
+}
+
 /// The reach stacker driver's next move: lift a box from the yard while a
-/// truck is in or coming, take it to a waiting truck and set it on, nearly
-/// stopped. You climb off, `leave`, when the berth wants you more, or there
-/// are no trucks; a hired driver parks.
+/// truck is in or coming, or a train stands with room, take it to a waiting
+/// truck or an empty wagon as its mark says, and set it on, nearly stopped;
+/// a rail box with no train to take it goes back in its row. You climb off,
+/// `leave`, when the berth wants you more, or nothing wants boxes; a hired
+/// driver parks.
 fn stacker_work(world: &World, prev_a: bool, leave: bool) -> Input {
     let t = &world.terminal;
     let tuning = &world.tuning;
@@ -551,36 +563,44 @@ fn stacker_work(world: &World, prev_a: bool, leave: bool) -> Input {
     let press = || if prev_a { Input::NONE } else { Input { a: true, ..Input::NONE } };
     // The stacker carries a box ahead of its middle, where it lifts and sets.
     let ahead = s.load_at() - s.pos;
-    if t.on_stacker().is_some() {
-        let truck = t
-            .trucks
-            .iter()
-            .filter(|truck| truck.waiting())
-            .min_by(|a, b| a.parked_at().distance(s.pos).total_cmp(&b.parked_at().distance(s.pos)));
-        let Some(truck) = truck else {
+    let nearest = |points: &mut dyn Iterator<Item = Vec2>| {
+        points.min_by(|a, b| a.distance(s.load_at()).total_cmp(&b.distance(s.load_at())))
+    };
+    if let Some(k) = t.on_stacker() {
+        let b = &t.boxes[k];
+        let to = if b.rail {
+            let wagon = t.train.as_ref().and_then(|train| nearest(&mut train.room().map(|w| train.wagon_at(w, t.track))));
+            wagon.or_else(|| t.free_slot_near(b.row, s.load_at()).map(|k| slot(b.row, k)))
+        } else {
+            nearest(&mut t.trucks.iter().filter(|truck| truck.waiting()).map(crate::gate::Truck::parked_at))
+        };
+        let Some(to) = to else {
             return steer_body(s.pos, s.vel, s.pos, 20.0);
         };
-        let at = truck.parked_at() - ahead;
-        if s.load_at().distance(truck.parked_at()) <= reach && slow {
+        if s.load_at().distance(to) <= reach && slow {
             return press();
         }
-        return steer_body(s.pos, s.vel, at, 40.0);
+        return steer_body(s.pos, s.vel, to - ahead, 40.0);
     }
     let berth_calls = yard_calls(world)
         || (!on(world, Hands::Crane) && t.alongside().is_some_and(|f| f.left() > 0) && t.free_ground_near(t.crane.x).is_some())
         || (!on(world, Hands::Tractor) && (0..GROUND.len()).any(|g| t.on_ground(g).is_some()));
-    if leave && s.speed() <= tuning.stacker.slow && (berth_calls || !trucks_want(world)) {
+    if leave && s.speed() <= tuning.stacker.slow && (berth_calls || !stacker_wanted(world)) {
         return Input { b: true, ..Input::NONE };
     }
-    if trucks_want(world) {
-        let pick = t
-            .boxes
-            .iter()
-            .filter_map(|b| match b.spot {
-                terminal::Spot::Yard { row, slot: k, .. } if !b.held() => Some(slot(row, k)),
-                _ => None,
-            })
-            .min_by(|a, b| a.distance(s.load_at()).total_cmp(&b.distance(s.load_at())));
+    // The train first, for it leaves when its time is up.
+    let rail = if train_wants(world) {
+        Some(true)
+    } else if trucks_want(world) {
+        Some(false)
+    } else {
+        None
+    };
+    if let Some(rail) = rail {
+        let pick = nearest(&mut t.boxes.iter().filter_map(|b| match b.spot {
+            terminal::Spot::Yard { row, slot: k, .. } if !b.held() && b.rail == rail => Some(slot(row, k)),
+            _ => None,
+        }));
         if let Some(at) = pick {
             if s.load_at().distance(at) <= reach && slow {
                 return press();

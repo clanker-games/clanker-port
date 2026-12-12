@@ -14,6 +14,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::WrongBollard { .. }
         | Event::WrongItem { .. }
         | Event::WrongRow { .. }
+        | Event::WrongWay { .. }
         | Event::LockMissed { .. } => "wrong",
         Event::Wrapped { .. } | Event::LineEased { .. } => "wrap",
         Event::Slipped { .. } => "slip",
@@ -45,6 +46,8 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::BoxLifted { .. } => "lift",
         Event::TruckLoaded { .. } => "box_down",
         Event::TruckArriving { .. } => "truck_horn",
+        Event::TrainArriving { .. } | Event::TrainLeft { .. } => "train_horn",
+        Event::WagonLoaded { .. } => "box_down",
         _ => return None,
     })
 }

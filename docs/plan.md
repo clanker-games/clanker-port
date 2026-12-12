@@ -2,11 +2,11 @@
 
 ## Status (2026-12-12)
 
-M1 to M11 are done and tested headless; M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker; 165 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M11 are on `main` in msholmesdev/clanker-port.
+M1 to M12 are done and tested headless; M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead; 173 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M12 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
-Next: M12, below: the railhead, where trains take boxes away; then M13, the warehouse for the coasters' pallets. Matthew picked the harbor master work on 2026-12-12 and asked for a warehouse with trucks or trains the same day.
+Next: M13, below: the warehouse for the coasters' pallets. Matthew picked the harbor master work on 2026-12-12 and asked for a warehouse with trucks or trains the same day.
 
 ## Milestones
 
@@ -117,11 +117,14 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Checks: `tests/gate.rs` (building it and the stacker job, lifting and loading for the fee, too fast to lift and the customs hold, a truck leaving empty and the yard keeping its boxes, trucks one at a time for the boxes there are, the view following you down, the east stacker hire, a day with the gate and a full crew at both berths, and its save). `tests/world.rs` draws the three new starts.
 - Starts: `gate` (two trucks waiting, six boxes in the yard, you by the stacker), `stacker` (you on the stacker with a box, heading for the bays) and `gate_crew` (a day with the gate and a hand at every job, both berths).
 
-### M12, the railhead
+### M12, the railhead: done
 
-- A rail siding behind the yards ("Railhead"): a train calls at set times for boxes marked for rail. The stacker loads its wagons; boxes not on when it leaves wait for the next train, and fill the yard.
-- Some boxes come marked for rail, the rest for the road, so both the gate and the railhead matter.
-- Checks: `tests/rail.rs`.
+- Build the railhead on the board ($12000, 3 days, after the truck gate). A siding runs along the port's back edge below the road, and a second beside it once the east berth is open: the west berth's trains use the first, the east berth's the second. The land, the stacker's ground and your walk reach down to the tracks, and the view follows.
+- With the railhead built, about 4 in 10 boxes the crane lifts are marked for rail: a dark tag with a white track across the box's middle. Trucks come only for the others.
+- A train calls at each berth's siding a few times a day: first at 15% of the day (the east berth's a little later), then 60 s after the last one left. It runs in, stands 45 s with six empty wagons, and leaves when its time is up or its wagons are full, paying $40 a box it carries (a damaged one $40 less half the damage cost). No train comes after closing.
+- The reach stacker loads it: lift a rail box from the yard, drive down to an empty wagon and set it on with Z, nearly stopped. A rail box will not go on a truck, nor a road box on a wagon ("That box goes by train."). With no train in, set a rail box back in its row. Each box on a wagon counts toward stacker mastery; a hired driver serves the train before the trucks.
+- Checks: `tests/rail.rs` (building it after the gate, setting a rail box on a wagon and the pay as the train leaves, the wrong way refused both ways, trucks only for road boxes, a train running in to its mark, the view down to the sidings and the drawing, a hand setting a rail box back with no train in, and a day with both berths and a full crew sending boxes by road and rail, and its save). `tests/world.rs` draws the two new starts.
+- Starts: `rail` (a train standing with two wagons loaded, you on the stacker with a rail box by an empty wagon) and `rail_crew` (a day with the gate, the railhead and a hand at every job, both berths).
 
 ### M13, the warehouse
 

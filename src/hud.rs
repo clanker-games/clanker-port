@@ -163,10 +163,23 @@ fn stacker_hint(world: &World) -> String {
     let slow = s.speed() <= tuning.stacker.slow;
     let at = s.load_at();
     let reach = tuning.stacker.reach;
+    if let Some(k) = t.on_stacker()
+        && t.boxes[k].rail
+    {
+        let train = t.train.as_ref().filter(|train| train.room().next().is_some());
+        let Some(train) = train else {
+            return "No train in. Set it back in its row.".to_string();
+        };
+        let near = train.room().any(|w| train.wagon_at(w, t.track).distance(at) <= reach + 4.0);
+        if !near {
+            return "Rail box: take it to an empty wagon.".to_string();
+        }
+        return if slow { "Z: set it on the wagon.".to_string() } else { "Slow down to set it on.".to_string() };
+    }
     if t.on_stacker().is_some() {
         let truck = t.trucks.iter().find(|truck| truck.waiting());
         let Some(truck) = truck else {
-            return "No truck yet. Wait, or set it back in its row.".to_string();
+            return "No truck yet. Wait, or set it back.".to_string();
         };
         if truck.parked_at().distance(at) > reach + 4.0 {
             return format!("Take it to the truck in bay {}.", truck.bay + 1);
@@ -179,10 +192,13 @@ fn stacker_hint(world: &World) -> String {
     if near {
         return if slow { "Z: lift the box.".to_string() } else { "Slow down to lift it.".to_string() };
     }
-    if t.trucks.iter().any(|truck| truck.waiting()) {
-        return "A truck waits. Drive to a box in the yard.".to_string();
+    if crate::gate::train_room(t) && crate::gate::for_rail(t) > 0 {
+        return "Train in. Lift a box with a rail tag.".to_string();
     }
-    "No trucks waiting. X: climb off.".to_string()
+    if t.trucks.iter().any(|truck| truck.waiting()) {
+        return "A truck waits. Lift a box in the yard.".to_string();
+    }
+    "Nothing waiting. X: climb off.".to_string()
 }
 
 /// The ship's way under its pilot, green when slow enough to stop on the
@@ -355,6 +371,9 @@ fn terminal_hint(world: &World) -> String {
             }
             if (0..GROUND.len()).any(|g| t.on_ground(g).is_some()) {
                 return "Boxes are down. Get the tractor.".to_string();
+            }
+            if crate::gate::train_room(t) && crate::gate::for_rail(t) > 0 {
+                return "The train is in. Get the stacker.".to_string();
             }
             if t.trucks.iter().any(|truck| truck.waiting()) {
                 return "A truck waits. Get the stacker.".to_string();

@@ -114,6 +114,8 @@ mega_cost = 40000      # the east berth dredged to 17 m for the ULCV, after the 
 mega_days = 5
 gate_cost = 8000       # the truck gate: a road and bays below the yards, and a reach stacker, after the box berth
 gate_days = 2
+rail_cost = 12000      # the railhead: a siding below the road where trains call, after the gate
+rail_days = 3
 
 [coaster]
 per_day = 2            # coasters due a day, once the quay is open and dredged
@@ -281,3 +283,12 @@ top = 50.0
 slow = 6.0
 reach = 9.0
 mount_reach = 14.0
+
+[rail]
+share = 0.4            # boxes marked for rail once the railhead is built
+first_at = 0.15        # the first train is due this share of the day after opening
+east_later = 0.1       # and the east berth's this much later
+gap = 60.0             # seconds from one train leaving to the next coming
+dwell = 45.0           # seconds a train stands at the siding
+speed = 70.0
+fee = 40               # paid for each box on the train when it leaves

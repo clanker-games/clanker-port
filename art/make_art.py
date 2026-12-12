@@ -866,6 +866,47 @@ def gate_booth():
     return c
 
 
+def loco():
+    """A diesel locomotive, facing right: 30 by 16, its point 15, 15 on the
+    rail under its middle. A long hood, the cab at the front."""
+    c = Canvas(30, 16)
+    for cx in (4, 9, 20, 25):
+        c.ellipse(cx + 0.5, 13.5, 2.4, 2.4, "k")
+        c.px(cx, 13, "M")
+    box(c, 1, 9, 28, 3, "M", "m", "k")
+    c.rect(0, 10, 1, 1, "j")
+    c.rect(29, 10, 1, 1, "j")
+    # The hood, in the line's blue with a yellow stripe.
+    box(c, 2, 3, 19, 6, "b", "e", "B")
+    c.hline(3, 19, 6, "j")
+    for x in range(4, 19, 4):
+        c.vline(x, 4, 5, "B")
+    c.rect(9, 1, 3, 2, "M")
+    # The cab.
+    box(c, 20, 0, 8, 9, "b", "e", "B")
+    c.rect(22, 2, 4, 3, "K")
+    c.px(25, 2, "w")
+    c.hline(20, 27, 6, "j")
+    c.px(28, 8, "W")
+    return c
+
+
+def wagon():
+    """A flat wagon for one box, from the side: 26 by 9, its point 13, 8 on
+    the rail under its middle. The deck's top is 6 above the rail."""
+    c = Canvas(26, 9)
+    for cx in (3, 7, 18, 22):
+        c.ellipse(cx + 0.5, 6.5, 1.9, 1.9, "k")
+        c.px(cx, 6, "m")
+    box(c, 1, 2, 24, 3, "m", "N", "M")
+    c.hline(2, 23, 4, "K")
+    for x in (2, 22):
+        c.rect(x, 1, 2, 1, "j")
+    c.rect(0, 3, 1, 1, "M")
+    c.rect(25, 3, 1, 1, "M")
+    return c
+
+
 def ship(cls):
     """A box ship from above at heading 0, bow at +x: its deck, a hatch at each
     bay, the dark hull side to the south with its red boot-top."""
@@ -1125,6 +1166,8 @@ def build():
     add("truck", truck(), origin=(16, 11), outline="k", comment="A road truck and trailer, facing right.")
     add("stacker", stacker(), origin=(17, 17), outline="k", comment="The reach stacker, facing right, boom up.")
     add("gate_booth", gate_booth(), origin=(7, 15), outline="k", comment="The gate house by the road.")
+    add("loco", loco(), origin=(15, 15), outline="k", comment="The freight train's engine, facing right.")
+    add("wagon", wagon(), origin=(13, 8), outline="k", comment="A flat wagon for one box.")
     add("feeder", ship("feeder"), origin=(110, 13), outline="k", comment="Box ships from above, bow to the right.")
     add("panamax", ship("panamax"), origin=(140, 14), outline="k")
     add("neo", ship("neo"), origin=(150, 16), outline="k")

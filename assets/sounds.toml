@@ -310,3 +310,15 @@ attack = 0.01
 hold = 0.16
 release = 0.06
 level = 0.6
+
+# Two notes together, low and long: a train at the siding.
+[train_horn]
+energy = -30.0
+
+[[train_horn.layer]]
+kind = "modes"
+hz = 196
+modes = [[1.0, 1.0, 0.7], [1.19, 0.8, 0.7], [2.0, 0.3, 0.4]]
+attack = 0.04
+hold = 0.5
+release = 0.25

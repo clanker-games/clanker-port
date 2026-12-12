@@ -41,6 +41,7 @@ v0.3, dated today, and commits nothing. -->
 - Build the truck gate. Trucks then come for the yard's boxes and park in bays below the yard; walk down and the view follows you.
 - Drive the reach stacker: lift a box off the yard and set it on a waiting truck for the gate fee. A truck nobody loads leaves empty, and the yard fills.
 - Master the stacker and hire a driver for it, one for each berth.
+- Build the railhead after the gate. Some boxes get a rail tag; a train stands at the siding below the road for a while, and the stacker sets those boxes on its wagons. It pays for each box as it leaves.
 
 ## Interface
 

@@ -1,12 +1,13 @@
 //! The truck gate as it is drawn: the land south of the yards with its bays
-//! and road, the gate house, the trucks and the reach stacker.
+//! and road, the gate house, the trucks and the reach stacker; and, with the
+//! railhead, the sidings below the road and the trains on them.
 
 use engine::prelude::*;
 
 use crate::World;
-use crate::gate::Phase;
+use crate::gate::{Phase, Train};
 use crate::layout::QUAY_BOTTOM;
-use crate::layout::gate::{BAY_Y, BAYS, GATE_X, LAND_BOTTOM, ROAD_Y};
+use crate::layout::gate::{BAY_Y, BAYS, GATE_X, LAND_BOTTOM, RAIL_BOTTOM, ROAD_Y, TRACKS};
 use crate::scene::{self, pal};
 use crate::terminal_scene::{Look, container};
 
@@ -14,6 +15,7 @@ use crate::terminal_scene::{Look, container};
 /// yards, and the road along the bottom.
 pub fn land(world: &World, d: &mut DrawList) {
     let w = world.width();
+    let bottom = if world.port.rail() { RAIL_BOTTOM } else { LAND_BOTTOM };
     // On from the yard's paving, its rows 16 apart from the quay's edge.
     let top = QUAY_BOTTOM + 64.0;
     scene::paving_to(0.0, w, top, LAND_BOTTOM, d);
@@ -26,14 +28,56 @@ pub fn land(world: &World, d: &mut DrawList) {
         d.line(vec2(x, ROAD_Y), vec2(x + 6.0, ROAD_Y), pal::HULL_LIT);
         x += 14.0;
     }
-    // A strip of grass and a fence at the port's back edge.
-    d.rect(Rect::new(0.0, road.bottom() + 1.0, w, LAND_BOTTOM - road.bottom()), pal::GREEN_DARK).tag("verge", 0);
+    // A strip of grass, the sidings if built, and a fence at the back edge.
+    d.rect(Rect::new(0.0, road.bottom() + 1.0, w, bottom - road.bottom()), pal::GREEN_DARK).tag("verge", 0);
+    if world.port.rail() {
+        sidings(world, d);
+    }
     let mut x = 2.0;
     while x < w {
-        d.line(vec2(x, LAND_BOTTOM - 4.0), vec2(x, LAND_BOTTOM - 1.0), pal::YARD_LIT);
+        d.line(vec2(x, bottom - 4.0), vec2(x, bottom - 1.0), pal::YARD_LIT);
         x += 8.0;
     }
-    d.line(vec2(0.0, LAND_BOTTOM - 3.0), vec2(w, LAND_BOTTOM - 3.0), pal::YARD_LIT).tag("fence", 0);
+    d.line(vec2(0.0, bottom - 3.0), vec2(w, bottom - 3.0), pal::YARD_LIT).tag("fence", 0);
+}
+
+/// The two sidings below the road on their ballast, the second only once
+/// the east berth is open: the west berth's trains use the first, the east
+/// berth's the second.
+fn sidings(world: &World, d: &mut DrawList) {
+    let w = world.width();
+    let tracks = if world.port.east_open() { 2 } else { 1 };
+    for (k, &y) in TRACKS.iter().take(tracks).enumerate() {
+        let bed = Rect::new(0.0, y - 5.0, w, 8.0);
+        d.noise(bed, &[pal::YARD_DARK, pal::YARD, pal::IRON], 3, 57 + k as u32).tag("track", k as u32);
+        let mut x = 1.0;
+        while x < w {
+            d.line(vec2(x, y - 3.0), vec2(x, y + 1.0), pal::PLANK_DARK);
+            x += 5.0;
+        }
+        d.line(vec2(0.0, y - 3.0), vec2(w, y - 3.0), pal::IRON_LIT).tag("siding", k as u32);
+        d.line(vec2(0.0, y), vec2(w, y), pal::HULL_DARK).tag("siding", k as u32);
+    }
+}
+
+/// The berth's train, if one is in.
+pub fn trains(world: &World, d: &mut DrawList) {
+    if let Some(t) = &world.terminal.train {
+        train(t, world.terminal.track, d);
+    }
+}
+
+/// A train: its engine and wagons, and the boxes it carries.
+fn train(train: &Train, track: usize, d: &mut DrawList) {
+    let y = TRACKS[track.min(1)] - 1.0;
+    d.sprite("loco", vec2(train.x - 15.0, y)).tag("train", train.id);
+    for (k, wagon) in train.wagons.iter().enumerate() {
+        let at = train.wagon_at(k, track);
+        d.sprite("wagon", vec2(at.x, y)).tag("wagon", k as u32);
+        if let Some(b) = wagon {
+            container(vec2(at.x, y - 10.0), Look::of(b), b.id, d);
+        }
+    }
 }
 
 /// The gate house and barrier, and the berth's bays marked under its yard.

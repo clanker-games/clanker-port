@@ -229,6 +229,19 @@ pub mod gate {
     pub const STACKER_HOME: Vec2 = Vec2 { x: 940.0, y: 190.0 };
     /// How far down workers may walk once the gate is built.
     pub const WALK_BOTTOM: f32 = 214.0;
+
+    /// The railhead's sidings below the road, one a berth: the box berth's
+    /// track, then the east berth's. The port runs down to `RAIL_BOTTOM`
+    /// and the stacker drives down to `RAIL_DRIVE_BOTTOM`.
+    pub const TRACKS: [f32; 2] = [252.0, 268.0];
+    pub const RAIL_BOTTOM: f32 = 284.0;
+    pub const RAIL_DRIVE_BOTTOM: f32 = 272.0;
+    /// Where a train's engine stops, its wagons strung out west behind it,
+    /// `WAGON_PITCH` apart from `FIRST_WAGON` behind the engine.
+    pub const TRAIN_STOP: f32 = 962.0;
+    pub const WAGONS: usize = 6;
+    pub const FIRST_WAGON: f32 = 34.0;
+    pub const WAGON_PITCH: f32 = 28.0;
 }
 
 /// The east berth, once built: a second deep berth cut into the channel's

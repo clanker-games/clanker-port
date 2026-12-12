@@ -93,7 +93,7 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
         let mid = f.at(vec2(f.bay_off(k), 0.0));
         for (n, row) in f.bays[k].iter().enumerate() {
             let at = mid + vec2(0.0, lift - n as f32 * 3.0);
-            let look = Look { row: usize::from(*row & 1), reefer: *row & terminal::REEFER != 0, damaged: false };
+            let look = Look { row: usize::from(*row & 1), reefer: *row & terminal::REEFER != 0, damaged: false, rail: false };
             container(at, look, f.id * 16 + k as u32, d);
         }
     }
@@ -108,7 +108,7 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
 
 /// A box: its colour says its row, a red corner that it was landed hard.
 pub fn container(at: Vec2, look: Look, id: u32, d: &mut DrawList) {
-    let Look { row, reefer, damaged } = look;
+    let Look { row, reefer, damaged, rail } = look;
     let r = Rect::centered(at, 18.0, 8.0);
     d.sprite("box", at + vec2(1.0, 2.0)).frame(row.min(1) as u32).blend(Blend::Darker);
     d.sprite("box", at).frame(row.min(1) as u32).tag("box", id);
@@ -116,23 +116,35 @@ pub fn container(at: Vec2, look: Look, id: u32, d: &mut DrawList) {
         // The white machinery end of a refrigerated box.
         d.sprite("reefer_end", vec2(r.x, r.y)).tag("reefer", id);
     }
+    if rail {
+        // A dark rail tag across its middle, a white track on it: this one
+        // goes by train.
+        d.rect(Rect::new(r.x + 6.0, r.y + 2.0, 6.0, 4.0), pal::INK).tag("rail_tag", id);
+        d.line(vec2(r.x + 6.0, r.y + 3.0), vec2(r.x + 11.0, r.y + 3.0), pal::HULL_LIT);
+        d.line(vec2(r.x + 6.0, r.y + 4.0), vec2(r.x + 11.0, r.y + 4.0), pal::HULL_LIT);
+        for x in [7.0, 10.0] {
+            d.line(vec2(r.x + x, r.y + 2.0), vec2(r.x + x, r.y + 5.0), pal::HULL_LIT);
+        }
+    }
     if damaged {
         d.rect(Rect::new(r.x, r.y, 4.0, 4.0), pal::RED).tag("dent", id);
         d.line(vec2(r.x + 1.0, r.y + 3.0), vec2(r.x + 3.0, r.y + 1.0), pal::INK).tag("dent", id);
     }
 }
 
-/// How a box looks: its row's color, a reefer's white end, a dent.
+/// How a box looks: its row's color, a reefer's white end, a dent, a rail
+/// tag.
 #[derive(Clone, Copy, Debug)]
 pub struct Look {
     pub row: usize,
     pub reefer: bool,
     pub damaged: bool,
+    pub rail: bool,
 }
 
 impl Look {
     pub fn of(b: &terminal::Boxed) -> Look {
-        Look { row: b.row, reefer: b.reefer, damaged: b.damaged }
+        Look { row: b.row, reefer: b.reefer, damaged: b.damaged, rail: b.rail }
     }
 }
 

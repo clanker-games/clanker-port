@@ -989,6 +989,41 @@ WwwwwMMMMwwwwH
 WwwwwMMMMwwwwH
 WHHHHMMMMHHHHH
 
+# The freight train's engine, facing right.
+sprite loco
+origin 15 15
+outline k
+....................eeeeeeee..
+.........MMM........ebbbbbbB..
+.........MMM........ebKKKwbB..
+..eeeeeeeeeeeeeeeeeeebKKKKbB..
+..ebBbbbBbbbBbbbBbbbebKKKKbB..
+..ebBbbbBbbbBbbbBbbbebbbbbbB..
+..ejjjjjjjjjjjjjjjjjjjjjjjjj..
+..ebbbbbbbbbbbbbbbbbebbbbbbB..
+..eBBBBBBBBBBBBBBBBBeBBBBBBBW.
+.mmmmmmmmmmmmmmmmmmmmmmmmmmmm.
+jmMMMMMMMMMMMMMMMMMMMMMMMMMMkj
+.mkkkkkkkkkkkkkkkkkkkkkkkkkkk.
+..kkkkkkkkkk......kkkkkkkkkk..
+..kkMkkkkMkk......kkMkkkkMkk..
+..kkkkkkkkkk......kkkkkkkkkk..
+...kkk..kkk........kkk..kkk...
+
+# A flat wagon for one box.
+sprite wagon
+origin 13 8
+outline k
+..........................
+..jj..................jj..
+.NNNNNNNNNNNNNNNNNNNNNNNN.
+MNmmmmmmmmmmmmmmmmmmmmmmMM
+.NKKKKKKKKKKKKKKKKKKKKKKM.
+..kkk.kkk........kkk.kkk..
+..kmk.kmk........kmk.kmk..
+..kkk.kkk........kkk.kkk..
+..........................
+
 # Box ships from above, bow to the right.
 sprite feeder
 origin 110 13

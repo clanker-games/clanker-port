@@ -33,6 +33,9 @@ pub mod pal {
     pub const GREEN_DARK: Color = Color::hex(0x2b6e4a);
     pub const GREEN_LIT: Color = Color::hex(0x9ad66b);
     pub const IRON_DARK: Color = Color::hex(0x3a3f4a);
+    pub const IRON: Color = Color::hex(0x5c6370);
+    pub const IRON_LIT: Color = Color::hex(0x858d99);
+    pub const HULL_DARK: Color = Color::hex(0x9aa3b5);
 }
 
 /// The width of the canvas, as a float.
@@ -85,6 +88,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
         if gate {
             gate_scene::trucks(world, d);
             at_east(d, &gate_scene::trucks);
+            gate_scene::trains(world, d);
+            at_east(d, &gate_scene::trains);
         }
     }
     tide_board(world, d);

@@ -205,3 +205,6 @@ See docs/plan.md for the status. In short:
 | How often do trucks come, and how long do they wait? (M11) | One every 5 s while there are more boxes in the yard than trucks for them, five bays a berth; each waits 60 s, then leaves empty |
 | What does a truck pay? (M11) | $30 a box on top of the box's pay when it was stacked; a damaged box pays $30 less half the damage cost |
 | Where does the gate go? (M11) | On new land south of the yards: the view scrolls down once you go below the yard, and trucks come along a road from the west |
+| Where does the railhead go? (M12) | Below the road, along the port's back edge: one siding for the west berth, a second for the east berth once it is open. It needs the gate first |
+| Which boxes go by rail? (M12) | About 4 in 10, chosen when the crane lifts the box and marked with a rail tag; the rest go by road |
+| How often do trains come, and what do they pay? (M12) | First at 15% of the day (the east berth's 10% later), then 60 s after the last left; six wagons, a 45 s stand, $40 a box paid as it leaves |
