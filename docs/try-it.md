@@ -91,6 +91,11 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 - `ferry`: the ferry at the ramp, a car waiting at its foot; Z, drive to a bay, Z.
 - `ferry_crew`: a whole day at the pier and quay with the ramp built and a hired car driver.
 
+### Yacht moorings and the launch (M40)
+
+- `moorings`: a yacht on its buoy with its owner waiting, you in the launch at the stair; drive up beside the yacht's stern, stop, Z, then back to the stair, Z.
+- `moorings_crew`: a whole day with the moorings laid and a hired boatman.
+
 ### Storm days (M39)
 
 - `storm`: a storm just called, a boat tied off with single lines, you by the bow bollard; Z, walk to the stern bollard, Z.

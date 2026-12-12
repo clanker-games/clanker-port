@@ -67,7 +67,7 @@ pub fn berths(hand: &Hand) -> Berths {
 pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, at: Berths) -> Input {
     let east_open = world.port.east_open();
     let mounted =
-        matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. });
+        matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } | Hands::Launch);
     if !east_open || (mounted && !worker.east) || (!mounted && at == Berths::West) {
         return work(world, worker, prev_a, jobs, home, false).unwrap_or_else(|| walk_to(worker.pos, home));
     }
@@ -118,6 +118,7 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
         Hands::Tug => return Some(tug_work(world, prev_a, jobs.len() > 1)),
         Hands::Stacker => return Some(stacker_work(world, prev_a, jobs.len() > 1)),
         Hands::Barge => return Some(barge_work(world, prev_a, jobs.len() > 1)),
+        Hands::Launch => return Some(launch_work(world, prev_a, jobs.len() > 1)),
         Hands::Extinguisher => return fire_carry(world, worker, prev_a, berth_only),
         Hands::Car { car } => return Some(car_work(world, worker, car, prev_a)),
         _ => {}
@@ -139,6 +140,9 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
             return Some(input);
         }
         if let Some(input) = quay_work(world, worker, &others, jobs, prev_a, press) {
+            return Some(input);
+        }
+        if let Some(input) = boatman_work(world, worker, &others, jobs, press) {
             return Some(input);
         }
     }
@@ -348,6 +352,58 @@ fn barge_work(world: &World, prev_a: bool, leave: bool) -> Input {
     }
 }
 
+/// The launch, walking: take it while someone wants a ride and it lies at
+/// its stair.
+fn boatman_work(
+    world: &World,
+    worker: &Worker,
+    others: &[Other],
+    jobs: &[Job],
+    press: impl Fn(Input) -> Input + Copy,
+) -> Option<Input> {
+    use crate::layout::launch::STAIR;
+    if !world.port.moorings() || worker.hands != Hands::Empty || !jobs.contains(&Job::Launch) {
+        return None;
+    }
+    let tuning = &world.tuning;
+    let m = &world.moorings;
+    if on(world, Hands::Launch) || !m.launch.home(tuning) || m.waiting().is_empty() {
+        return None;
+    }
+    if nearer(others, worker, Job::Launch, STAIR) {
+        return None;
+    }
+    Some(arrive(worker.pos, STAIR, tuning.launch.mount_reach - 3.0, press))
+}
+
+/// On the launch: the rider to their stop, else to the nearest pick-up,
+/// slowing to a stop and pressing Z there; with nobody waiting, home, and
+/// off if `leave`.
+fn launch_work(world: &World, prev_a: bool, leave: bool) -> Input {
+    use crate::layout::launch::HOME;
+    let m = &world.moorings;
+    let l = &m.launch;
+    let t = &world.tuning.launch;
+    let target = m.destination().or_else(|| {
+        m.waiting().into_iter().min_by(|a, b| a.distance(l.pos).total_cmp(&b.distance(l.pos)))
+    });
+    match target {
+        Some(point) => {
+            if l.pos.distance(point) <= t.reach - 3.0 && l.speed() <= t.slow * 0.8 {
+                let hold = steer_body(l.pos, l.vel, point, 3.0);
+                return if prev_a { hold } else { Input { a: true, ..hold } };
+            }
+            steer_body(l.pos, l.vel, point, t.top * 0.8)
+        }
+        None => {
+            if l.home(&world.tuning) && l.speed() <= 1.0 {
+                return if leave && !prev_a { Input { b: true, ..Input::NONE } } else { Input::NONE };
+            }
+            steer_body(l.pos, l.vel, HOME, t.top * 0.8)
+        }
+    }
+}
+
 /// The next move at the pier, or None if there is nothing for `jobs` there.
 fn pier_work(
     world: &World,
@@ -402,7 +458,7 @@ fn pier_work(
             return Some(arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press));
         }
         Hands::Crate { .. } => return Some(arrive(worker.pos, COUNTER, tuning.market.reach - 3.0, press)),
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } | Hands::Launch => {}
     }
 
     // A storm called or blowing: double up the lines first (M39).

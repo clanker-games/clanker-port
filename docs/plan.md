@@ -2,7 +2,7 @@
 
 ## Status (2026-12-12)
 
-M1 to M39 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 311 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M39 are on `main` in msholmesdev/clanker-port.
+M1 to M40 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 324 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M40 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -335,6 +335,16 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - The linesman doubles the lines first when a storm is near, and does not try to cast off while it blows.
 - Checks: `tests/storm.rs`, 9 tests: which days, the squall's timing, doubling, doubled lines holding, single lines parting, no cast-off in the storm, boats waiting at anchor, a crew's storm day, and the darker sky.
 - Pictures: `shots-m39/called.png`, `shots-m39/line_parted.png`, `shots-m39/doubled.png` (the stern doubled in the rain; the bow parted on the tide, not eased).
+
+### M40, yacht moorings and the launch: done
+
+- A new project, Yacht moorings ($3,000, 2 days, nothing needed first): three red buoys in the water west of the pier's berth and a stair down the pier's face with a small launch at its foot. It opens a new job, the boatman.
+- Yachts come to free buoys through the day (the first 25 seconds in, then about every 60, not during a squall or after closing). Each owner wants a ride ashore, stays 20 to 45 seconds, then waits at the stair for a ride back; back aboard, the yacht sails away north.
+- Z at the stair takes the launch; the arrows drive it, kept to its patch of water; X at the stair steps off. Slow beside someone waiting (alongside a yacht's stern, or at the stair), Z takes them aboard; slow at their stop, Z lets them off for $12, $6 more if they were picked up within 15 seconds. A yellow box marks the next stop. Boatman mastery at 4, 12 and 24 rides.
+- At the end of overtime anyone still waiting or ashore is counted as missed and every yacht leaves. The Day tab has a Launch row (rides, missed).
+- The evening summary's two job columns sit a pixel closer with 19 jobs; the long run now goes 50 days.
+- Checks: `tests/launch.rs`, 13 tests: the project, driving and the water's edge, a ride ashore with a tip, no tip after a wait, too far or too fast, a ride back out and the yacht leaving, stepping on and off, yachts to free buoys, none without the moorings, a hired boatman's day, missed owners at day end, and the drawing.
+- Pictures: `shots-m40/pickup.png` (you in the launch, the yacht's owner marked), `shots-m40/ride.png` (the boatman running an owner to the stair), `shots-m40/summary.png` (the full port's evening with 19 jobs).
 
 ## Open questions
 

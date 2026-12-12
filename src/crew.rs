@@ -15,7 +15,7 @@ use crate::{Tuning, seconds};
 /// First names on offer, five for each job so two hires never share one,
 /// and five each for the east berth's crane driver, trucker and stacker
 /// driver; the stacker driver's own five come last.
-pub const NAMES: [&str; 90] = [
+pub const NAMES: [&str; 95] = [
     "Ana", "Bram", "Cleo", "Dov", "Esme", "Finn", "Gus", "Hana", "Ivo", "Jude", "Kit", "Lev", "Mo",
     "Nell", "Otto", "Pia", "Quin", "Rosa", "Sol", "Tam", "Uma", "Vic", "Wren", "Yan", "Zed",
     "Abe", "Bea", "Cy", "Dot", "Eli", "Fay", "Gil", "Ida", "Jo", "Kai",
@@ -27,6 +27,7 @@ pub const NAMES: [&str; 90] = [
     "Koa", "Lark", "Mae", "Nico", "Orla",
     "Pell", "Rhea", "Tove", "Wes", "Yara",
     "Arlo", "Bree", "Cove", "Dain", "Elsa",
+    "Finn", "Gus", "Hana", "Iris", "Joss",
 ];
 
 /// A person hired for a job, as the save keeps them.
@@ -87,6 +88,7 @@ pub fn home(job: Job) -> Vec2 {
         Job::Fire => crate::fire::CABINET + vec2(-6.0, -12.0),
         Job::Ferry => crate::layout::ferry::RAMP_END + vec2(14.0, 6.0),
         Job::Fish => crate::layout::market::COUNTER + vec2(-14.0, 4.0),
+        Job::Launch => crate::layout::launch::STAIR + vec2(12.0, 6.0),
     }
 }
 

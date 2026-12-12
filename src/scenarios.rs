@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 71] = [
+pub const NAMES: [&str; 73] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -98,6 +98,8 @@ pub const NAMES: [&str; 71] = [
     "market_crew",
     "storm",
     "storm_crew",
+    "moorings",
+    "moorings_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -456,6 +458,41 @@ pub fn build(world: &mut World, name: &str) {
             build(world, "port_crew");
             world.day.number = world.tuning.weather.storm_from;
             world.terminal.weather = Weather::Storm;
+            world.hires = crew::turn_out(&world.crew, world.day.number);
+        }
+        // The yacht moorings laid (M40), a yacht on the first buoy with its
+        // owner waiting for a ride ashore, and you in the launch at the
+        // stair.
+        "moorings" => {
+            world.port.moorings = Build::Done;
+            world.day.clock = crate::seconds(30.0);
+            let clock = world.day.clock;
+            let m = &mut world.moorings;
+            m.next = Some(clock + crate::seconds(60.0));
+            let id = world.ids.next_id();
+            m.yachts.push(crate::launch::Yacht {
+                id,
+                buoy: 0,
+                pos: crate::layout::launch::BUOYS[0],
+                phase: crate::launch::Phase::Moored,
+                owner: crate::launch::Owner::Aboard,
+                since: clock,
+                paint: 0,
+            });
+            world.worker.hands = Hands::Launch;
+            world.worker.pos = m.launch.pos;
+        }
+        // A whole day with the moorings laid, a hand at every job, the
+        // boatman among them.
+        "moorings_crew" => {
+            build(world, "port_crew");
+            world.port.moorings = Build::Done;
+            for job in world.port.jobs() {
+                world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
+                if !world.crew.iter().any(|c| c.job == job) {
+                    world.crew.push(crew::candidate(job, 1, &world.tuning));
+                }
+            }
             world.hires = crew::turn_out(&world.crew, world.day.number);
         }
         // The fish market built (M37) and a fishing boat tied off with three
@@ -961,6 +998,8 @@ pub fn build(world: &mut World, name: &str) {
             | "ferry_crew"
             | "market_crew"
             | "storm_crew"
+            | "moorings"
+            | "moorings_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

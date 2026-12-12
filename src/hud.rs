@@ -801,8 +801,13 @@ fn mastery_columns(world: &World, x: f32, edge: f32, mut y: f32, d: &mut DrawLis
     let jobs = world.port.jobs();
     let half = jobs.len().div_ceil(2);
     let column = (edge - x) / 2.0;
-    // Nine rows a column, with the ferry, sit a pixel closer.
-    let pitch = if half > 8 { 8.0 } else { 9.0 };
+    // Nine rows a column, with the ferry, sit a pixel closer; ten, with the
+    // launch, closer still.
+    let pitch = match half {
+        0..=8 => 9.0,
+        9 => 8.0,
+        _ => 7.0,
+    };
     for (k, job) in jobs.iter().copied().enumerate() {
         let at = vec2(x + column * (k / half) as f32, y + pitch * (k % half) as f32);
         let hired = world.crew.iter().any(|hand| hand.job == job);
@@ -863,6 +868,52 @@ fn pass_hint(world: &World) -> Option<String> {
 }
 
 /// Carrying a crate of fish: where to take it.
+/// The launch (M40): at its stair, whether anyone wants a ride; aboard,
+/// where to go next and what Z does there.
+pub fn launch_hint(world: &World) -> Option<String> {
+    use crate::launch::Owner;
+    use crate::layout::launch::STAIR;
+    if !world.port.moorings() {
+        return None;
+    }
+    let w = &world.worker;
+    let m = &world.moorings;
+    let t = &world.tuning.launch;
+    if w.hands == Hands::Empty {
+        let free = world.workers().iter().all(|o| o.hands != Hands::Launch);
+        if w.near(STAIR, t.mount_reach + 4.0) && free && m.launch.home(&world.tuning) {
+            let hint = if m.waiting().is_empty() { "Z: the launch. Nobody wants a ride." } else { "Z: take the launch." };
+            return Some(hint.to_string());
+        }
+        return None;
+    }
+    if w.hands != Hands::Launch {
+        return None;
+    }
+    let l = &m.launch;
+    let slow = l.speed() <= t.slow;
+    if let Some(to) = m.destination() {
+        let ashore = m.yacht(l.rider?).is_some_and(|y| y.owner == (Owner::Riding { ashore: true }));
+        let hint = if l.pos.distance(to) <= t.reach {
+            if slow { "Z: let them off." } else { "Slow down to let them off." }
+        } else if ashore {
+            "Take them to the stair."
+        } else {
+            "Take them back to their yacht."
+        };
+        return Some(hint.to_string());
+    }
+    let waiting = m.waiting();
+    if waiting.iter().any(|p| l.pos.distance(*p) <= t.reach) {
+        return Some(if slow { "Z: take them aboard." } else { "Slow down to take them aboard." }.to_string());
+    }
+    if let Some(near) = waiting.iter().min_by(|a, b| a.distance(l.pos).total_cmp(&b.distance(l.pos))) {
+        let hint = if near.distance(crate::layout::launch::HOME) < 1.0 { "Someone waits at the stair." } else { "A yacht wants a ride ashore." };
+        return Some(hint.to_string());
+    }
+    Some(if l.home(&world.tuning) { "Nobody waits. X: step ashore." } else { "Nobody waits. Back to the stair." }.to_string())
+}
+
 fn market_hint(world: &World) -> Option<String> {
     let Hands::Crate { .. } = world.worker.hands else { return None };
     if world.worker.near(crate::layout::market::COUNTER, world.tuning.market.reach) {
@@ -885,6 +936,9 @@ pub fn hint(world: &World) -> String {
         return hint;
     }
     if let Some(hint) = market_hint(world) {
+        return hint;
+    }
+    if let Some(hint) = launch_hint(world) {
         return hint;
     }
     if let Some(hint) = pass_hint(world) {
@@ -956,7 +1010,7 @@ pub fn hint(world: &World) -> String {
             }
             return format!("Take the {name} to the crew.");
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } | Hands::Crate { .. } => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } | Hands::Crate { .. } | Hands::Launch => {}
     }
     let gale = world.gale();
     if gale.near() && boat.moored() {

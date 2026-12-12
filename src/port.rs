@@ -58,13 +58,14 @@ pub enum Project {
     Checks,
     /// A stall on the pier that buys the fishing boats' catch (M37).
     Market,
+    Moorings,
     /// A ramp at the pier's west end: a car ferry calls and its cars are
     /// driven off and parked (M36).
     Ferry,
 }
 
 impl Project {
-    pub const ALL: [Project; 20] = [
+    pub const ALL: [Project; 21] = [
         Project::Quay,
         Project::Dredge,
         Project::Berth,
@@ -76,6 +77,7 @@ impl Project {
         Project::Bunker,
         Project::Ferry,
         Project::Market,
+        Project::Moorings,
         Project::Basin,
         Project::Neo,
         Project::East,
@@ -115,6 +117,7 @@ impl Project {
             Project::Bunker => "Bunker barge",
             Project::Ferry => "Ferry ramp",
             Project::Market => "Fish market",
+            Project::Moorings => "Yacht moorings",
         }
     }
 
@@ -140,6 +143,7 @@ impl Project {
             Project::Checks => tuning.build.checks_cost,
             Project::Ferry => tuning.build.ferry_cost,
             Project::Market => tuning.build.market_cost,
+            Project::Moorings => tuning.build.moorings_cost,
         }
     }
 
@@ -166,6 +170,7 @@ impl Project {
             Project::Checks => "Trucks show passes; check them.",
             Project::Ferry => "A car ferry calls twice a day.",
             Project::Market => "Boats bring fish to sell.",
+            Project::Moorings => "Yachts call; run their owners.",
         }
     }
 
@@ -191,6 +196,7 @@ impl Project {
             Project::Checks => tuning.build.checks_days,
             Project::Ferry => tuning.build.ferry_days,
             Project::Market => tuning.build.market_days,
+            Project::Moorings => tuning.build.moorings_days,
         }
     }
 }
@@ -260,6 +266,9 @@ pub struct Port {
     /// The fish market (M37).
     #[serde(default)]
     pub market: Build,
+    /// The yacht moorings and their launch (M40).
+    #[serde(default)]
+    pub moorings: Build,
     /// Goals met so far, in order (M35).
     #[serde(default)]
     pub goals: u32,
@@ -297,6 +306,7 @@ impl Port {
             Project::Checks => self.checks,
             Project::Ferry => self.ferry,
             Project::Market => self.market,
+            Project::Moorings => self.moorings,
         }
     }
 
@@ -322,6 +332,7 @@ impl Port {
             Project::Checks => &mut self.checks,
             Project::Ferry => &mut self.ferry,
             Project::Market => &mut self.market,
+            Project::Moorings => &mut self.moorings,
         }
     }
 
@@ -410,6 +421,10 @@ impl Port {
         self.market == Build::Done
     }
 
+    pub fn moorings(&self) -> bool {
+        self.moorings == Build::Done
+    }
+
     /// The car ferry calls: its ramp is built (M36).
     pub fn ferries(&self) -> bool {
         self.ferry == Build::Done
@@ -447,6 +462,7 @@ impl Port {
                 Job::Fire => self.terminal_open(),
                 Job::Ferry => self.ferries(),
                 Job::Fish => self.market(),
+                Job::Launch => self.moorings(),
             })
             .collect()
     }

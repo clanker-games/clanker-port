@@ -15,6 +15,7 @@ pub mod boat;
 pub mod bunker;
 pub mod checks;
 pub mod ferry;
+pub mod launch;
 pub mod market;
 pub mod ferry_scene;
 pub mod fire;
@@ -198,6 +199,7 @@ pub struct MasteryTuning {
     pub fire: [u32; 3],
     pub ferry: [u32; 3],
     pub fish: [u32; 3],
+    pub launch: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -243,6 +245,8 @@ pub struct BuildTuning {
     pub ferry_days: u32,
     pub market_cost: i64,
     pub market_days: u32,
+    pub moorings_cost: i64,
+    pub moorings_days: u32,
 }
 
 /// Once the east berth is built: how many ships come.
@@ -452,6 +456,33 @@ pub struct MarketTuning {
     pub fresh: f32,
     /// How near the hatch or the counter to use it.
     pub reach: f32,
+}
+
+/// The yacht moorings and the launch (M40).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LaunchTuning {
+    /// Seconds into the day the first yacht comes, and about how often after.
+    pub first: f32,
+    pub every: f32,
+    /// A yacht's speed under sail, pixels a second.
+    pub speed: f32,
+    /// Seconds an owner stays ashore.
+    pub stay_min: f32,
+    pub stay_max: f32,
+    /// Paid a ride, and more for one picked up within `quick` seconds.
+    pub fare: i64,
+    pub quick_bonus: i64,
+    pub quick: f32,
+    pub accel: f32,
+    pub drag: f32,
+    pub top: f32,
+    /// Slower than this to take someone aboard, let them off or step off.
+    pub slow: f32,
+    /// How near a yacht or the stair to take someone or let them off.
+    pub reach: f32,
+    pub mount_reach: f32,
+    pub home_reach: f32,
 }
 
 /// The car ferry (M36).
@@ -802,6 +833,7 @@ pub struct Tuning {
     pub fire: FireTuning,
     pub ferry: FerryTuning,
     pub market: MarketTuning,
+    pub launch: LaunchTuning,
     pub dusk: DuskTuning,
     pub reputation: ReputationTuning,
 }
@@ -931,6 +963,12 @@ pub enum Event {
     CrateSold { fresh: bool, pay: i64 },
     CrateBack { boat: u32 },
     /// A storm's squall is called, comes, and passes (M39).
+    YachtComing { yacht: u32 },
+    YachtMoored { yacht: u32 },
+    OwnerWaiting { yacht: u32 },
+    RiderAboard { yacht: u32 },
+    RiderLanded { yacht: u32, quick: bool, pay: i64 },
+    YachtLeft { yacht: u32 },
     StormCalled,
     StormBlowing,
     StormPassed,
@@ -1068,6 +1106,9 @@ pub struct World {
     /// The car ferry and its cars (M36).
     #[serde(default)]
     pub ferries: ferry::Ferries,
+    /// The yachts and the launch (M40).
+    #[serde(default)]
+    pub moorings: launch::Moorings,
     /// The input of the last step, for `newly_pressed`.
     pub prev_input: Input,
 }
@@ -1097,6 +1138,7 @@ impl World {
             board: None,
             barge: bunker::Barge::default(),
             ferries: ferry::Ferries::default(),
+            moorings: launch::Moorings::default(),
             prev_input: Input::NONE,
             tuning,
         }
@@ -1213,7 +1255,7 @@ impl World {
     pub fn camera_y(&self) -> f32 {
         let (t, _) = self.berth_of(&self.worker);
         let y = match self.worker.hands {
-            Hands::Crane | Hands::Pilot | Hands::Tug | Hands::Barge => return 0.0,
+            Hands::Crane | Hands::Pilot | Hands::Tug | Hands::Barge | Hands::Launch => return 0.0,
             Hands::Stacker => t.stacker.pos.y,
             Hands::Tractor => t.tractor.pos.y,
             _ => self.worker.pos.y,
@@ -1367,6 +1409,19 @@ impl World {
                     b.pos.y = layout::ANCHORAGE.y;
                 }
             }
+        }
+        if self.port.moorings() || !self.moorings.idle() {
+            launch::step(
+                &mut self.moorings,
+                self.day.clock,
+                closing,
+                overtime,
+                gale != Gale::Blowing,
+                &mut self.ids,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
         }
         let first = events.len();
         if self.port.coasters() || !self.quay.coasters.is_empty() {
@@ -1523,7 +1578,7 @@ impl World {
         let east_done = self.east.feeders.is_empty() && (self.east.idle() || overtime);
         let terminal_done =
             self.terminal.feeders.is_empty() && (self.terminal.idle() || overtime) && east_done && self.harbor.done();
-        if closing && self.boats.is_empty() && self.quay.coasters.is_empty() && terminal_done && self.ferries.idle() {
+        if closing && self.boats.is_empty() && self.quay.coasters.is_empty() && terminal_done && self.ferries.idle() && self.moorings.idle() {
             self.end_day(events);
         }
     }
@@ -1554,6 +1609,7 @@ impl World {
         let pilot_taken = self.workers().iter().any(|w| w.hands == Hands::Pilot);
         let east_open = self.port.east_open();
         let barge_taken = self.workers().iter().any(|w| w.hands == Hands::Barge);
+        let launch_taken = self.workers().iter().any(|w| w.hands == Hands::Launch);
         let width = self.width();
         let walk = self.walk();
         let gale = self.gale();
@@ -1568,6 +1624,22 @@ impl World {
                 input,
                 newly.a,
                 layout::WALK,
+                &mut self.ledger,
+                &mut self.mastery,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+            return;
+        }
+        if worker.hands == Hands::Launch {
+            launch::drive(
+                worker,
+                &mut self.moorings,
+                input,
+                newly,
+                clock,
+                &mut self.rng,
                 &mut self.ledger,
                 &mut self.mastery,
                 &mut self.day.stats,
@@ -1689,6 +1761,9 @@ impl World {
             if !used && self.port.bunkers() {
                 used = bunker::mount(worker, &self.barge, barge_taken, newly.a, &self.tuning, events);
             }
+        }
+        if !used && self.port.moorings() {
+            used = launch::board(worker, &self.moorings, launch_taken, newly.a, &self.tuning, events);
         }
         if !used && !self.ferries.cars.is_empty() {
             used = ferry::board(worker, &mut self.ferries, newly.a, &self.tuning, events);
@@ -1867,7 +1942,7 @@ impl World {
                 Hands::Nozzle => events.push(Event::NozzleHung),
                 Hands::Item { item } => events.push(Event::ItemReturned { item }),
                 Hands::Crate { .. } => events.push(Event::CrateBack { boat: 0 }),
-                Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } => {
+                Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } | Hands::Launch => {
                     events.push(Event::Dismounted)
                 }
                 _ => {}
@@ -1878,6 +1953,7 @@ impl World {
                 Hands::Pilot => worker.pos = layout::deep::PILOT_STATION + vec2(dx, 0.0),
                 Hands::Tug => worker.pos = layout::deep::TUG_STAIR + vec2(dx, 0.0),
                 Hands::Barge => worker.pos = bunker::STAIR,
+                Hands::Launch => worker.pos = layout::launch::STAIR,
                 _ => {}
             }
             worker.hands = Hands::Empty;
@@ -1888,6 +1964,7 @@ impl World {
         // Cars left at the wheel or on the ramp are driven off by the
         // ferry's crew; parked ones are fetched overnight.
         self.ferries = ferry::Ferries::default();
+        self.moorings = launch::Moorings::default();
         // The barge is brought home and filled overnight.
         self.barge = bunker::Barge::default();
         self.east.boxes.retain(|b| matches!(b.spot, terminal::Spot::Yard { .. }));
@@ -2174,6 +2251,10 @@ impl World {
                 Event::FireStarted { east: false } => Some("Fire in the yard!".to_string()),
                 Event::FireStarted { east: true } => Some("Fire in the east yard!".to_string()),
                 Event::FireOut { .. } => Some("The fire is out.".to_string()),
+                Event::YachtMoored { .. } => Some("A yacht's owner wants a ride.".to_string()),
+                Event::OwnerWaiting { .. } => Some("An owner waits at the stair.".to_string()),
+                Event::RiderLanded { quick: true, pay, .. } => Some(format!("Quick ride! +${pay}")),
+                Event::RiderLanded { pay, .. } => Some(format!("Ride paid. +${pay}")),
                 Event::StormCalled => Some("Storm coming! Double the lines.".to_string()),
                 Event::StormBlowing => Some("The storm is here. Hold on!".to_string()),
                 Event::StormPassed => Some("The storm has passed.".to_string()),
@@ -2297,6 +2378,8 @@ impl Game for World {
                 let (t, dx) = self.berth_of(w);
                 let water = t.tug_water();
                 Rect::new(water.x + dx, water.y, water.w, water.h)
+            } else if w.hands == Hands::Launch {
+                layout::launch::WATER
             } else if w.hands == Hands::Barge {
                 Rect::new(bunker::WEST, bunker::TOP, self.width() - 12.0 - bunker::WEST, bunker::BOTTOM - bunker::TOP)
             } else {

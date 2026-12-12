@@ -70,6 +70,11 @@ pub struct DayStats {
     /// Crates of fish sold at the market (M37).
     #[serde(default)]
     pub crates: u32,
+    /// Rides in the launch, and owners left to make their own way (M40).
+    #[serde(default)]
+    pub rides: u32,
+    #[serde(default)]
+    pub rides_lost: u32,
     /// Paid for building.
     pub built: i64,
     /// The mastery levels reached today.

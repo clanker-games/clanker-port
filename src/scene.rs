@@ -106,6 +106,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
         crate::ferry_scene::ferry(world, d);
     }
     crate::dusk::draw_masts(world, d);
+    if world.port.moorings() || !world.moorings.idle() {
+        moorings(world, d);
+    }
     let lift = world.tide() * world.tuning.tide.shift;
     for boat in &world.boats {
         boat_and_crew(world, boat, lift, d);
@@ -165,6 +168,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
         barge(world, d);
     }
     worker(world, d);
+    if world.port.moorings() {
+        launch_rider(world, d);
+    }
     if berth {
         terminal_scene::crane(world, d);
         crane_driver(world, d);
@@ -626,6 +632,10 @@ fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut 
         d.sprite(sprite, w.pos + vec2(back, -10.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
         return;
     }
+    if w.hands == Hands::Launch {
+        d.sprite(sprite, w.pos + vec2(2.0, 1.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
+        return;
+    }
     if matches!(w.hands, Hands::Forklift | Hands::Tractor | Hands::Tug | Hands::Barge) {
         d.sprite(sprite, w.pos - vec2(0.0, 6.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
         return;
@@ -701,4 +711,106 @@ pub fn barge(world: &World, d: &mut DrawList) {
         d.rect(bar, pal::INK).tag("barge_bar", 0);
         d.rect(Rect::new(bar.x, bar.y, (bar.w * p).round(), bar.h), pal::YELLOW).tag("barge_bar", 0);
     }
+}
+
+/// The yacht moorings (M40): three red buoys west of the berth, the yachts
+/// on them with their owners in the cockpit, the stair down from the pier
+/// with anyone waiting at its head, and the launch. A yellow ring marks
+/// where the launch should go next: the rider's stop, else the nearest
+/// pick-up.
+fn moorings(world: &World, d: &mut DrawList) {
+    use crate::launch::{Owner, Phase};
+    use crate::layout::launch::{BUOYS, STAIR};
+    let m = &world.moorings;
+    let bob = (world.frame / 20 % 2) as f32;
+    for (k, at) in BUOYS.iter().enumerate() {
+        if m.yachts.iter().any(|y| y.buoy == k && y.phase == Phase::Moored) {
+            continue;
+        }
+        d.circle(*at + vec2(0.0, bob), 2.0, pal::RED).tag("buoy", k as u32);
+        d.rect(Rect::new(at.x, at.y - 2.0 + bob, 1.0, 1.0), pal::RED_LIT).tag("buoy", k as u32);
+    }
+    // The stair: three treads down the pier's face, a post either side.
+    for k in 0..3 {
+        let y = STAIR.y - 12.0 + k as f32 * 3.0;
+        d.line(vec2(STAIR.x - 4.0, y), vec2(STAIR.x + 4.0, y), pal::PLANK_LIT).tag("launch_stair", 0);
+    }
+    for dx in [-5.0, 5.0] {
+        d.rect(Rect::new(STAIR.x + dx, STAIR.y - 13.0, 1.0, 9.0), pal::PLANK_DARK).tag("launch_stair", 0);
+    }
+    let paints = [pal::RED, pal::GREEN, pal::YELLOW, pal::DEEP];
+    for y in &m.yachts {
+        let p = y.pos;
+        // A white hull, bow to the north, with a stripe in the owner's paint.
+        let paint = paints[y.paint as usize % 4];
+        d.rect(Rect::new(p.x - 4.0, p.y - 9.0, 10.0, 20.0), pal::INK).blend(Blend::Darker);
+        d.rect(Rect::new(p.x - 4.0, p.y - 9.0, 9.0, 18.0), pal::HULL_LIT).tag("yacht", y.id);
+        d.rect(Rect::new(p.x - 3.0, p.y - 12.0, 7.0, 3.0), pal::HULL_LIT).tag("yacht", y.id);
+        d.rect(Rect::new(p.x - 2.0, p.y - 14.0, 5.0, 2.0), pal::HULL_LIT).tag("yacht", y.id);
+        d.rect(Rect::new(p.x - 1.0, p.y - 15.0, 3.0, 1.0), pal::HULL_LIT).tag("yacht", y.id);
+        // The rubbing strake in the owner's paint, the deck and cabin top.
+        d.rect(Rect::new(p.x - 4.0, p.y - 9.0, 1.0, 18.0), paint).tag("yacht", y.id);
+        d.rect(Rect::new(p.x + 4.0, p.y - 9.0, 1.0, 18.0), paint).tag("yacht", y.id);
+        d.rect(Rect::new(p.x - 2.0, p.y - 6.0, 5.0, 7.0), pal::FOAM).tag("yacht", y.id);
+        d.rect(Rect::new(p.x - 2.0, p.y + 2.0, 5.0, 5.0), pal::PLANK).tag("yacht", y.id);
+        // The mast and the furled sail along the boom, seen from above.
+        d.line(p + vec2(0.0, -7.0), p + vec2(0.0, 4.0), pal::IRON_LIT).tag("yacht", y.id);
+        d.circle(p + vec2(0.0, -7.0), 1.0, pal::IRON_DARK).tag("yacht", y.id);
+        if y.phase == Phase::Moored {
+            d.line(p + vec2(0.0, -15.0), p + vec2(0.0, -18.0), pal::ROPE).tag("yacht", y.id);
+            d.circle(p + vec2(0.0, -20.0 + bob), 2.0, pal::RED).tag("buoy", y.buoy as u32);
+        }
+        match y.owner {
+            Owner::Aboard | Owner::Home => {
+                d.rect(Rect::new(p.x - 1.0, p.y + 3.0, 3.0, 3.0), paint).tag("owner", y.id);
+                d.rect(Rect::new(p.x - 1.0, p.y + 2.0, 3.0, 1.0), pal::HULL_DARK).tag("owner", y.id);
+            }
+            Owner::Waiting => {
+                let at = STAIR + vec2(-10.0 + 4.0 * (y.buoy as f32), 6.0);
+                d.rect(Rect::new(at.x - 3.0, at.y - 1.0, 7.0, 2.0), pal::INK).blend(Blend::Darker);
+                d.rect(Rect::new(at.x - 1.0, at.y - 7.0, 3.0, 6.0), paints[y.paint as usize % 4]).tag("owner", y.id);
+                d.rect(Rect::new(at.x - 1.0, at.y - 9.0, 3.0, 2.0), pal::HULL_LIT).tag("owner", y.id);
+            }
+            _ => {}
+        }
+    }
+    let l = &m.launch;
+    let f = if l.facing_left { -1.0 } else { 1.0 };
+    // A small varnished boat with a red canopy, its bow the way it faces.
+    d.rect(Rect::new(l.pos.x - 6.0, l.pos.y - 1.0, 13.0, 6.0), pal::INK).blend(Blend::Darker);
+    d.rect(Rect::new(l.pos.x - 6.0, l.pos.y - 3.0, 12.0, 6.0), pal::PLANK).tag("launch", 0);
+    d.rect(Rect::new(l.pos.x + 6.0 * f - if f < 0.0 { 0.0 } else { 1.0 }, l.pos.y - 2.0, 2.0, 4.0), pal::PLANK).tag("launch", 0);
+    d.rect(Rect::new(l.pos.x - 6.0, l.pos.y - 3.0, 12.0, 1.0), pal::PLANK_LIT).tag("launch", 0);
+    d.rect(Rect::new(l.pos.x - 2.0 - 2.0 * f, l.pos.y - 2.0, 5.0, 4.0), pal::RED).tag("launch", 0);
+    if l.speed() > 2.0 {
+        let wiggle = (world.frame / 6 % 2) as f32;
+        let stern = l.pos + vec2(-7.0 * f, 0.0);
+        d.line(stern, stern + vec2(-4.0 * f, -2.0 - wiggle), pal::FOAM);
+        d.line(stern, stern + vec2(-4.0 * f, 2.0 + wiggle), pal::FOAM);
+    }
+    let on = world.workers().iter().any(|w| w.hands == Hands::Launch);
+    if on {
+        let target = m.destination().or_else(|| {
+            m.waiting().into_iter().min_by(|a, b| a.distance(l.pos).total_cmp(&b.distance(l.pos)))
+        });
+        if let Some(t) = target {
+            let grow = (world.frame / 15 % 2) as f32 * 2.0;
+            d.rect_outline(Rect::centered(t, 14.0 + grow, 8.0 + grow), pal::YELLOW).tag("launch_mark", 0);
+        }
+    }
+}
+
+/// Whoever rides the launch, sitting in its stern, drawn over the boatman.
+fn launch_rider(world: &World, d: &mut DrawList) {
+    let m = &world.moorings;
+    let l = &m.launch;
+    // The launch's near gunwale, over the boatman's legs.
+    d.rect(Rect::new(l.pos.x - 6.0, l.pos.y + 1.0, 12.0, 2.0), pal::PLANK_DARK).tag("launch", 0);
+    let Some(id) = l.rider else { return };
+    let paints = [pal::RED, pal::GREEN, pal::YELLOW, pal::DEEP];
+    let paint = m.yacht(id).map_or(pal::RED, |y| paints[y.paint as usize % 4]);
+    let f = if m.launch.facing_left { -1.0 } else { 1.0 };
+    let at = m.launch.pos + vec2(-4.0 * f, -2.0);
+    d.rect(Rect::new(at.x - 1.0, at.y - 4.0, 3.0, 4.0), paint).tag("rider", id);
+    d.rect(Rect::new(at.x - 1.0, at.y - 6.0, 3.0, 2.0), pal::HULL_LIT).tag("rider", id);
 }

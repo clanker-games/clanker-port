@@ -324,6 +324,19 @@ pub mod ferry {
 
 /// The fish market's stall on the pier, west of the chandler's shed, and the
 /// boat's hatch on the planks where its crates come up (M37).
+pub mod launch {
+    use engine::prelude::*;
+
+    /// The yacht buoys, in the water west of the pier's berth.
+    pub const BUOYS: [Vec2; 3] = [Vec2 { x: 66.0, y: 34.0 }, Vec2 { x: 98.0, y: 50.0 }, Vec2 { x: 70.0, y: 68.0 }];
+    /// Where the launch lies at the foot of its stair, and the stair on the
+    /// pier's edge.
+    pub const HOME: Vec2 = Vec2 { x: 104.0, y: 92.0 };
+    pub const STAIR: Vec2 = Vec2 { x: 104.0, y: 108.0 };
+    /// The water it may drive in.
+    pub const WATER: Rect = Rect::new(50.0, 22.0, 66.0, 72.0);
+}
+
 pub mod market {
     use super::down;
     use engine::prelude::*;
