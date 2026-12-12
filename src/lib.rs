@@ -3,7 +3,7 @@
 //! tank, hand up its stores, cast it off, get paid. Clean work earns mastery.
 //!
 //! `step` calls each system in a fixed order: the day's clock and arrivals, the
-//! boats' motion and pay, the tide on the lines, then each worker in turn (you
+//! quay's coasters, the boats' motion and pay, the tide on the lines, then each worker in turn (you
 //! first, then your hires): their walk and their jobs, mooring, stores, fuel.
 //! `draw` draws the world, then the HUD.
 //! docs/design.md is the whole game, docs/plan.md the milestones and status.
@@ -13,11 +13,15 @@ pub mod boat;
 pub mod crew;
 pub mod day;
 pub mod economy;
+pub mod forklift;
 pub mod fuel;
 pub mod hud;
 pub mod layout;
 pub mod mastery;
 pub mod mooring;
+pub mod port;
+pub mod quay;
+pub mod quay_scene;
 pub mod scenarios;
 pub mod scene;
 pub mod stores;
@@ -31,6 +35,8 @@ use crew::{Hand, Hire};
 use day::{Day, Stage};
 use economy::Ledger;
 use mastery::{Job, Mastery};
+use port::{Port, Project};
+use quay::Quay;
 use stores::Item;
 use worker::{Hands, Worker};
 
@@ -145,6 +151,51 @@ pub struct MasteryTuning {
     pub lines: [u32; 3],
     pub fuel: [u32; 3],
     pub stores: [u32; 3],
+    pub lashing: [u32; 3],
+    pub forklift: [u32; 3],
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BuildTuning {
+    pub quay_cost: i64,
+    pub quay_days: u32,
+    pub dredge_cost: i64,
+    pub dredge_days: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CoasterTuning {
+    pub per_day: u32,
+    pub first_at: f32,
+    pub gap: f32,
+    pub jitter: f32,
+    pub speed: f32,
+    pub pallets_min: u32,
+    pub pallets_max: u32,
+    pub derrick_seconds: f32,
+    pub patience: f32,
+    pub berth_fee: i64,
+    pub pallet_price: i64,
+    pub lash_tip: i64,
+    pub lash_period: f32,
+    pub lash_band: f32,
+    pub lash_reach: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ForkliftTuning {
+    pub accel: f32,
+    pub drag: f32,
+    pub top: f32,
+    pub pick: f32,
+    pub gentle: f32,
+    pub reach: f32,
+    pub mount_reach: f32,
+    pub damage_cost: i64,
+    pub truck_seconds: f32,
 }
 
 /// The numbers a person tunes while watching. `tuning.toml` is where they live.
@@ -163,6 +214,9 @@ pub struct Tuning {
     pub stores: StoresTuning,
     pub mastery: MasteryTuning,
     pub crew: CrewTuning,
+    pub build: BuildTuning,
+    pub coaster: CoasterTuning,
+    pub forklift: ForkliftTuning,
 }
 
 impl Default for Tuning {
@@ -215,6 +269,20 @@ pub enum Event {
     Hired { job: Job },
     Fired { job: Job },
     WagesPaid { amount: i64 },
+    BuildStarted { project: Project },
+    BuildDone { project: Project },
+    CoasterArriving { coaster: u32 },
+    CoasterWaiting { coaster: u32 },
+    CoasterBerthed { coaster: u32 },
+    CoasterLeaving { coaster: u32 },
+    LockFreed { coaster: u32, lock: usize, clean: bool },
+    LockMissed { coaster: u32, lock: usize },
+    PalletLanded { pallet: u32 },
+    PalletLifted { pallet: u32 },
+    PalletSet { pallet: u32, slot: usize, damaged: bool },
+    PalletCollected { pallet: u32 },
+    Mounted,
+    Dismounted,
 }
 
 /// What the game keeps between launches: the day to play next, the money and
@@ -227,6 +295,9 @@ pub struct Kept {
     /// The hands hired, who turn out each morning.
     #[serde(default)]
     pub crew: Vec<Hand>,
+    /// What is built and building.
+    #[serde(default)]
+    pub port: Port,
 }
 
 /// Who acts: you, or a hire by index.
@@ -260,6 +331,9 @@ pub struct World {
     /// The hands hired, and those at work today.
     pub crew: Vec<Hand>,
     pub hires: Vec<Hire>,
+    /// What is built, and the small quay's day.
+    pub port: Port,
+    pub quay: Quay,
     pub toast: Option<Toast>,
     /// The input of the last step, for `newly_pressed`.
     pub prev_input: Input,
@@ -281,6 +355,8 @@ impl World {
             mastery: Mastery::default(),
             crew: Vec::new(),
             hires: Vec::new(),
+            port: Port::default(),
+            quay: Quay::for_day(number, &Port::default(), &tuning),
             toast: None,
             prev_input: Input::NONE,
             tuning,
@@ -313,7 +389,32 @@ impl World {
             Stage::Working => self.day.number,
             Stage::Summary { .. } => self.day.number + 1,
         };
-        Kept { day, money: self.ledger.money, mastery: self.mastery.clone(), crew: self.crew.clone() }
+        Kept {
+            day,
+            money: self.ledger.money,
+            mastery: self.mastery.clone(),
+            crew: self.crew.clone(),
+            port: self.port.clone(),
+        }
+    }
+
+    /// Where workers may stand: the pier, and the small quay once it is open.
+    pub fn walk(&self) -> Rect {
+        if self.port.quay_open() { layout::QUAY_WALK } else { layout::WALK }
+    }
+
+    /// The world's x at the canvas's left edge: the view follows you along the
+    /// quay once it is open.
+    pub fn camera_x(&self) -> f32 {
+        if !self.port.quay_open() {
+            return 0.0;
+        }
+        (self.worker.pos.x - layout::SCREEN_W / 2.0).clamp(0.0, layout::PORT_W - layout::SCREEN_W)
+    }
+
+    /// The rows of the summary's page `page`: jobs on page 0, projects on 1.
+    pub fn summary_rows(&self, page: usize) -> usize {
+        if page == 0 { self.port.jobs().len() } else { Project::ALL.len() }
     }
 
     /// Everyone on the pier: you first, then the hires in order.
@@ -356,6 +457,19 @@ impl World {
             boat::arrive(&mut self.boats, &mut self.ids, &mut self.rng, &self.tuning, events);
         }
         let first = events.len();
+        if self.port.coasters() || !self.quay.coasters.is_empty() {
+            quay::step(
+                &mut self.quay,
+                &mut self.day,
+                &mut self.ids,
+                &mut self.ledger,
+                self.frame,
+                closing,
+                overtime,
+                &self.tuning,
+                events,
+            );
+        }
         boat::step(
             &mut self.boats,
             &mut self.ledger,
@@ -367,11 +481,6 @@ impl World {
             &self.tuning,
             events,
         );
-        for event in &events[first..] {
-            if let Event::MasteryUp { job, level } = event {
-                self.day.stats.mastered.push((*job, *level));
-            }
-        }
 
         let tide = self.tide();
         let berth = self.berth();
@@ -410,7 +519,12 @@ impl World {
             }
         }
 
-        if closing && self.boats.is_empty() {
+        for event in &events[first..] {
+            if let Event::MasteryUp { job, level } = event {
+                self.day.stats.mastered.push((*job, *level));
+            }
+        }
+        if closing && self.boats.is_empty() && self.quay.coasters.is_empty() {
             self.end_day(events);
         }
     }
@@ -428,11 +542,28 @@ impl World {
     ) {
         let berth = self.berth();
         let nozzle_free = self.nozzle_holder().is_none();
+        let forklift_taken = self.workers().iter().any(|w| w.hands == Hands::Forklift);
+        let walk = self.walk();
         let worker = match who {
             Who::You => &mut self.worker,
             Who::Hire(k) => &mut self.hires[k].worker,
         };
-        worker::step(worker, berth.map(|i| &self.boats[i]), input, &self.tuning);
+        if worker.hands == Hands::Forklift {
+            forklift::drive(
+                worker,
+                &mut self.quay.forklift,
+                &mut self.quay.pallets,
+                input,
+                newly,
+                &mut self.ledger,
+                &mut self.mastery,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+            return;
+        }
+        worker::step(worker, berth.map(|i| &self.boats[i]), input, walk, &self.tuning);
         let mut used = false;
         if let Some(i) = berth {
             used = mooring::press(
@@ -452,7 +583,13 @@ impl World {
             used = stores::press(worker, boat, newly.a, newly.b, events);
         }
         if !used && (nozzle_free || worker.hands == Hands::Nozzle) {
-            fuel::press(worker, newly.a, newly.b, events);
+            used = fuel::press(worker, newly.a, newly.b, events);
+        }
+        if !used && self.port.quay_open() {
+            used = quay::lash(worker, &mut self.quay, newly.a, self.frame, &mut self.mastery, &self.tuning, events);
+            if !used {
+                forklift::mount(worker, &self.quay.forklift, forklift_taken, newly.a, &self.tuning, events);
+            }
         }
         if worker.hands == Hands::Nozzle {
             *holding = Some(input.a);
@@ -468,6 +605,7 @@ impl World {
             match worker.hands {
                 Hands::Nozzle => events.push(Event::NozzleHung),
                 Hands::Item { item } => events.push(Event::ItemReturned { item }),
+                Hands::Forklift => events.push(Event::Dismounted),
                 _ => {}
             }
             worker.hands = Hands::Empty;
@@ -478,7 +616,7 @@ impl World {
             self.day.stats.wages = wages;
             events.push(Event::WagesPaid { amount: wages });
         }
-        self.day.stage = Stage::Summary { since: 0, pick: 0 };
+        self.day.stage = Stage::Summary { since: 0, pick: 0, page: 0 };
         events.push(Event::DayEnded { day: self.day.number, earned: self.day.stats.earned });
     }
 
@@ -487,6 +625,8 @@ impl World {
         self.day = Day::new(number, &mut self.rng, &self.tuning);
         self.worker = Worker::at(layout::WORKER_START);
         self.hires = crew::turn_out(&self.crew, number);
+        self.port.morning(events);
+        self.quay = Quay::for_day(number, &self.port, &self.tuning);
         events.push(Event::DayStarted { day: number });
     }
 
@@ -507,6 +647,12 @@ impl World {
                 Event::DayStarted { day } => Some(format!("Day {day}. Boats are due.")),
                 Event::Hired { job } => Some(format!("Hired a {}.", job.hand_name().to_lowercase())),
                 Event::Fired { job } => Some(format!("Let the {} go.", job.hand_name().to_lowercase())),
+                Event::BuildStarted { project } => Some(format!("{} started.", project.name())),
+                Event::BuildDone { project } => Some(format!("{} is ready!", project.name())),
+                Event::CoasterArriving { .. } => Some("A coaster is coming in.".to_string()),
+                Event::PalletSet { damaged: true, .. } => {
+                    Some(format!("Too fast! Damaged. -${}", self.tuning.forklift.damage_cost))
+                }
                 _ => continue,
             };
         }
@@ -548,18 +694,26 @@ impl Game for World {
         let newly = input.newly_pressed(&self.prev_input);
         match self.day.stage {
             Stage::Working => self.work(input, newly, events),
-            Stage::Summary { since, pick } => {
-                let rows = Job::ALL.len();
+            Stage::Summary { since, pick, page } => {
+                let (page, pick) = if newly.left || newly.right { (1 - page, 0) } else { (page, pick) };
+                let rows = self.summary_rows(page);
                 let pick = if newly.up {
                     (pick + rows - 1) % rows
                 } else if newly.down {
                     (pick + 1) % rows
                 } else {
-                    pick
+                    pick.min(rows - 1)
                 };
-                self.day.stage = Stage::Summary { since: since + 1, pick };
+                self.day.stage = Stage::Summary { since: since + 1, pick, page };
                 if since >= seconds(1.0) && newly.b {
-                    self.toggle_hire(Job::ALL[pick], events);
+                    if page == 0 {
+                        self.toggle_hire(self.port.jobs()[pick], events);
+                    } else {
+                        let project = Project::ALL[pick];
+                        let before = self.ledger.money;
+                        self.port.buy(project, &mut self.ledger.money, &self.tuning, events);
+                        self.day.stats.built += before - self.ledger.money;
+                    }
                 }
                 if since >= seconds(1.0) && (newly.a || newly.start) {
                     self.start_day(self.day.number + 1, events);
@@ -582,7 +736,7 @@ impl Game for World {
     }
 
     fn check_invariants(&self) -> Result<(), String> {
-        let walk = layout::WALK;
+        let walk = self.walk();
         let workers = self.workers();
         for (k, w) in workers.iter().enumerate() {
             if w.pos.x < walk.x - 0.01
@@ -640,8 +794,56 @@ impl Game for World {
                 return Err(format!("boat {} was handed more stores than it ordered", boat.id));
             }
         }
+        let drivers: Vec<&&Worker> = workers.iter().filter(|w| w.hands == Hands::Forklift).collect();
+        if drivers.len() > 1 {
+            return Err(format!("{} workers drive the one forklift", drivers.len()));
+        }
+        if let Some(driver) = drivers.first()
+            && driver.pos.distance(self.quay.forklift.pos) > 0.01
+        {
+            return Err("the forklift's driver is not on it".to_string());
+        }
+        let on_forks = self.quay.pallets.iter().filter(|p| p.spot == forklift::Spot::Forks).count();
+        if on_forks > 1 {
+            return Err(format!("{on_forks} pallets on the one forklift's forks"));
+        }
+        let on_apron = self.quay.pallets.iter().filter(|p| p.spot == forklift::Spot::Apron).count();
+        if on_apron > 1 {
+            return Err(format!("{on_apron} pallets on the apron, which holds one"));
+        }
+        for slot in 0..layout::YARD_SLOTS.len() {
+            let n = self
+                .quay
+                .pallets
+                .iter()
+                .filter(|p| matches!(p.spot, forklift::Spot::Yard { slot: s, .. } if s == slot))
+                .count();
+            if n > 1 {
+                return Err(format!("{n} pallets in yard slot {slot}"));
+            }
+        }
+        let alongside = self
+            .quay
+            .coasters
+            .iter()
+            .filter(|c| matches!(c.phase, quay::Phase::Arriving | quay::Phase::Unlashing | quay::Phase::Unloading))
+            .count();
+        if alongside > 1 {
+            return Err(format!("{alongside} coasters are at or coming into the one quay berth"));
+        }
+        for c in &self.quay.coasters {
+            if c.landed > c.cargo {
+                return Err(format!("coaster {} landed {} of {} pallets", c.id, c.landed, c.cargo));
+            }
+        }
+        if !self.port.coasters() && !self.quay.due.is_empty() {
+            return Err("coasters are due at a quay that cannot take them".to_string());
+        }
         if !self.day.working() && !self.boats.is_empty() {
             return Err(format!("the day is over with {} boats still in sight", self.boats.len()));
+        }
+        if !self.day.working() && !self.quay.coasters.is_empty() {
+            return Err(format!("the day is over with {} coasters still in sight", self.quay.coasters.len()));
         }
         Ok(())
     }
@@ -673,6 +875,8 @@ impl Game for World {
         world.mastery = kept.mastery;
         world.crew = kept.crew;
         world.hires = crew::turn_out(&world.crew, world.day.number);
+        world.port = kept.port;
+        world.quay = Quay::for_day(world.day.number, &world.port, &world.tuning);
         Ok(world)
     }
 }

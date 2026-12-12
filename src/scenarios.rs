@@ -2,7 +2,8 @@
 //!
 //! `cargo sim run --set start=moored --shot end` shows one. Each clears the
 //! day's schedule, so no other boat comes in unless the scenario says so:
-//! "hired" and "careless" keep a whole day's boats, for the hands to work.
+//! "hired", "careless" and "port_crew" keep a whole day's boats, for the hands
+//! to work; "quay" keeps the day's coasters.
 
 use engine::prelude::*;
 
@@ -11,10 +12,15 @@ use crate::{World, crew, day, seconds};
 use crate::boat::{self, Boat, LineState, Phase};
 use crate::day::{Day, Stage};
 use crate::layout::{ANCHORAGE, BERTH, BOLLARDS, PUMP, quay_below};
+use crate::forklift::{Pallet, Spot};
+use crate::layout::{BERTHS, LOCKS};
+use crate::port::Build;
+use crate::quay::{Coaster, Lock, Phase as Phase2, Quay};
 use crate::stores::Item;
+use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 11] = [
+pub const NAMES: [&str; 17] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -26,6 +32,12 @@ pub const NAMES: [&str; 11] = [
     "hiring",
     "hired",
     "careless",
+    "building",
+    "quay",
+    "coaster_lashing",
+    "coaster_unloading",
+    "forklift",
+    "port_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -96,18 +108,18 @@ pub fn build(world: &mut World, name: &str) {
             world.day.stats.lost = 1;
             world.day.stats.earned = 412;
             world.ledger.money = 412;
-            world.day.stage = Stage::Summary { since: 0, pick: 0 };
+            world.day.stage = Stage::Summary { since: 0, pick: 0, page: 0 };
         }
         "hiring" => {
             world.mastery.done[Job::Lines.index()] = world.tuning.mastery.lines[2];
             world.mastery.done[Job::Fuel.index()] = world.tuning.mastery.fuel[1];
             world.day.clock = Day::length(&world.tuning);
-            world.day.stage = Stage::Summary { since: seconds(1.0), pick: 0 };
+            world.day.stage = Stage::Summary { since: seconds(1.0), pick: 0, page: 0 };
         }
         // A whole day with a hand at every job, and the boats due as usual.
         "hired" | "careless" => {
             world.day.schedule = day::plan(&mut world.rng, &world.tuning);
-            for job in Job::ALL {
+            for job in Job::PIER {
                 world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
                 let mut hand = crew::candidate(job, 1, &world.tuning);
                 if name == "careless" {
@@ -117,10 +129,99 @@ pub fn build(world: &mut World, name: &str) {
             }
             world.hires = crew::turn_out(&world.crew, world.day.number);
         }
+        // The second page of the summary, with money to build.
+        "building" => {
+            world.ledger.money = 5000;
+            world.day.clock = Day::length(&world.tuning);
+            world.day.stage = Stage::Summary { since: seconds(1.0), pick: 0, page: 1 };
+        }
+        // The morning the quay opens, its coasters due; no fishing boats.
+        "quay" => {
+            open_quay(world);
+            world.worker.pos = vec2(440.0, 130.0);
+        }
+        // A coaster alongside, its locks still on, you at the first.
+        "coaster_lashing" => {
+            open_quay(world);
+            world.quay.due.clear();
+            let c = alongside(world, Phase2::Unlashing);
+            world.quay.coasters.push(c);
+            world.worker.pos = LOCKS[0];
+        }
+        // A coaster unloading, a pallet on the apron, you by the forklift.
+        "coaster_unloading" => {
+            open_quay(world);
+            world.quay.due.clear();
+            let mut c = alongside(world, Phase2::Unloading);
+            c.landed = 1;
+            c.derrick = seconds(world.tuning.coaster.derrick_seconds);
+            world.quay.coasters.push(c);
+            let id = world.ids.next_id();
+            world.quay.pallets.push(Pallet { id, spot: Spot::Apron, damaged: false });
+            world.worker.pos = world.quay.forklift.pos + vec2(-10.0, -2.0);
+        }
+        // You on the forklift with a pallet on the forks, near the yard.
+        "forklift" => {
+            open_quay(world);
+            world.quay.due.clear();
+            let id = world.ids.next_id();
+            world.quay.pallets.push(Pallet { id, spot: Spot::Forks, damaged: false });
+            world.quay.forklift.pos = vec2(520.0, 140.0);
+            world.worker.hands = Hands::Forklift;
+            world.worker.pos = world.quay.forklift.pos;
+        }
+        // A whole day at the grown port, a hand at every job.
+        "port_crew" => {
+            open_quay(world);
+            world.day.schedule = day::plan(&mut world.rng, &world.tuning);
+            for job in Job::ALL {
+                world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
+                world.crew.push(crew::candidate(job, 1, &world.tuning));
+            }
+            world.hires = crew::turn_out(&world.crew, world.day.number);
+        }
         other => panic!("no scenario named {other:?}: the starts are \"pier\" and {NAMES:?}"),
     }
-    let empty = matches!(name, "summary" | "hiring" | "hired" | "careless");
+    let empty = matches!(
+        name,
+        "summary"
+            | "hiring"
+            | "hired"
+            | "careless"
+            | "building"
+            | "quay"
+            | "coaster_lashing"
+            | "coaster_unloading"
+            | "forklift"
+            | "port_crew"
+    );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
+}
+
+/// The quay built and dredged, and today's coasters due.
+pub fn open_quay(world: &mut World) {
+    world.port.quay = Build::Done;
+    world.port.dredge = Build::Done;
+    world.quay = Quay::for_day(world.day.number, &world.port, &world.tuning);
+}
+
+/// A coaster at the quay's berth.
+fn alongside(world: &mut World, phase: Phase2) -> Coaster {
+    let id = world.ids.next_id();
+    let unloading = phase == Phase2::Unloading;
+    Coaster {
+        id,
+        name: crate::quay::NAMES[0].to_string(),
+        pos: BERTHS[crate::quay::BERTH].at,
+        phase,
+        locks: [Lock { free: unloading, misses: 0, by_gang: false }; 4],
+        cargo: 5,
+        landed: 0,
+        derrick: 0,
+        waited: 0,
+        berthed_at: world.frame,
+        served: true,
+    }
 }
 
 /// A boat already at the berth, its lines aboard.

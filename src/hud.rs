@@ -8,8 +8,11 @@ use crate::World;
 use crate::boat::{Boat, LineState, Phase};
 use crate::day::Stage;
 use crate::fuel::{self, PUMP_REACH};
-use crate::layout::{BINS, BOLLARDS, HANDOFF, PUMP, quay_below};
-use crate::mastery::{Job, TOP};
+use crate::forklift::{self, Spot};
+use crate::layout::{APRON, BINS, BOLLARDS, HANDOFF, LOCKS, PUMP, QUAY_X, YARD_SLOTS, quay_below};
+use crate::port::{Build, Project};
+use crate::quay::{self, Coaster};
+use crate::mastery::TOP;
 use crate::mooring::{self, in_band, meter};
 use crate::scene::pal;
 use crate::stores::{BIN_REACH, Item};
@@ -25,10 +28,17 @@ pub fn draw(world: &World, d: &mut DrawList) {
         summary(world, d);
         return;
     }
-    if let Some(boat) = world.boat() {
+    if on_quay(world) {
+        if let Some(c) = world.quay.coaster() {
+            coaster_bar(c, d);
+        }
+    } else if let Some(boat) = world.boat() {
         jobs_bar(world, boat, d);
     }
+    d.camera(vec2(world.camera_x(), 0.0));
     gauges(world, d);
+    quay_gauges(world, d);
+    d.camera(Vec2::ZERO);
     if let Some(toast) = &world.toast {
         let w = 8.0 * toast.text.len() as f32 + 8.0;
         let at = vec2((W - w) / 2.0, 24.0);
@@ -62,6 +72,50 @@ fn top_bar(world: &World, d: &mut DrawList) {
     {
         right(d, 2.0, &format!("+${}", bill.total), pal::GREEN, 0);
     }
+}
+
+/// You are on the small quay's side of the port, or driving its forklift.
+pub fn on_quay(world: &World) -> bool {
+    world.port.quay_open() && (world.worker.pos.x > QUAY_X - 10.0 || world.worker.hands == Hands::Forklift)
+}
+
+/// The coaster alongside: its name, its locks, its cargo.
+fn coaster_bar(c: &Coaster, d: &mut DrawList) {
+    d.rect(Rect::new(0.0, 11.0, W, 10.0), pal::NIGHT).tag("hud", 5);
+    d.text(vec2(4.0, 12.0), &c.name, pal::HULL_LIT).tag("hud", 5);
+    let free = c.locks.iter().filter(|l| l.free).count();
+    let mut at = 4.0 + 8.0 * (c.name.len() as f32 + 1.0);
+    let locks = format!("LOCKS {free}/4");
+    let color = if free == 4 { pal::GREEN } else { pal::YARD_LIT };
+    d.text(vec2(at, 12.0), &locks, color).tag("hud", 5);
+    at += 8.0 * (locks.len() as f32 + 1.0);
+    let cargo = format!("CARGO {}", c.aboard());
+    let color = if c.aboard() == 0 { pal::GREEN } else { pal::YARD_LIT };
+    d.text(vec2(at, 12.0), &cargo, color).tag("hud", 5);
+}
+
+/// The forklift's speed, green when slow enough to set a pallet down gently.
+fn quay_gauges(world: &World, d: &mut DrawList) {
+    if !world.port.quay_open() {
+        return;
+    }
+    let lift = &world.quay.forklift;
+    let driving = world.workers().iter().any(|w| w.hands == Hands::Forklift);
+    if !driving {
+        return;
+    }
+    let t = &world.tuning.forklift;
+    let at = lift.pos + vec2(-10.0, -22.0);
+    d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 8);
+    let share = (lift.speed() / t.top).clamp(0.0, 1.0);
+    let color = if lift.speed() <= t.gentle {
+        pal::GREEN
+    } else if lift.speed() <= t.pick {
+        pal::YELLOW
+    } else {
+        pal::RED
+    };
+    d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 8);
 }
 
 /// The berthed boat's name and its jobs, each green when done.
@@ -131,10 +185,11 @@ fn gauges(world: &World, d: &mut DrawList) {
     }
 }
 
-/// The end of the day: what it came to, the mastery of each job, and who is
-/// hired for it. Up and down pick a job, X hires for it or lets the hand go.
+/// The end of the day: what it came to, then on its first page the mastery
+/// of each job and who is hired for it, on its second what you can build.
+/// Up and down pick a row, X hires or builds, left and right turn the page.
 fn summary(world: &World, d: &mut DrawList) {
-    let Stage::Summary { pick, .. } = world.day.stage else { return };
+    let Stage::Summary { pick, page, .. } = world.day.stage else { return };
     let panel = Rect::new(40.0, 14.0, 240.0, 162.0);
     d.rect(Rect::new(0.0, 11.0, W, H - 11.0), pal::INK).blend(Blend::Darker).tag("hud", 6);
     d.rect(panel, pal::INK).tag("hud", 6);
@@ -144,25 +199,49 @@ fn summary(world: &World, d: &mut DrawList) {
     let edge = panel.right() - 12.0;
     let mut y = panel.y + 8.0;
     d.text(vec2(x, y), format!("END OF DAY {}", world.day.number), pal::YELLOW).tag("hud", 6);
+    let tab = if page == 0 { "1/2" } else { "2/2" };
+    d.text(vec2(edge - 24.0, y), tab, pal::YARD_LIT).tag("hud", 6);
     y += 14.0;
-    let rows = [
+    let mut rows = vec![
         ("Boats served", s.served.to_string()),
         ("Boats lost", s.lost.to_string()),
         ("Earned", format!("${}", s.earned)),
         ("Wages", format!("-${}", s.wages)),
-        ("Spilled", format!("{} L", s.spilled)),
-        ("Lines parted", s.parted.to_string()),
     ];
+    if world.port.coasters() || s.coasters > 0 {
+        rows.push(("Coasters, pallets", format!("{}, {}", s.coasters, s.pallets)));
+    } else {
+        rows.push(("Spilled", format!("{} L", s.spilled)));
+    }
+    if s.built > 0 {
+        rows.push(("Building", format!("-${}", s.built)));
+    } else if s.damaged > 0 {
+        rows.push(("Pallets damaged", s.damaged.to_string()));
+    } else {
+        rows.push(("Lines parted", s.parted.to_string()));
+    }
+    let step = if world.port.quay_open() { 9.0 } else { 10.0 };
     for (label, value) in rows {
         d.text(vec2(x, y), label, pal::HULL_LIT).tag("hud", 6);
         d.text(vec2(edge - 8.0 * value.len() as f32, y), &value, pal::HULL_LIT).tag("hud", 6);
-        y += 10.0;
+        y += step;
     }
     y += 2.0;
+    let (about, keys) = if page == 0 { crew_page(world, pick, x, edge, y, d) } else { build_page(world, pick, x, edge, y, d) };
+    d.text(vec2(x, panel.bottom() - 26.0), &about, pal::HULL_LIT).tag("hud", 7);
+    let next = format!("{keys}{}Z: day {}", if keys.is_empty() { "" } else { "  " }, world.day.number + 1);
+    d.text(vec2(x, panel.bottom() - 14.0), &next, pal::GREEN).tag("hud", 6);
+}
+
+/// The jobs, their mastery and who is hired; what X would do for the row.
+fn crew_page(world: &World, pick: usize, x: f32, edge: f32, mut y: f32, d: &mut DrawList) -> (String, &'static str) {
+    let s = &world.day.stats;
     d.text(vec2(x, y), "MASTERY", pal::YELLOW).tag("hud", 6);
     d.text(vec2(edge - 8.0 * 5.0, y), "HIRED", pal::YELLOW).tag("hud", 6);
-    y += 12.0;
-    for (k, job) in Job::ALL.into_iter().enumerate() {
+    y += if world.port.quay_open() { 11.0 } else { 12.0 };
+    let jobs = world.port.jobs();
+    let step = if jobs.len() > 3 { 9.0 } else { 10.0 };
+    for (k, job) in jobs.iter().copied().enumerate() {
         let level = world.mastery.level(job, &world.tuning);
         let up = s.mastered.iter().any(|(j, _)| *j == job);
         let color = if up { pal::GREEN } else { pal::HULL_LIT };
@@ -179,22 +258,54 @@ fn summary(world: &World, d: &mut DrawList) {
             },
         };
         d.text(vec2(edge - 8.0 * right.len() as f32, y), &right, tone).tag("hud", 6);
-        y += 10.0;
+        y += step;
     }
-    y += 4.0;
-    let job = Job::ALL[pick];
+    let job = jobs[pick.min(jobs.len() - 1)];
     let hired = world.crew.iter().find(|hand| hand.job == job);
     let offer = crate::crew::candidate(job, world.day.number, &world.tuning);
-    let (about, keys) = match hired {
+    match hired {
         Some(hand) => (format!("{}: ${} a day", hand.name, hand.wage), "X: let go"),
         None if crate::crew::can_hire(world.mastery.level(job, &world.tuning)) => {
             (format!("{}, care {}%, ${}/day", offer.name, (offer.care * 100.0).round(), offer.wage), "X: hire")
         }
         None => (format!("Master {} to hire.", job.name()), ""),
-    };
-    d.text(vec2(x, y), &about, pal::HULL_LIT).tag("hud", 7);
-    let next = format!("{keys}{}Z: day {}", if keys.is_empty() { "" } else { "  " }, world.day.number + 1);
-    d.text(vec2(x, panel.bottom() - 14.0), &next, pal::GREEN).tag("hud", 6);
+    }
+}
+
+/// What can be built, its cost and where it stands; what X would do.
+fn build_page(world: &World, pick: usize, x: f32, edge: f32, mut y: f32, d: &mut DrawList) -> (String, &'static str) {
+    d.text(vec2(x, y), "BUILD", pal::YELLOW).tag("hud", 6);
+    d.text(vec2(edge - 8.0 * 4.0, y), "COST", pal::YELLOW).tag("hud", 6);
+    y += 12.0;
+    for (k, project) in Project::ALL.into_iter().enumerate() {
+        if k == pick {
+            d.text(vec2(x - 9.0, y), ">", pal::YELLOW).tag("hud", 7);
+        }
+        let (right, tone) = match world.port.build(project) {
+            Build::Done => ("built".to_string(), pal::GREEN),
+            Build::Building { mornings } => (format!("{mornings} day{}", if mornings == 1 { "" } else { "s" }), pal::YELLOW),
+            Build::Not => (format!("${}", project.cost(&world.tuning)), pal::HULL_LIT),
+        };
+        d.text(vec2(x, y), project.name(), pal::HULL_LIT).tag("hud", 6);
+        d.text(vec2(edge - 8.0 * right.len() as f32, y), &right, tone).tag("hud", 6);
+        y += 10.0;
+    }
+    let project = Project::ALL[pick.min(Project::ALL.len() - 1)];
+    match world.port.cannot_buy(project, world.ledger.money, &world.tuning) {
+        None => {
+            let days = project.days(&world.tuning);
+            (format!("Ready in {days} day{}.", if days == 1 { "" } else { "s" }), "X: build")
+        }
+        Some(why) => {
+            let why = match (project, world.port.build(project)) {
+                (Project::Quay, Build::Not) => why.to_string(),
+                (Project::Quay, _) => "A coaster quay, a yard, a forklift.".to_string(),
+                (Project::Dredge, Build::Done) => "Coasters can come alongside.".to_string(),
+                _ => why.to_string(),
+            };
+            (why, "")
+        }
+    }
 }
 
 /// A level as filled and empty marks: "[##-]".
@@ -205,8 +316,12 @@ pub fn stars(level: u8) -> String {
 
 /// The next thing to do, in a line of at most 39 characters.
 pub fn hint(world: &World) -> String {
-    if let Stage::Summary { .. } = world.day.stage {
-        return format!("Up/down: a job. Z: start day {}.", world.day.number + 1);
+    if let Stage::Summary { page, .. } = world.day.stage {
+        let rows = if page == 0 { "a job" } else { "a build" };
+        return format!("Up/down: {rows}. Left/right: page.");
+    }
+    if on_quay(world) {
+        return quay_hint(world);
     }
     let Some(boat) = world.boat() else {
         if let Some(coming) = world.boats.iter().find(|b| b.phase == Phase::Arriving) {
@@ -256,7 +371,7 @@ pub fn hint(world: &World) -> String {
             }
             return format!("Take the {name} to the crew.");
         }
-        Hands::Empty => {}
+        Hands::Empty | Hands::Forklift => {}
     }
     for (i, line) in boat.lines.iter().enumerate() {
         match line.state {
@@ -291,6 +406,62 @@ pub fn hint(world: &World) -> String {
         return format!("It wants {name}. Go to the shed.");
     }
     "All done. Cast off: Z at each bollard.".to_string()
+}
+
+/// The next thing to do on the small quay.
+fn quay_hint(world: &World) -> String {
+    let w = &world.worker;
+    let lift = &world.quay.forklift;
+    let t = &world.tuning.forklift;
+    let pallets = &world.quay.pallets;
+    if w.hands == Hands::Forklift {
+        if forklift::on_forks(pallets).is_some() {
+            let near = YARD_SLOTS
+                .iter()
+                .enumerate()
+                .any(|(k, at)| at.distance(lift.forks()) <= t.reach && !forklift::slot_taken(pallets, k));
+            if !near {
+                return "Take it to a free slot in the yard.".to_string();
+            }
+            return if lift.speed() <= t.gentle {
+                "Z: set it down.".to_string()
+            } else {
+                "Slow down to set it down gently.".to_string()
+            };
+        }
+        if forklift::on_apron(pallets).is_some() {
+            if lift.forks().distance(APRON) > t.reach {
+                return "Drive the forks to the pallet.".to_string();
+            }
+            return if lift.speed() <= t.pick { "Z: lift it.".to_string() } else { "Slow down to lift it.".to_string() };
+        }
+        return "Nothing to move. X: climb off.".to_string();
+    }
+    if let Some(c) = world.quay.coaster() {
+        if c.phase == quay::Phase::Unlashing {
+            if let Some(i) = LOCKS.iter().position(|at| w.near(*at, world.tuning.coaster.lash_reach))
+                && !c.locks[i].free
+            {
+                return "Z as the light crosses the lock.".to_string();
+            }
+            return "Free its locks: stand at each mark.".to_string();
+        }
+        let driving = world.workers().iter().any(|w| w.hands == Hands::Forklift);
+        if pallets.iter().any(|p| p.spot == Spot::Apron) && !driving {
+            if w.near(lift.pos, t.mount_reach) {
+                return "Z: climb on the forklift.".to_string();
+            }
+            return "A pallet is down. Get the forklift.".to_string();
+        }
+        return "The derrick is unloading.".to_string();
+    }
+    if let Some(c) = world.quay.coasters.iter().find(|c| c.phase == quay::Phase::Arriving) {
+        return format!("The {} is coming in.", c.name);
+    }
+    if !world.port.coasters() {
+        return "Dredge the berth to bring coasters.".to_string();
+    }
+    "The quay is quiet.".to_string()
 }
 
 fn end_name(line: usize) -> &'static str {

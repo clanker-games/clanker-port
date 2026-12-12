@@ -24,6 +24,13 @@ pub struct DayStats {
     pub parted: u32,
     /// Paid to the hands at the end of the day.
     pub wages: i64,
+    /// Coasters worked and paid, pallets set down in the yard, and of those
+    /// the ones set down too fast.
+    pub coasters: u32,
+    pub pallets: u32,
+    pub damaged: u32,
+    /// Paid for building.
+    pub built: i64,
     /// The mastery levels reached today.
     pub mastered: Vec<(Job, u8)>,
 }
@@ -33,9 +40,10 @@ pub struct DayStats {
 pub enum Stage {
     /// The day is on: boats come in until closing, and are worked.
     Working,
-    /// The day is over and its summary is up, `since` steps ago, its cursor
-    /// on the `pick`th job's row.
-    Summary { since: u32, pick: usize },
+    /// The day is over and its summary is up, `since` steps ago, on page
+    /// `page` (0 the day and the crew, 1 building), its cursor on the `pick`th
+    /// row.
+    Summary { since: u32, pick: usize, page: usize },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

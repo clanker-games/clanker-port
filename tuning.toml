@@ -2,7 +2,8 @@
 
 # Where the game starts: "pier" (the morning of day 1), or a scenario of
 # src/scenarios.rs: "lines_waiting", "moored", "fueled", "stores_order",
-# "taut", "two_waiting", "closing", "summary", "hiring", "hired", "careless".
+# "taut", "two_waiting", "closing", "summary", "hiring", "hired", "careless",
+# "building", "quay", "coaster_lashing", "coaster_unloading", "forklift".
 start = "pier"
 bg_color = "#202838"
 
@@ -71,6 +72,8 @@ pace = [0.7, 1.0, 0.8] # the share of walking speed carrying each
 lines = [10, 30, 60]   # clean lines for mastery 1, 2 and 3
 fuel = [5, 14, 28]     # clean fills
 stores = [5, 14, 28]   # stores handed up with no wrong item
+lashing = [8, 24, 48]  # twistlocks freed with no miss
+forklift = [8, 24, 48] # pallets set down gently in the yard
 
 [crew]
 care_min = 0.55        # the least careful hand on offer
@@ -80,3 +83,37 @@ wage_care = 60         # this much more for a perfectly careful hand
 fumble = 0.6           # the chance a careless hand (care 0) is late to press or let go
 late_min = 0.15        # seconds late, at least
 late_max = 1.0         # and at most
+
+[build]
+quay_cost = 2500       # dollars for the small quay, right of the pier
+quay_days = 2          # mornings until it is open
+dredge_cost = 1500     # dollars to dredge the quay's berth to 5 m
+dredge_days = 1
+
+[coaster]
+per_day = 2            # coasters due a day, once the quay is open and dredged
+first_at = 0.12        # the first comes this share of the way into the day
+gap = 0.4              # and the next this share after the one before
+jitter = 25.0          # seconds either way
+speed = 22.0           # pixels per second, coming in and going out
+pallets_min = 4        # pallets aboard, at least
+pallets_max = 6        # and at most
+derrick_seconds = 4.0  # between one pallet landed and the next
+patience = 150.0       # seconds a coaster waits at anchor
+berth_fee = 400        # dollars the coaster pays for the quay
+pallet_price = 60      # dollars for each pallet set down in the yard
+lash_tip = 25          # dollars for each twistlock freed with no miss
+lash_period = 2.6      # seconds for the light to cross the deck and back
+lash_band = 5.0        # pixels either side of a lock that count as on it
+lash_reach = 10.0      # how near the lock the lasher must stand
+
+[forklift]
+accel = 110.0          # pixels per second per second, under the arrows
+drag = 2.0             # the share of speed lost each second, rolling free
+top = 55.0             # pixels per second, flat out
+pick = 14.0            # the fastest it may be going to lift or set down
+gentle = 6.0           # set down faster than this and the pallet is damaged
+reach = 7.0            # how near the forks must be to the pallet or slot
+mount_reach = 14.0     # how near the forklift you must stand to climb on
+damage_cost = 80       # dollars off for a damaged pallet
+truck_seconds = 25.0   # a truck takes a pallet from the yard this long after

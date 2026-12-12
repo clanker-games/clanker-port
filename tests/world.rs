@@ -28,7 +28,22 @@ fn every_start_draws_the_pier_the_worker_and_the_hud() {
         assert!(list.tagged("hud").count() >= 2, "{start}");
         let boats = list.tagged("boat").count();
         assert_eq!(boats, world.boats.len(), "{start}");
-        assert_eq!(boats == 0, matches!(start, "pier" | "summary" | "hiring" | "hired" | "careless"), "{start}");
+        let empty = [
+            "pier",
+            "summary",
+            "hiring",
+            "hired",
+            "careless",
+            "building",
+            "quay",
+            "coaster_lashing",
+            "coaster_unloading",
+            "forklift",
+            "port_crew",
+        ];
+        assert_eq!(boats == 0, empty.contains(&start), "{start}");
+        assert_eq!(list.tagged("coaster").count() > 0, !world.quay.coasters.is_empty(), "{start}");
+        assert_eq!(list.tagged("forklift").count() > 0, world.port.quay_open(), "{start}");
         assert_eq!(list.tagged("hire").count(), world.hires.len(), "{start}");
         // The frame renders, and its top-left is the HUD's dark bar.
         let frame = render(&world, Overlay::Off);
@@ -38,6 +53,20 @@ fn every_start_draws_the_pier_the_worker_and_the_hud() {
 
 #[test]
 fn every_hint_fits_on_the_canvas() {
+    for start in ["pier", "port_crew", "coaster_lashing", "forklift", "building"] {
+        let tuning = Tuning { start: start.to_string(), ..Tuning::default() };
+        let mut world = World::new(3, tuning);
+        for _ in 0..(60 * 120) {
+            let hint = port::hud::hint(&world);
+            assert!(hint.len() <= 39, "{hint:?} is {} characters", hint.len());
+            let input = port::autopilot::next_input(&world);
+            world.step(&input, &mut Vec::new());
+        }
+    }
+}
+
+#[test]
+fn the_pier_alone_hints_fit() {
     let mut world = World::new(3, Tuning::default());
     for _ in 0..(60 * 120) {
         let hint = port::hud::hint(&world);

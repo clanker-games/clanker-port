@@ -2,11 +2,11 @@
 
 ## Status (2026-12-12)
 
-M3 is done and tested headless: 70 tests pass and `cargo lint` is clean. `cargo sim run --set start=hired --frames 3200 --sheet every:200` shows three hires working the pier while you stand still. M1, M2 and M3 are on `main` in msholmesdev/clanker-port.
+M4 is done and tested headless: 89 tests pass and `cargo lint` is clean. `cargo sim run --set start=quay --input "$(cat out/quay.script)" --sheet every:300 --frames 4800` (after `cargo test` writes the script) shows you freeing a coaster's locks and driving its pallets to the yard; `--set start=port_crew` is a whole day with a hand at every job. M1 to M4 are on `main` in msholmesdev/clanker-port.
 
-Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, and whether hires feel worth their wage. No sound yet.
+Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, and whether hires feel worth their wage, and how the forklift's weight feels under real keys. No sound yet.
 
-Next: M4.
+Next: M5.
 
 ## Milestones
 
@@ -40,9 +40,16 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Past closing (30 s), a moored boat stops waiting for fuel and stores, so a day always ends once its lines are cast off.
 - Checks: `tests/crew.rs` (a pier of hires serves every boat of a day with you standing still; careless hands earn less on the same days; care 1 is never late; a late press still comes; hiring only at 3 stars; letting go; the offer is fixed per day; the save keeps the crew; stepping in).
 
-### M4, the small quay
+### M4, the small quay: done
 
 - Upgrades: a longer quay, dredging to 5 m. Coasters arrive. The forklift and lashing jobs.
+- Built: the day's summary has a second page (left and right turn it) for building. The small quay ($2,500, open two mornings later) runs the port on to the right, to 640 px, and the view follows you along it. Dredging its berth to 5 m ($1,500, one morning, after the quay is bought) brings two coasters a day.
+- A coaster comes alongside the quay (its lines put out by the quay's gang) with four twistlocks on its deck cargo. A light sweeps the deck; stand at a lock's mark and press Z while the light is on it. A miss costs that lock's tip and its mastery.
+- Then its derrick lands 4 to 6 pallets on the apron, one at a time, waiting while the apron is taken. Climb on the forklift (Z beside it): it has weight, rolls on when let go, brakes when pushed back and only turns round once nearly stopped. Lift a pallet and set it down in a free yard slot, slowly: set down too fast and it is damaged ($80 off, no mastery). A truck takes each pallet 25 s later.
+- Pay: $60 a pallet as it reaches the yard; $400 berth fee and $25 a clean lock when the coaster leaves. A coaster nobody starts on by closing gives up; well past closing the quay's gang frees what is left and the coaster sails with what is still aboard.
+- Lashing and the forklift are jobs with mastery (8/24/48) and hires like the others; their hands wait on the quay.
+- Rocks off the end of the pier hide the fishing boats' way in and out.
+- Checks: `tests/quay.rs` (buying and building, money, mornings; no coasters before; locks only free under the light; the derrick waits; the forklift's roll, top speed, braking and turning; gentle and damaged set-downs; trucks; climbing on and off; a full crew works the pier and quay through a day on three seeds; you alone work a coaster day (it writes `out/quay.script`); a coaster nobody works gives up; overtime; the view; the anchorage; old saves load).
 
 ### M5, the port board
 

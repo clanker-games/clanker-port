@@ -1,0 +1,128 @@
+//! The port as you grow it: what is built and what is building. Each project
+//! is bought at the end of a day and opens after a number of mornings. The
+//! small quay and its dredged berth together bring coasters (M4).
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Event, Tuning};
+
+/// Something you can build.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Project {
+    /// A concrete quay right of the pier, with a yard and a forklift.
+    Quay,
+    /// The quay's berth dredged to 5 m, deep enough for a coaster.
+    Dredge,
+}
+
+impl Project {
+    pub const ALL: [Project; 2] = [Project::Quay, Project::Dredge];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Project::Quay => "Small quay",
+            Project::Dredge => "Dredge to 5 m",
+        }
+    }
+
+    pub fn cost(self, tuning: &Tuning) -> i64 {
+        match self {
+            Project::Quay => tuning.build.quay_cost,
+            Project::Dredge => tuning.build.dredge_cost,
+        }
+    }
+
+    pub fn days(self, tuning: &Tuning) -> u32 {
+        match self {
+            Project::Quay => tuning.build.quay_days,
+            Project::Dredge => tuning.build.dredge_days,
+        }
+    }
+}
+
+/// Where a project stands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "state", rename_all = "snake_case")]
+pub enum Build {
+    #[default]
+    Not,
+    /// Paid for; open after `mornings` more mornings.
+    Building { mornings: u32 },
+    Done,
+}
+
+/// What is built, as the save keeps it.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Port {
+    pub quay: Build,
+    pub dredge: Build,
+}
+
+impl Port {
+    pub fn build(&self, project: Project) -> Build {
+        match project {
+            Project::Quay => self.quay,
+            Project::Dredge => self.dredge,
+        }
+    }
+
+    fn build_mut(&mut self, project: Project) -> &mut Build {
+        match project {
+            Project::Quay => &mut self.quay,
+            Project::Dredge => &mut self.dredge,
+        }
+    }
+
+    /// The quay is open: you can walk it and drive the forklift.
+    pub fn quay_open(&self) -> bool {
+        self.quay == Build::Done
+    }
+
+    /// Coasters come: the quay is open and its berth dredged.
+    pub fn coasters(&self) -> bool {
+        self.quay == Build::Done && self.dredge == Build::Done
+    }
+
+    /// The jobs there are now: the pier's, and the quay's once it is open.
+    pub fn jobs(&self) -> &'static [crate::mastery::Job] {
+        if self.quay_open() { &crate::mastery::Job::ALL } else { &crate::mastery::Job::PIER }
+    }
+
+    /// Why `project` cannot be bought with `money`, or None if it can.
+    pub fn cannot_buy(&self, project: Project, money: i64, tuning: &Tuning) -> Option<&'static str> {
+        match self.build(project) {
+            Build::Done => Some("Built."),
+            Build::Building { .. } => Some("Building."),
+            Build::Not if project == Project::Dredge && self.quay == Build::Not => Some("Build the quay first."),
+            Build::Not if money < project.cost(tuning) => Some("Not enough money."),
+            Build::Not => None,
+        }
+    }
+
+    /// Pays for `project` and starts it, if it can be bought. The money comes
+    /// off `money`.
+    pub fn buy(&mut self, project: Project, money: &mut i64, tuning: &Tuning, events: &mut Vec<Event>) -> bool {
+        if self.cannot_buy(project, *money, tuning).is_some() {
+            return false;
+        }
+        *money -= project.cost(tuning);
+        let mornings = project.days(tuning).max(1);
+        *self.build_mut(project) = Build::Building { mornings };
+        events.push(Event::BuildStarted { project });
+        true
+    }
+
+    /// A morning passes on every project building; those due open.
+    pub fn morning(&mut self, events: &mut Vec<Event>) {
+        for project in Project::ALL {
+            let build = self.build_mut(project);
+            if let Build::Building { mornings } = *build {
+                *build = if mornings <= 1 { Build::Done } else { Build::Building { mornings: mornings - 1 } };
+                if *build == Build::Done {
+                    events.push(Event::BuildDone { project });
+                }
+            }
+        }
+    }
+}

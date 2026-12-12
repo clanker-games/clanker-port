@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Tuning;
 use crate::boat::{Boat, LineState};
-use crate::layout::{PUMP, WALK};
+use crate::layout::PUMP;
 use crate::stores::Item;
 
 /// What the worker holds.
@@ -19,6 +19,8 @@ pub enum Hands {
     Nozzle,
     /// Stores from the shed, for the boat.
     Item { item: Item },
+    /// Driving the forklift.
+    Forklift,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -44,7 +46,7 @@ impl Worker {
 
 /// Walks, unless the worker is wrapping a line, and keeps the worker on the
 /// quay and within reach of whatever rope or hose they hold.
-pub fn step(worker: &mut Worker, boat: Option<&Boat>, input: &Input, tuning: &Tuning) {
+pub fn step(worker: &mut Worker, boat: Option<&Boat>, input: &Input, walk: Rect, tuning: &Tuning) {
     let busy = match (worker.hands, boat) {
         (Hands::Line { line }, Some(boat)) => {
             matches!(boat.lines[line].state, LineState::Wrapping { .. })
@@ -52,6 +54,9 @@ pub fn step(worker: &mut Worker, boat: Option<&Boat>, input: &Input, tuning: &Tu
         _ => false,
     };
     let way = vec2(input.axis_x(), input.axis_y());
+    if worker.hands == Hands::Forklift {
+        return;
+    }
     if busy || (way.x == 0.0 && way.y == 0.0) {
         worker.walked = 0;
         return;
@@ -78,7 +83,7 @@ pub fn step(worker: &mut Worker, boat: Option<&Boat>, input: &Input, tuning: &Tu
             worker.pos = anchor + off.normalized() * length;
         }
     }
-    worker.pos = clamp_to(worker.pos, WALK);
+    worker.pos = clamp_to(worker.pos, walk);
 }
 
 /// A point held inside a rect.

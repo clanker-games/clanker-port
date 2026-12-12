@@ -19,6 +19,8 @@ v0.3, dated today, and commits nothing. -->
 - The game saves at the end of each day, with a summary of how it went.
 - Master a job to three stars and hire someone for it from the day's summary. Hires work beside you, paid by the day; a careless one slips and spills.
 - Step up to a job a hire is doing and they leave it to you.
+- Build a small quay and dredge its berth, from the second page of the day's summary. Coasters come.
+- Free a coaster's deck cargo: press as the light crosses each lock. Then drive its pallets to the yard on the forklift, gently.
 
 ## Interface
 

@@ -8,7 +8,7 @@ use crate::boat::{Boat, LineState, Phase};
 use crate::layout::{BINS, BOLLARDS, FUEL_POINT, FUEL_SPOT, HANDOFF, PUMP, QUAY_BOTTOM, QUAY_EDGE, SHED, TIDE_BOARD};
 use crate::stores::Item;
 use crate::worker::{Hands, Worker};
-use crate::{World, seconds};
+use crate::{World, quay_scene, seconds};
 
 /// The palette's colors that code draws with, by their keys in palette.txt.
 pub mod pal {
@@ -37,11 +37,21 @@ pub mod pal {
 const W: f32 = CANVAS_W as f32;
 
 pub fn draw(world: &World, d: &mut DrawList) {
+    d.camera(vec2(world.camera_x(), 0.0));
     ground(world.frame, d);
+    let quay = world.port.quay_open();
+    if quay {
+        quay_scene::ground(world, d);
+    }
     tide_board(world, d);
     let lift = world.tide() * world.tuning.tide.shift;
     for boat in &world.boats {
         boat_and_crew(world, boat, lift, d);
+    }
+    if quay {
+        quay_scene::coasters(world, d);
+        quay_scene::breakwater(d);
+        quay_scene::yard(world, d);
     }
     for (i, at) in BOLLARDS.iter().enumerate() {
         d.sprite("bollard", *at).tag("bollard", i as u32);
@@ -61,7 +71,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     }
     hose(world, d);
+    if quay {
+        quay_scene::forklift(world, d);
+    }
     worker(world, d);
+    if quay {
+        quay_scene::load_on_forks(world, d);
+    }
 }
 
 /// A post at the quay's edge marked every half metre, the water's level on it.
@@ -263,7 +279,12 @@ fn worker(world: &World, d: &mut DrawList) {
 }
 
 /// A worker on the pier: you in a yellow hard hat, a hire in white and red.
+/// On the forklift they sit in its cab.
 fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut DrawList) {
+    if w.hands == Hands::Forklift {
+        d.sprite(sprite, w.pos - vec2(0.0, 6.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
+        return;
+    }
     let busy = matches!(w.hands, Hands::Line { .. } | Hands::Item { .. });
     let frame = if w.walked > 0 {
         [1, 2, 1, 0][(w.walked / 8 % 4) as usize]

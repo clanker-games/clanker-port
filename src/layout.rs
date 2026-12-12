@@ -60,3 +60,62 @@ pub const HANDOFF: Vec2 = vec2(146.0, 108.0);
 
 /// The tide board, a post at the quay's edge marked in metres.
 pub const TIDE_BOARD: Vec2 = vec2(300.0, 78.0);
+
+/// The canvas is this wide, and so is the port until the small quay is built.
+pub const SCREEN_W: f32 = 320.0;
+/// The port once the small quay is built: it runs on to the right, and the
+/// view follows you along it.
+pub const PORT_W: f32 = 640.0;
+/// Where the worker may stand once the quay is built.
+pub const QUAY_WALK: Rect = Rect::new(6.0, 106.0, 628.0, 68.0);
+/// Where the quay starts: right of the pier.
+pub const QUAY_X: f32 = 330.0;
+
+/// A place a boat lies alongside: where its middle sits, its bollards in line
+/// order, and where boats wait at anchor for it.
+pub struct BerthSpec {
+    pub at: Vec2,
+    pub bollards: &'static [Vec2],
+    pub anchorage: Vec2,
+    pub anchor_gap: f32,
+}
+
+/// The pier (0), for fishing boats, and the small quay (1), for coasters.
+pub const BERTHS: [BerthSpec; 2] = [
+    BerthSpec { at: BERTH, bollards: &BOLLARDS, anchorage: ANCHORAGE, anchor_gap: ANCHOR_GAP },
+    BerthSpec {
+        at: vec2(480.0, 86.0),
+        bollards: &QUAY_BOLLARDS,
+        anchorage: vec2(500.0, 34.0),
+        anchor_gap: 124.0,
+    },
+];
+
+/// The quay's bollards, bow to stern: bow line, forward spring, aft spring,
+/// stern line.
+pub const QUAY_BOLLARDS: [Vec2; 4] =
+    [vec2(416.0, 106.0), vec2(452.0, 106.0), vec2(508.0, 106.0), vec2(544.0, 106.0)];
+
+/// Where each of a coaster's lines leaves it, from its middle.
+pub const COASTER_LINE_FROM: [Vec2; 4] = [vec2(-50.0, 7.0), vec2(-22.0, 9.0), vec2(22.0, 9.0), vec2(50.0, 7.0)];
+
+/// The quay's edge under each twistlock on the coaster's deck, where the
+/// lashing hand stands to free it.
+pub const LOCKS: [Vec2; 4] = [vec2(432.0, 110.0), vec2(470.0, 110.0), vec2(490.0, 110.0), vec2(528.0, 110.0)];
+/// The lashing marker sweeps between these x as it passes over the locks.
+pub const LASH_FROM: f32 = 424.0;
+pub const LASH_TO: f32 = 536.0;
+
+/// Where the coaster's derrick sets each pallet down on the quay.
+pub const APRON: Vec2 = vec2(480.0, 116.0);
+/// The yard's rows, where the forklift sets the pallets down for the trucks.
+pub const YARD_SLOTS: [Vec2; 6] = [
+    vec2(420.0, 160.0),
+    vec2(450.0, 160.0),
+    vec2(480.0, 160.0),
+    vec2(510.0, 160.0),
+    vec2(540.0, 160.0),
+    vec2(570.0, 160.0),
+];
+/// Where the forklift is parked each morning.
+pub const FORKLIFT_HOME: Vec2 = vec2(606.0, 140.0);

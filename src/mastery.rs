@@ -1,7 +1,8 @@
 //! Mastery: each job's count of clean work, and the level 0 to 3 it gives.
 //! Only clean work counts: a line caught out of the air and wrapped with no
 //! slip, a fill with no spill, stores handed up with no wrong item. Level 3 in
-//! a job lets you hire someone for it (M3).
+//! a job lets you hire someone for it (M3). The quay's jobs, lashing and the
+//! forklift, count a lock freed with no miss and a pallet set down gently.
 
 use serde::{Deserialize, Serialize};
 
@@ -18,17 +19,28 @@ pub enum Job {
     Lines,
     Fuel,
     Stores,
+    Lashing,
+    Forklift,
 }
 
 impl Job {
-    pub const ALL: [Job; 3] = [Job::Lines, Job::Fuel, Job::Stores];
+    pub const ALL: [Job; 5] = [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift];
+    /// The pier's jobs, the only ones until the small quay is built.
+    pub const PIER: [Job; 3] = [Job::Lines, Job::Fuel, Job::Stores];
 
     pub fn index(self) -> usize {
         match self {
             Job::Lines => 0,
             Job::Fuel => 1,
             Job::Stores => 2,
+            Job::Lashing => 3,
+            Job::Forklift => 4,
         }
+    }
+
+    /// Work on the small quay, not the pier.
+    pub fn on_quay(self) -> bool {
+        matches!(self, Job::Lashing | Job::Forklift)
     }
 
     /// The job's name on screen.
@@ -37,6 +49,8 @@ impl Job {
             Job::Lines => "Linesman",
             Job::Fuel => "Fuel",
             Job::Stores => "Chandler",
+            Job::Lashing => "Lashing",
+            Job::Forklift => "Forklift",
         }
     }
 
@@ -46,6 +60,8 @@ impl Job {
             Job::Lines => "Linesman",
             Job::Fuel => "Fuel hand",
             Job::Stores => "Chandler",
+            Job::Lashing => "Lasher",
+            Job::Forklift => "Driver",
         }
     }
 
@@ -55,14 +71,28 @@ impl Job {
             Job::Lines => tuning.mastery.lines,
             Job::Fuel => tuning.mastery.fuel,
             Job::Stores => tuning.mastery.stores,
+            Job::Lashing => tuning.mastery.lashing,
+            Job::Forklift => tuning.mastery.forklift,
         }
     }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mastery {
-    /// Clean jobs done, by `Job::index`.
-    pub done: [u32; 3],
+    /// Clean jobs done, by `Job::index`. A save from before the quay holds
+    /// three; the quay's two start at none.
+    #[serde(deserialize_with = "five")]
+    pub done: [u32; 5],
+}
+
+/// Reads a count per job, padding a shorter list from an older save.
+fn five<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u32; 5], D::Error> {
+    let list: Vec<u32> = Vec::deserialize(d)?;
+    let mut done = [0; 5];
+    for (k, n) in list.into_iter().take(5).enumerate() {
+        done[k] = n;
+    }
+    Ok(done)
 }
 
 impl Mastery {

@@ -161,3 +161,8 @@ See docs/plan.md for the status. In short:
 | How do you take over a task from a hire? (M3) | Stand within 24 px of it, or already hold it; the hire goes back to their place |
 | Does a hire's clean work count toward your mastery? (M3) | Yes, for now: the port's mastery, not only yours (only matters for jobs not yet at 3) |
 | What if wages take money below zero? (M3) | Allowed; no game over, as the money question above says |
+| Where do you buy upgrades before the port board exists? (M4) | A second page of the day's summary; the board (M5) takes over |
+| Who ties off a coaster? (M4) | The quay's own gang, for now; mooring big ships by hand comes with the tugs (M7) |
+| What does a coaster carry, and is there loading? (M4) | 4 to 6 pallets, unloaded only; loading for the trip out can come with containers (M6) |
+| How does the forklift drive? (M4) | With weight: arrows push, it rolls on, pushing back brakes and turns it round only when nearly stopped; lift and set down only when slow, and gently or the pallet is damaged |
+| Does the view scroll? (M4) | Once the quay is built the port is two screens wide and the view follows you |
