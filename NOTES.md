@@ -44,6 +44,8 @@ v0.3, dated today, and commits nothing. -->
 - Build the railhead after the gate. Some boxes get a rail tag; a train stands at the siding below the road for a while, and the stacker sets those boxes on its wagons. It pays for each box as it leaves.
 - Build the warehouse after the gate. The quay's yard then keeps its pallets: take them in at the warehouse's door with the forklift, and trucks at its dock pay for each one they take.
 - Three upgrades at the bottom of the build list: fast hoists for the cranes, long trains of ten wagons, and a warehouse that holds twice as much.
+- Big ships turn with smooth edges, not jagged steps.
+- A framed port board with a marker on the picked row, a thin bar under the clock that fills as the day goes, and toasts with a shadow.
 
 ## Interface
 

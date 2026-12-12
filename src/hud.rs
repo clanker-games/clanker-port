@@ -58,7 +58,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if let Some(toast) = &world.toast {
         let w = 8.0 * toast.text.len() as f32 + 8.0;
         let at = vec2((W - w) / 2.0, 24.0);
+        d.rect(Rect::new(at.x + 2.0, at.y + 2.0, w, 12.0), pal::INK).blend(Blend::Darker).tag("hud", 4);
         d.rect(Rect::new(at.x, at.y, w, 12.0), pal::INK).tag("hud", 4);
+        d.rect_outline(Rect::new(at.x, at.y, w, 12.0), pal::PLANK).tag("hud", 4);
         d.text(at + vec2(4.0, 2.0), &toast.text, pal::YELLOW).tag("hud", 4);
     }
     if let Some(board) = &world.board {
@@ -77,6 +79,7 @@ pub fn east_focus(world: &World) -> bool {
 fn hint_bar(world: &World, d: &mut DrawList) {
     let hint = hint(world);
     d.rect(Rect::new(0.0, H - 11.0, W, 11.0), pal::INK).tag("hud", 1);
+    d.rect(Rect::new(0.0, H - 11.0, W, 1.0), pal::IRON_DARK).tag("hud", 1);
     d.text(vec2(4.0, H - 9.0), &hint, pal::HULL_LIT).tag("hud", 1);
 }
 
@@ -88,6 +91,10 @@ fn right(d: &mut DrawList, y: f32, text: &str, color: Color, id: u32) {
 
 fn top_bar(world: &World, d: &mut DrawList) {
     d.rect(Rect::new(0.0, 0.0, W, 11.0), pal::INK).tag("hud", 0);
+    d.rect(Rect::new(0.0, 10.0, W, 1.0), pal::IRON_DARK).tag("hud", 0);
+    // The day's clock as a bar under the top line: how far through it is.
+    let through = (world.day.clock as f32 / crate::day::Day::length(&world.tuning).max(1) as f32).clamp(0.0, 1.0);
+    d.rect(Rect::new(0.0, 10.0, (W * through).round(), 1.0), pal::PLANK).tag("hud", 0);
     let money = format!("${}", world.ledger.money);
     d.text(vec2(4.0, 2.0), &money, pal::YELLOW).tag("hud", 0);
     let when = format!("DAY {} {}", world.day.number, world.day.time_text(&world.tuning));
@@ -113,6 +120,7 @@ pub fn on_terminal(world: &World) -> bool {
 /// The feeder alongside: its name and the boxes still aboard.
 fn feeder_bar(f: &Feeder, d: &mut DrawList) {
     d.rect(Rect::new(0.0, 11.0, W, 10.0), pal::NIGHT).tag("hud", 5);
+    d.rect(Rect::new(0.0, 20.0, W, 1.0), pal::INK).tag("hud", 5);
     d.text(vec2(4.0, 12.0), &f.name, pal::HULL_LIT).tag("hud", 5);
     let at = 4.0 + 8.0 * (f.name.len() as f32 + 1.0);
     let left = match f.phase {
@@ -400,6 +408,7 @@ pub fn on_quay(world: &World) -> bool {
 /// The coaster alongside: its name, its locks, its cargo.
 fn coaster_bar(c: &Coaster, d: &mut DrawList) {
     d.rect(Rect::new(0.0, 11.0, W, 10.0), pal::NIGHT).tag("hud", 5);
+    d.rect(Rect::new(0.0, 20.0, W, 1.0), pal::INK).tag("hud", 5);
     d.text(vec2(4.0, 12.0), &c.name, pal::HULL_LIT).tag("hud", 5);
     let free = c.locks.iter().filter(|l| l.free).count();
     let mut at = 4.0 + 8.0 * (c.name.len() as f32 + 1.0);
@@ -440,6 +449,7 @@ fn quay_gauges(world: &World, d: &mut DrawList) {
 fn jobs_bar(world: &World, boat: &Boat, d: &mut DrawList) {
     let _ = world;
     d.rect(Rect::new(0.0, 11.0, W, 10.0), pal::NIGHT).tag("hud", 5);
+    d.rect(Rect::new(0.0, 20.0, W, 1.0), pal::INK).tag("hud", 5);
     d.text(vec2(4.0, 12.0), &boat.name, pal::HULL_LIT).tag("hud", 5);
     let mut jobs: Vec<(&str, bool)> = vec![
         ("BOW", boat.lines[0].state == LineState::Fast),

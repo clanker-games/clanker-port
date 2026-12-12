@@ -84,13 +84,17 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
     let big = f.class.big();
     d.sprite(sprite, f.pos + vec2(2.0, 3.0)).flip_x(big).rotate(f.heading).blend(Blend::Darker);
     d.sprite(sprite, f.pos).flip_x(big).rotate(f.heading).tag("feeder", f.id);
+    // The hull is drawn at its nearest turned copy, so what stands on it
+    // goes by that copy's angle and stays on the deck.
+    let (sin, cos) = trig::sin_cos(shown(f.heading));
+    let at = |local: Vec2| f.pos + vec2(cos, sin) * local.x + vec2(-sin, cos) * local.y;
     // The bridge aft, raised: drawn up the screen from the deck.
-    let aft = f.at(vec2(-(h.x - 12.0) * sign, -h.y + 2.0));
+    let aft = at(vec2(-(h.x - 12.0) * sign, -h.y + 2.0));
     d.sprite("bridge", aft).frame(look).tag("bridge", f.id);
     // Each bay's hatch, and its boxes stacked on it, the top one last.
     let lift = BAY_Y - crate::layout::terminal::BERTH.y - 2.0;
     for k in 0..f.bays.len() {
-        let mid = f.at(vec2(f.bay_off(k), 0.0));
+        let mid = at(vec2(f.bay_off(k), 0.0));
         for (n, row) in f.bays[k].iter().enumerate() {
             let at = mid + vec2(0.0, lift - n as f32 * 3.0);
             let look = Look { row: usize::from(*row & 1), reefer: *row & terminal::REEFER != 0, damaged: false, rail: false };
@@ -99,11 +103,19 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
     }
     if matches!(f.phase, Phase::Arriving | Phase::Departing) || f.vel.length() > 2.0 {
         let wiggle = (world.frame / 6 % 2) as f32;
-        let stern = f.at(vec2(-h.x * sign, 0.0));
+        let stern = at(vec2(-h.x * sign, 0.0));
         let back = -sign * 10.0;
         d.line(stern + vec2(-2.0 * sign, -4.0 - wiggle), stern + vec2(back, -6.0), pal::FOAM);
         d.line(stern + vec2(-2.0 * sign, 4.0 + wiggle), stern + vec2(back, 6.0), pal::FOAM);
     }
+}
+
+/// Turned copies of each ship's sprite (its `rotsprite` line in the art).
+pub const SHIP_STEPS: u32 = 64;
+
+/// The angle a ship at `heading` is drawn at: its nearest turned copy's.
+pub fn shown(heading: f32) -> f32 {
+    engine::nearest_step(heading, SHIP_STEPS).map_or(heading, |k| engine::step_angle(k, SHIP_STEPS))
 }
 
 /// A box: its colour says its row, a red corner that it was landed hard.

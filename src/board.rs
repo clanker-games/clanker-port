@@ -470,8 +470,12 @@ pub fn draw(world: &World, board: &Board, d: &mut DrawList) {
     d.camera(Vec2::ZERO);
     let hover = target_at(world, world.prev_input.pointer);
     d.rect(Rect::new(0.0, 11.0, 320.0, 169.0), pal::INK).blend(Blend::Darker).tag("board", 0);
+    d.rect(Rect::new(PANEL.x + 2.0, PANEL.y + 2.0, PANEL.w, PANEL.h), pal::INK).blend(Blend::Darker).tag("board", 0);
     d.rect(PANEL, pal::INK).tag("board", 0);
-    d.rect_outline(PANEL, pal::PLANK_LIT).tag("board", 0);
+    // A title band, and a frame: dark iron outside, a lit line inside.
+    d.rect(Rect::new(PANEL.x + 1.0, PANEL.y + 1.0, PANEL.w - 2.0, 11.0), pal::NIGHT).tag("board", 0);
+    d.rect_outline(PANEL, pal::IRON_DARK).tag("board", 0);
+    d.rect_outline(Rect::new(PANEL.x + 1.0, PANEL.y + 1.0, PANEL.w - 2.0, PANEL.h - 2.0), pal::PLANK).tag("board", 0);
     d.text(vec2(8.0, 15.0), "PORT BOARD", pal::YELLOW).tag("board", 1);
     let note = if world.day.working() { "Day paused" } else { "Day over" };
     d.text(vec2(PANEL.right() - 6.0 - 8.0 * note.len() as f32, 15.0), note, pal::YARD_LIT).tag("board", 1);
@@ -486,6 +490,7 @@ pub fn draw(world: &World, board: &Board, d: &mut DrawList) {
         let r = row_rect(slot);
         if k == board.pick {
             d.rect(r, pal::NIGHT).tag("board_pick", k as u32);
+            d.rect(Rect::new(r.x, r.y, 2.0, r.h), pal::YELLOW).tag("board_pick", k as u32);
         }
         for (x, text, color) in &row.cells {
             d.text(vec2(*x, r.y + 1.0), text, *color).tag("board_row", k as u32);

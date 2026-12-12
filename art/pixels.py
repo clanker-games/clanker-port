@@ -147,7 +147,7 @@ class Sheet:
     def __init__(self, title):
         self.parts = [f"# {title}\n# Written by art/make_art.py: change that, not this file.\n"]
 
-    def add(self, name, frames, origin=None, outline=None, comment=None, shade=False):
+    def add(self, name, frames, origin=None, outline=None, comment=None, shade=False, rotsprite=None):
         if isinstance(frames, Canvas):
             frames = [frames]
         w, h = frames[0].w, frames[0].h
@@ -159,6 +159,8 @@ class Sheet:
         lines.append(f"sprite {name}")
         if origin is not None:
             lines.append(f"origin {int(origin[0])} {int(origin[1])}")
+        if rotsprite:
+            lines.append(f"rotsprite {int(rotsprite)}")
         if shade:
             lines.append("shade topleft")
         if outline:
