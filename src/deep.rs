@@ -1,0 +1,373 @@
+//! Deep water: a Panamax brought in from the sea. It waits at the channel's
+//! mouth for its pilot, who boards from the station at the quay's east end
+//! and steers it up the channel against the tide, between the banks, to a
+//! stop off its berth. There the tug takes over: a small boat that pushes
+//! against the ship's side to move it and turn it, until it lies flat against
+//! the fenders. Touching a bank, or the quay too fast, costs money and the
+//! clean work that mastery counts.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::day::DayStats;
+use crate::economy::Ledger;
+use crate::layout::deep::{
+    BASIN_BOTTOM, BASIN_TOP, BASIN_WEST, BERTH, CHANNEL_X0, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TUG_HOME,
+    TUG_STAIR, TUG_WATER, TURN,
+};
+use crate::mastery::{Job, Mastery};
+use crate::terminal::{Feeder, Phase, Terminal};
+use crate::worker::{Hands, Worker};
+use crate::{Event, Tuning};
+
+/// The harbor tug, moored by its stair at the berth's west end.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Tug {
+    pub pos: Vec2,
+    pub vel: Vec2,
+    pub facing_left: bool,
+}
+
+impl Default for Tug {
+    fn default() -> Self {
+        Tug { pos: TUG_HOME, vel: Vec2::ZERO, facing_left: false }
+    }
+}
+
+impl Tug {
+    pub fn speed(&self) -> f32 {
+        self.vel.length()
+    }
+}
+
+/// The Panamax in the channel or off its berth, if any.
+pub fn underway(terminal: &Terminal) -> Option<&Feeder> {
+    terminal.feeders.iter().find(|f| matches!(f.phase, Phase::Channel | Phase::Turning))
+}
+
+/// Boards the waiting Panamax as its pilot from the station, or the tug from
+/// its stair: an empty-handed worker, nobody else at it.
+#[allow(clippy::too_many_arguments)]
+pub fn mount(
+    worker: &mut Worker,
+    terminal: &Terminal,
+    pilot_taken: bool,
+    tug_taken: bool,
+    newly_a: bool,
+    tuning: &Tuning,
+    events: &mut Vec<Event>,
+) -> bool {
+    if !newly_a || worker.hands != Hands::Empty {
+        return false;
+    }
+    let waiting = terminal.feeders.iter().find(|f| f.phase == Phase::Channel);
+    if let Some(ship) = waiting
+        && !pilot_taken
+        && worker.near(PILOT_STATION, tuning.pilot.mount_reach)
+    {
+        worker.hands = Hands::Pilot;
+        worker.pos = ship.bridge();
+        events.push(Event::Mounted);
+        return true;
+    }
+    if !tug_taken
+        && worker.near(TUG_STAIR, tuning.tug.mount_reach)
+        && terminal.tug.pos.distance(TUG_HOME) <= tuning.tug.home_reach
+    {
+        worker.hands = Hands::Tug;
+        worker.pos = terminal.tug.pos;
+        events.push(Event::Mounted);
+        return true;
+    }
+    false
+}
+
+/// A step of the pilot on the bridge: the arrows are their orders. Once the
+/// ship is handed to the tug, or gone, they go back ashore at the station;
+/// `b` with the ship stopped does the same.
+pub fn steer(pilot: &mut Worker, terminal: &mut Terminal, input: &Input, newly: Input, tuning: &Tuning, events: &mut Vec<Event>) {
+    let ship = terminal.feeders.iter_mut().find(|f| f.phase == Phase::Channel);
+    let Some(ship) = ship else {
+        ashore(pilot, PILOT_STATION, events);
+        return;
+    };
+    ship.helm = vec2(input.axis_x(), input.axis_y());
+    ship.aboard = true;
+    pilot.pos = ship.bridge();
+    pilot.walked = 0;
+    if newly.b && ship.vel.length() <= tuning.pilot.slow {
+        ship.helm = Vec2::ZERO;
+        ship.aboard = false;
+        ashore(pilot, PILOT_STATION, events);
+    }
+}
+
+fn ashore(worker: &mut Worker, at: Vec2, events: &mut Vec<Event>) {
+    worker.hands = Hands::Empty;
+    worker.pos = at;
+    worker.walked = 0;
+    events.push(Event::Dismounted);
+}
+
+/// A step of the tug under its skipper: the arrows push it; against the
+/// ship's side it pushes the ship. `b` at its mooring, slow, climbs off.
+pub fn tow(skipper: &mut Worker, terminal: &mut Terminal, input: &Input, newly: Input, tuning: &Tuning, events: &mut Vec<Event>) {
+    let t = &tuning.tug;
+    let tug = &mut terminal.tug;
+    let way = vec2(input.axis_x(), input.axis_y());
+    let thrust = if way == Vec2::ZERO { Vec2::ZERO } else { way.normalized() * t.accel };
+    tug.vel += thrust * DT;
+    tug.vel *= (1.0 - t.drag * DT).max(0.0);
+    if tug.vel.length() > t.top {
+        tug.vel = tug.vel.normalized() * t.top;
+    }
+    if way == Vec2::ZERO && tug.vel.length() < 0.5 {
+        tug.vel = Vec2::ZERO;
+    }
+    if tug.vel.x.abs() > 1.0 {
+        tug.facing_left = tug.vel.x < 0.0;
+    }
+    tug.pos += tug.vel * DT;
+    let water = TUG_WATER;
+    let held = vec2(tug.pos.x.clamp(water.x, water.right()), tug.pos.y.clamp(water.y, water.bottom()));
+    if held.x != tug.pos.x {
+        tug.vel.x = 0.0;
+    }
+    if held.y != tug.pos.y {
+        tug.vel.y = 0.0;
+    }
+    tug.pos = held;
+    for ship in terminal.feeders.iter_mut() {
+        fend(tug, ship, thrust, tuning);
+    }
+    tug.pos = vec2(tug.pos.x.clamp(water.x, water.right()), tug.pos.y.clamp(water.y, water.bottom()));
+    skipper.pos = tug.pos;
+    skipper.facing_left = tug.facing_left;
+    skipper.walked = u32::from(tug.speed() > 1.0);
+    if newly.b && tug.speed() <= 2.0 && tug.pos.distance(TUG_HOME) <= t.home_reach {
+        tug.pos = TUG_HOME;
+        tug.vel = Vec2::ZERO;
+        ashore(skipper, TUG_STAIR, events);
+    }
+}
+
+/// The tug against a ship's hull: it is held outside it, and what it pushes
+/// into the hull moves and turns a ship waiting off its berth.
+fn fend(tug: &mut Tug, ship: &mut Feeder, thrust: Vec2, tuning: &Tuning) {
+    let t = &tuning.tug;
+    let half = ship.class.half();
+    let (along, across) = ship.axes();
+    let off = tug.pos - ship.pos;
+    let s = off.dot(along);
+    let d = off.dot(across);
+    let reach = half.y + t.radius;
+    if s.abs() > half.x + t.radius || d.abs() >= reach {
+        return;
+    }
+    // Out the nearer side: the long sides, or past an end.
+    let side = if d < 0.0 { -1.0 } else { 1.0 };
+    let out = across * side;
+    tug.pos += out * (reach - d.abs());
+    let into = tug.vel.dot(-out);
+    if into > 0.0 {
+        tug.vel += out * into;
+    }
+    if ship.phase != Phase::Turning {
+        return;
+    }
+    let shove = thrust.dot(-out).max(0.0);
+    let force = -out * shove * t.push;
+    ship.push += force;
+    let arm = along * s;
+    ship.torque += (arm.x * force.y - arm.y * force.x) * t.turn / t.push.max(0.0001);
+}
+
+/// A step of a Panamax on the water: under its pilot's orders in the
+/// channel, or pushed by the tug off its berth.
+#[allow(clippy::too_many_arguments)]
+pub fn sail(
+    ship: &mut Feeder,
+    clock: u32,
+    ledger: &mut Ledger,
+    mastery: &mut Mastery,
+    stats: &mut DayStats,
+    tuning: &Tuning,
+    events: &mut Vec<Event>,
+) {
+    match ship.phase {
+        Phase::Channel => helm(ship, tuning),
+        Phase::Turning => pushed(ship, tuning),
+        _ => return,
+    }
+    ship.pos += ship.vel * DT;
+    ship.heading += ship.spin * DT;
+    ship.helm = Vec2::ZERO;
+    ship.push = Vec2::ZERO;
+    ship.torque = 0.0;
+    match ship.phase {
+        Phase::Channel => {
+            if banks(ship) {
+                if !ship.contact {
+                    let cost = tuning.pilot.bank_cost;
+                    ledger.money -= cost;
+                    stats.earned -= cost;
+                    stats.damaged += 1;
+                    ship.touched = true;
+                    events.push(Event::BankTouched { ship: ship.id, cost });
+                }
+                ship.contact = true;
+            } else {
+                ship.contact = false;
+            }
+            if ship.pos.distance(TURN) <= tuning.pilot.reach && ship.vel.length() <= tuning.pilot.slow {
+                ship.phase = Phase::Turning;
+                ship.contact = false;
+                let clean = !ship.touched;
+                if clean {
+                    mastery.credit(Job::Pilot, 1, tuning, events);
+                }
+                ship.touched = false;
+                events.push(Event::ShipTurned { ship: ship.id, clean });
+            }
+        }
+        Phase::Turning => {
+            quay(ship, ledger, stats, tuning, events);
+            let flat = (ship.pos.y - BERTH.y).abs() <= 3.0
+                && ship.heading.abs() <= 0.03
+                && ship.vel.length() <= 3.0
+                && ship.spin.abs() <= 0.03
+                && (ship.pos.x - BERTH.x).abs() <= 24.0;
+            if flat {
+                ship.phase = Phase::Alongside;
+                ship.pos = BERTH;
+                ship.heading = 0.0;
+                ship.vel = Vec2::ZERO;
+                ship.spin = 0.0;
+                ship.berthed_at = clock;
+                if !ship.touched {
+                    mastery.credit(Job::Tug, 1, tuning, events);
+                }
+                events.push(Event::FeederBerthed { feeder: ship.id });
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The pilot's orders move the ship: it makes way along its length, slides
+/// little sideways, turns with the helm only as fast as it moves, and the
+/// tide sets it north in the channel. With no pilot aboard it lies at anchor.
+fn helm(ship: &mut Feeder, tuning: &Tuning) {
+    let p = &tuning.pilot;
+    if !ship.aboard {
+        // At anchor, waiting for the pilot: the tide does not move it.
+        ship.vel *= (1.0 - 2.0 * DT).max(0.0);
+        ship.spin = 0.0;
+        return;
+    }
+    let (along, across) = ship.axes();
+    // Ahead is west: the bow is the ship's west end.
+    let ahead = -ship.helm.x.clamp(-1.0, 1.0);
+    let mut fore = ship.vel.dot(-along) + ahead * p.accel * DT;
+    let mut side = ship.vel.dot(across);
+    fore *= (1.0 - p.drag * DT).max(0.0);
+    side *= (1.0 - p.side_drag * DT).max(0.0);
+    fore = fore.clamp(-p.top / 2.0, p.top);
+    ship.vel = -along * fore + across * side;
+    // Up on the helm turns the bow north. The bow is at -along, so its y
+    // falls as the heading rises.
+    ship.spin = -ship.helm.y.clamp(-1.0, 1.0) * p.turn * (fore.abs() / p.top);
+    ship.pos.y -= current(ship.pos.x, tuning) * DT;
+}
+
+/// How fast the tide sets a ship north at `x`: strong and uneven in the
+/// channel, weak in the basin.
+pub fn current(x: f32, tuning: &Tuning) -> f32 {
+    let set = if x > CHANNEL_X0 { 0.6 + 0.4 * trig::sin(x / 50.0) } else { 0.3 };
+    tuning.pilot.current * set
+}
+
+/// The tug's push and the wind move the ship off its berth; the water slows it.
+fn pushed(ship: &mut Feeder, tuning: &Tuning) {
+    let t = &tuning.tug;
+    ship.vel += ship.push * DT;
+    ship.spin += ship.torque * DT;
+    ship.vel *= (1.0 - t.ship_drag * DT).max(0.0);
+    ship.spin *= (1.0 - t.spin_drag * DT).max(0.0);
+    ship.pos.y -= t.wind * DT;
+}
+
+/// The hull's four corners now.
+fn corners(ship: &Feeder) -> [Vec2; 4] {
+    let h = ship.class.half();
+    [ship.at(vec2(-h.x, -h.y)), ship.at(vec2(h.x, -h.y)), ship.at(vec2(h.x, h.y)), ship.at(vec2(-h.x, h.y))]
+}
+
+/// Keeps the hull off the banks of the channel, the top of the basin, the
+/// quay and the small quay's end; whether it touched one now.
+fn banks(ship: &mut Feeder) -> bool {
+    let mut push = Vec2::ZERO;
+    for c in corners(ship) {
+        let (top, bottom) = if c.x > CHANNEL_X0 { (NORTH_BANK, SOUTH_BANK) } else { (BASIN_TOP, BASIN_BOTTOM) };
+        if c.y < top {
+            push.y = push.y.max(top - c.y);
+        }
+        if c.y > bottom {
+            push.y = push.y.min(bottom - c.y);
+        }
+        if c.x < BASIN_WEST {
+            push.x = push.x.max(BASIN_WEST - c.x);
+        }
+    }
+    if push == Vec2::ZERO {
+        return false;
+    }
+    ship.pos += push;
+    // It scrapes along: the way into the bank goes, and a little of the rest.
+    ship.vel *= 0.98;
+    if push.y > 0.0 {
+        ship.vel.y = ship.vel.y.max(0.0);
+    }
+    if push.y < 0.0 {
+        ship.vel.y = ship.vel.y.min(0.0);
+    }
+    if push.x != 0.0 {
+        ship.vel.x = ship.vel.x.max(0.0);
+    }
+    true
+}
+
+/// The quay stops the hull at the fenders; coming against them faster than
+/// the fenders take is a hard hit.
+fn quay(ship: &mut Feeder, ledger: &mut Ledger, stats: &mut DayStats, tuning: &Tuning, events: &mut Vec<Event>) {
+    let h = ship.class.half();
+    let line = BERTH.y + h.y;
+    let lows = [ship.at(vec2(-h.x, h.y)), ship.at(vec2(h.x, h.y))];
+    let (k, deepest) = if lows[0].y > lows[1].y { (0, lows[0]) } else { (1, lows[1]) };
+    // Off its berth the ship keeps room north of it for the tug.
+    let top = TUG_WATER.y + 2.0 * tuning.tug.radius + 2.0;
+    if ship.pos.y - h.y < top {
+        ship.pos.y = top + h.y;
+        ship.vel.y = ship.vel.y.max(0.0);
+    }
+    if deepest.y <= line {
+        ship.contact = false;
+        return;
+    }
+    ship.pos.y -= deepest.y - line;
+    let end = if k == 0 { -h.x } else { h.x };
+    let closing = ship.vel.y + ship.spin * end * trig::cos(ship.heading);
+    if !ship.contact && closing > tuning.tug.fender_ok {
+        let cost = tuning.tug.hit_cost;
+        ledger.money -= cost;
+        stats.earned -= cost;
+        stats.damaged += 1;
+        ship.touched = true;
+        events.push(Event::QuayHit { ship: ship.id, cost });
+    }
+    ship.contact = true;
+    if ship.vel.y > 0.0 {
+        ship.vel.y *= -0.2;
+    }
+    ship.spin *= 0.8;
+}

@@ -2,11 +2,11 @@
 
 ## Status (2026-12-12)
 
-M6 is done and tested headless: 113 tests pass and `cargo lint` is clean. `cargo sim run --set start=feeder` opens with a feeder alongside and you in the crane; `cargo sim run --input "$(cat out/berth.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you build nothing, walk to the berth, climb the crane, unload the feeder onto the lane, and tow every box to its row. M1 to M6 are on `main` in msholmesdev/clanker-port.
+M7 is done and tested headless: 125 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M7 are on `main` in msholmesdev/clanker-port.
 
-Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight feels under real keys, how the board reads and clicks with a real mouse, and how the crane's swing and the tractor feel under real keys. No sound yet.
+Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No sound yet.
 
-Next: M7.
+Next: M8.
 
 ## Milestones
 
@@ -71,9 +71,14 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Checks: `tests/terminal.rs` (building in order, an older save, the swing lags and settles, no pick while swinging, setting on the tractor, damage, the row rule, a whole day unloading a feeder alone, a crew of seven, the board and summary).
 
 
-### M7, deep water
+### M7, deep water: done
 
-- Pilot, customs, Panamax; harbor master scheduling.
+- Pilot, tug, Panamax. Customs, the reefer tech and harbor master scheduling move to M8 with the bigger ships.
+- Built: dredge the basin to 12 m ($9,000, 3 days, after dredging to 9 m). The port runs on east to the mouth of a buoyed channel (1280 px wide), with a pilot post at the channel's root and the tug's stair by the crane. Every other day a Panamax comes instead of the feeder, with one or two boxes in each of eight bays, and pays $2,400.
+- The pilot: the Panamax waits at anchor at the mouth. Z at the pilot post boards it. Left is ahead, right astern, up and down the helm; it gathers way slowly, turns only while moving, slides little sideways, and the tide sets it north, harder in the channel. Touching a bank costs $300 a touch. Stop it between the yellow buoys off the berth and it is handed to the tug; a passage with no touch is clean.
+- The tug: Z at the stair takes it. The arrows drive it, it is held outside the ship's hull, and pushing into the hull moves the ship: near an end it turns it, amidships it moves it straight. A breeze sets the ship off the quay. Bring it in flat and slow; against the quay faster than 5 px/s costs $400. Flat and still at the fenders, it is alongside and the crane can start. X at the stair climbs off.
+- Two new jobs with mastery and hires: Pilot and Tug skipper. A Panamax not brought in by overtime leaves unpaid and counts as lost. The board lists it as Pilot or Tug while under way; the summary fits nine jobs.
+- Checks: `tests/deep.rs` (the basin's order and the Panamax days, an older save, boarding at the post, the helm and the tide, a bank touch charged once and the passage not clean, the tug turning and moving the ship and held off its hull, a hard hit on the quay and a gentle berthing, taking and leaving the tug, a Panamax left at anchor all day, a whole day alone bringing one in and unloading it, a crew of nine, the board and the scene).
 
 ### M8, the big ships and the art pass
 

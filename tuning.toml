@@ -4,7 +4,8 @@
 # src/scenarios.rs: "lines_waiting", "moored", "fueled", "stores_order",
 # "taut", "two_waiting", "closing", "summary", "hiring", "hired", "careless",
 # "building", "quay", "coaster_lashing", "coaster_unloading", "forklift",
-# "port_crew", "board", "berth", "feeder", "crane_load", "berth_crew".
+# "port_crew", "board", "berth", "feeder", "crane_load", "berth_crew",
+# "basin", "channel", "turning", "deep_crew".
 start = "pier"
 bg_color = "#202838"
 
@@ -77,6 +78,8 @@ lashing = [8, 24, 48]  # twistlocks freed with no miss
 forklift = [8, 24, 48]
 crane = [8, 24, 48]    # boxes set down with the load still
 tractor = [6, 18, 36]  # boxes set in their row undamaged
+pilot = [1, 3, 6]      # Panamaxes brought up the channel without touching
+tug = [1, 3, 6]        # Panamaxes pushed alongside without a hard hit
 
 [crew]
 care_min = 0.55        # the least careful hand on offer
@@ -96,6 +99,8 @@ berth_cost = 6000      # the container berth: its quay, crane, lane, yard and tr
 berth_days = 3
 deep_cost = 4000       # dredging the container berth to 9 m, after the berth is bought
 deep_days = 2
+basin_cost = 9000       # dredge the basin and channel to 12 m
+basin_days = 3
 
 [coaster]
 per_day = 2            # coasters due a day, once the quay is open and dredged
@@ -160,3 +165,44 @@ slow = 6.0             # the fastest it may be going to take or leave a box
 reach = 6.0            # how near a box, the crane or a slot it must be
 mount_reach = 14.0
 truck_seconds = 30.0   # a road truck takes a box from the yard this long after
+
+# A Panamax, once the basin is dredged to 12 m: up the channel under a pilot,
+# pushed alongside by the tug, then unloaded by the crane like a feeder.
+[panamax]
+every = 2              # one every this many days
+first_at = 0.12        # share of the day it is due, give or take jitter seconds; no feeder that day
+jitter = 15.0
+per_bay_min = 1        # boxes in each of its 8 bays
+per_bay_max = 2
+fee = 2400             # paid when it leaves, less the share of boxes still aboard
+
+# The pilot steers it up the channel: left is ahead (it comes in heading
+# west), right astern, up and down the helm.
+[pilot]
+accel = 6.0            # pixels per second per second, ahead or astern
+drag = 0.25            # a share of its way lost each second
+side_drag = 2.5        # how fast it stops sliding sideways
+top = 22.0
+turn = 0.35            # radians a second, at full speed; less when slower
+current = 1.2          # pixels a second the tide sets it north in the channel
+slow = 4.0             # stopped enough to hand over to the tug
+reach = 18.0           # how near the turning mark it must stop
+bank_cost = 300        # each touch of a bank
+mount_reach = 14.0
+
+# The tug: a small boat with weight. Drive it against the ship's side and
+# push to move and turn it.
+[tug]
+accel = 70.0
+drag = 1.5
+top = 40.0
+radius = 5.0
+push = 0.05            # the ship's push per unit of the tug's
+turn = 0.00001         # the ship's turn per unit of push, per pixel from its middle
+ship_drag = 0.35
+spin_drag = 0.8
+wind = 0.4             # pixels a second it sets the ship off the quay
+fender_ok = 5.0        # the speed it may touch the quay at
+hit_cost = 400
+mount_reach = 14.0
+home_reach = 20.0      # the tug must be this near its mooring to get off

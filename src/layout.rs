@@ -134,13 +134,12 @@ pub mod terminal {
     pub const BERTH: Vec2 = Vec2 { x: 800.0, y: 80.0 };
     /// A feeder comes from, and leaves for, off the top right.
     pub const OFFSHORE: Vec2 = Vec2 { x: 1010.0, y: -60.0 };
-    /// The x of each of the feeder's bays, from its middle, and the y of a box
-    /// in its hold.
-    pub const BAYS: [f32; 6] = [-75.0, -45.0, -15.0, 15.0, 45.0, 75.0];
+    /// The y of a box in a ship's hold, alongside; bays are `BAY_PITCH` apart.
     pub const BAY_Y: f32 = 80.0;
+    pub const BAY_PITCH: f32 = 30.0;
     /// The crane runs on rails along the quay between these x.
     pub const CRANE_MIN: f32 = 690.0;
-    pub const CRANE_MAX: f32 = 910.0;
+    pub const CRANE_MAX: f32 = 920.0;
     pub const CRANE_HOME: f32 = 700.0;
     /// Its trolley runs out over the ship and in over the lane.
     pub const TROLLEY_MIN: f32 = 64.0;
@@ -163,4 +162,38 @@ pub mod terminal {
     pub fn slot(row: usize, slot: usize) -> Vec2 {
         vec2(SLOT_X0 + slot as f32 * SLOT_PITCH, ROWS[row.min(1)])
     }
+}
+
+/// The deep basin and the channel in from the sea, east of the box berth,
+/// once dredged to 12 m. A Panamax comes up the channel under a pilot, stops
+/// off the berth, and the tug pushes it alongside.
+pub mod deep {
+    use engine::prelude::*;
+
+    /// How far the port runs once the channel is there.
+    pub const CHANNEL_W: f32 = 1280.0;
+    /// The channel's banks, marked by buoys: east of `CHANNEL_X0` a ship's
+    /// hull must stay between these y.
+    pub const CHANNEL_X0: f32 = 960.0;
+    pub const NORTH_BANK: f32 = 23.0;
+    pub const SOUTH_BANK: f32 = 92.0;
+    /// In the basin a ship keeps below the bars at the top of the view, and
+    /// off the quay.
+    pub const BASIN_TOP: f32 = 22.0;
+    pub const BASIN_BOTTOM: f32 = 96.0;
+    /// The basin's west end: the small quay's water.
+    pub const BASIN_WEST: f32 = 642.0;
+    /// Where a Panamax comes in from, and goes back to.
+    pub const MOUTH: Vec2 = Vec2 { x: 1300.0, y: 57.0 };
+    /// Where the pilot stops it, for the tug.
+    pub const TURN: Vec2 = Vec2 { x: 810.0, y: 52.0 };
+    /// Its middle alongside.
+    pub const BERTH: Vec2 = Vec2 { x: 810.0, y: 80.0 };
+    /// Where the pilot boards from, on the quay's east end.
+    pub const PILOT_STATION: Vec2 = Vec2 { x: 944.0, y: 112.0 };
+    /// The tug's mooring, and the stair down to it.
+    pub const TUG_HOME: Vec2 = Vec2 { x: 652.0, y: 92.0 };
+    pub const TUG_STAIR: Vec2 = Vec2 { x: 652.0, y: 110.0 };
+    /// The water the tug may drive in.
+    pub const TUG_WATER: Rect = Rect::new(646.0, 24.0, 628.0, 70.0);
 }

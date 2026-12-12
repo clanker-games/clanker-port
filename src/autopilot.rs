@@ -14,7 +14,10 @@ use crate::fuel::PUMP_REACH;
 use crate::forklift::{self, FORKS};
 use crate::layout::{APRON, BINS, BOLLARDS, FUEL_SPOT, HANDOFF, LOCKS, PUMP, WORKER_START, YARD_SLOTS, quay_below};
 use crate::quay;
-use crate::layout::terminal::{BAY_Y, BAYS, GROUND, LANE_Y, slot};
+use crate::deep;
+use crate::layout::deep::{CHANNEL_X0, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TUG_HOME, TUG_STAIR, TURN};
+use crate::layout::terminal::{BAY_Y, CRANE_MAX, GROUND, LANE_Y, slot};
+use crate::terminal::Phase as TermPhase;
 use crate::mastery::Job;
 use crate::mooring::{self, in_band, meter};
 use crate::seconds;
@@ -57,10 +60,19 @@ pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: V
     if worker.hands == Hands::Tractor {
         return tractor_work(world, prev_a, jobs.len() > 1, home);
     }
+    if worker.hands == Hands::Pilot {
+        return pilot_work(world);
+    }
+    if worker.hands == Hands::Tug {
+        return tug_work(world, prev_a, jobs.len() > 1);
+    }
     if let Some(input) = pier_work(world, worker, &others, jobs, reach, prev_a, press) {
         return input;
     }
     if let Some(input) = quay_work(world, worker, &others, jobs, prev_a, press) {
+        return input;
+    }
+    if let Some(input) = deep_work(world, worker, &others, jobs, press) {
         return input;
     }
     if let Some(input) = terminal_work(world, worker, &others, jobs, press) {
@@ -121,7 +133,7 @@ fn pier_work(
             }
             return Some(arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press));
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug => {}
     }
 
     if jobs.contains(&Job::Lines)
@@ -283,6 +295,117 @@ fn steer_body(pos: Vec2, vel: Vec2, target: Vec2, top: f32) -> Input {
     Input { left: x < 0, right: x > 0, up: y < 0, down: y > 0, ..Input::NONE }
 }
 
+/// Deep water's jobs, walking: board a Panamax waiting at the channel's
+/// mouth as its pilot, take the tug to one waiting off its berth.
+fn deep_work(
+    world: &World,
+    worker: &Worker,
+    others: &[Other],
+    jobs: &[Job],
+    press: impl Fn(Input) -> Input + Copy,
+) -> Option<Input> {
+    if !world.port.panamax() || worker.hands != Hands::Empty {
+        return None;
+    }
+    let t = &world.terminal;
+    let tuning = &world.tuning;
+    let ship = deep::underway(t)?;
+    let taken = |hands: Hands| world.workers().iter().any(|w| w.hands == hands);
+    match ship.phase {
+        TermPhase::Channel
+            if jobs.contains(&Job::Pilot)
+                && !taken(Hands::Pilot)
+                && !nearer(others, worker, Job::Pilot, PILOT_STATION) =>
+        {
+            Some(arrive(worker.pos, PILOT_STATION, tuning.pilot.mount_reach - 3.0, press))
+        }
+        TermPhase::Turning
+            if jobs.contains(&Job::Tug)
+                && !taken(Hands::Tug)
+                && t.tug.pos.distance(TUG_HOME) <= tuning.tug.home_reach
+                && !nearer(others, worker, Job::Tug, TUG_STAIR) =>
+        {
+            Some(arrive(worker.pos, TUG_STAIR, tuning.tug.mount_reach - 3.0, press))
+        }
+        _ => None,
+    }
+}
+
+/// The pilot's orders: way on along the channel, easing to a stop on the
+/// turning mark, the bow held on the channel's middle and turned a little
+/// into the tide.
+fn pilot_work(world: &World) -> Input {
+    let Some(ship) = world.terminal.feeders.iter().find(|f| f.phase == TermPhase::Channel) else {
+        return Input::NONE;
+    };
+    let p = &world.tuning.pilot;
+    let (along, _) = ship.axes();
+    let fore = ship.vel.dot(-along);
+    let to_go = ship.pos.x - TURN.x;
+    let want = (to_go * 0.12).clamp(-4.0, p.top * 0.8);
+    let left = fore < want - 0.5;
+    let right = fore > want + 0.5;
+    // The line to hold: the channel's middle, easing to the mark's in the basin.
+    let mid = (NORTH_BANK + SOUTH_BANK) / 2.0;
+    let blend = ((ship.pos.x - CHANNEL_X0) / 100.0).clamp(0.0, 1.0);
+    let line = TURN.y + (mid - TURN.y) * blend;
+    let aim = vec2(ship.pos.x - 60.0, line + (line - ship.pos.y) * 1.5);
+    let d = (aim - ship.pos).normalized();
+    let mut want_heading = trig::atan2(-d.y, -d.x);
+    // Lean into the tide: it sets the ship north as fast as `current`.
+    let set = deep::current(ship.pos.x, &world.tuning);
+    want_heading -= trig::atan((set / fore.abs().max(10.0)).clamp(-0.12, 0.12));
+    let want_heading = want_heading.clamp(-0.08, 0.08);
+    let error = want_heading - ship.heading;
+    Input { left, right, up: error > 0.01, down: error < -0.01, ..Input::NONE }
+}
+
+/// The tug skipper's next move: round the ship's nearer end to its seaward
+/// side, then push at its high end until it lies flat, then amidships,
+/// easing off as it nears the fenders. With no ship to push the tug goes
+/// home, and you climb off, `leave`.
+fn tug_work(world: &World, prev_a: bool, leave: bool) -> Input {
+    let t = &world.terminal;
+    let tuning = &world.tuning;
+    let tug = &t.tug;
+    let Some(ship) = t.feeders.iter().find(|f| f.phase == TermPhase::Turning) else {
+        if tug.pos.distance(TUG_HOME) <= 2.0 && tug.speed() <= 1.0 {
+            return if leave && !prev_a { Input { b: true, ..Input::NONE } } else { Input::NONE };
+        }
+        return steer_body(tug.pos, tug.vel, TUG_HOME, 24.0);
+    };
+    let h = ship.class.half();
+    let r = tuning.tug.radius;
+    let (along, across) = ship.axes();
+    let off = tug.pos - ship.pos;
+    let (s_tug, d_tug) = (off.dot(along), off.dot(across));
+    let seaward = d_tug < -(h.y + r - 1.5);
+    let s = if ship.heading.abs() > 0.03 {
+        -ship.heading.signum() * 0.75 * h.x
+    } else {
+        (-ship.heading * 20.0).clamp(-0.3, 0.3) * h.x
+    };
+    if !seaward {
+        let end = if s_tug < 0.0 { -1.0 } else { 1.0 };
+        let target = if s_tug.abs() < h.x + 10.0 {
+            ship.at(vec2(end * (h.x + 14.0), d_tug))
+        } else {
+            ship.at(vec2(end * (h.x + 14.0), -(h.y + 10.0)))
+        };
+        return steer_body(tug.pos, tug.vel, target, 30.0);
+    }
+    let contact = ship.at(vec2(s, -(h.y + r + 0.5)));
+    let mut input = steer_body(tug.pos, tug.vel, contact, 30.0);
+    if tug.pos.distance(contact) <= 4.0 {
+        let to_go = ship.class.berth().y - ship.pos.y;
+        let limit = (to_go * 0.25).clamp(1.0, 8.0);
+        let closing = ship.vel.dot(across);
+        input.up = false;
+        input.down = closing < limit;
+    }
+    input
+}
+
 /// The container berth's jobs, walking: climb the crane while there are
 /// boxes to bring ashore and room in the lane for them, get on the tractor
 /// while there are boxes in the lane.
@@ -327,7 +450,12 @@ fn crane_work(world: &World, prev_a: bool, leave: bool) -> Input {
     let target = match t.on_spreader() {
         Some(_) => {
             let tr = &t.tractor;
-            let waiting = t.on_trailer().is_none()
+            // A tractor parked with nobody on it, or past the crane's
+            // rails, is not waiting for this box.
+            let driven = world.workers().iter().any(|w| w.hands == Hands::Tractor);
+            let waiting = driven
+                && t.on_trailer().is_none()
+                && tr.pos.x <= CRANE_MAX + 2.0
                 && (tr.pos.y - LANE_Y).abs() <= 2.0
                 && (tr.pos.x - c.x).abs() <= 30.0
                 && tr.speed() <= 1.0;
@@ -338,7 +466,7 @@ fn crane_work(world: &World, prev_a: bool, leave: bool) -> Input {
             }
         }
         None => t.alongside().and_then(|f| {
-            (0..BAYS.len())
+            (0..f.bays.len())
                 .filter(|&k| !f.bays[k].is_empty())
                 .min_by(|&a, &b| (f.bay_x(a) - c.x).abs().total_cmp(&(f.bay_x(b) - c.x).abs()))
                 .map(|k| vec2(f.bay_x(k), BAY_Y))

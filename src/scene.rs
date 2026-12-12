@@ -8,7 +8,7 @@ use crate::boat::{Boat, LineState, Phase};
 use crate::layout::{BINS, BOLLARDS, FUEL_POINT, FUEL_SPOT, HANDOFF, PUMP, QUAY_BOTTOM, QUAY_EDGE, SHED, TIDE_BOARD};
 use crate::stores::Item;
 use crate::worker::{Hands, Worker};
-use crate::{World, quay_scene, seconds, terminal_scene};
+use crate::{World, deep_scene, quay_scene, seconds, terminal_scene};
 
 /// The palette's colors that code draws with, by their keys in palette.txt.
 pub mod pal {
@@ -46,6 +46,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
     if berth {
         terminal_scene::ground(world, d);
+        if world.port.panamax() {
+            deep_scene::ground(world, d);
+            deep_scene::berth_mark(world, d);
+        }
         terminal_scene::feeders(world, d);
         terminal_scene::boxes(world, d);
     }
@@ -82,6 +86,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
     if berth {
         terminal_scene::tractor(world, d);
+    }
+    if world.port.panamax() {
+        deep_scene::tug(world, d);
     }
     worker(world, d);
     if berth {
@@ -310,7 +317,7 @@ fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut 
     if w.hands == Hands::Crane {
         return;
     }
-    if matches!(w.hands, Hands::Forklift | Hands::Tractor) {
+    if matches!(w.hands, Hands::Forklift | Hands::Tractor | Hands::Tug) {
         d.sprite(sprite, w.pos - vec2(0.0, 6.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
         return;
     }

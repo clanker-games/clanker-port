@@ -6,11 +6,11 @@ use engine::prelude::*;
 
 use crate::World;
 use crate::layout::terminal::{
-    BAY_Y, BAYS, CRANE_MAX, CRANE_MIN, GROUND, LANE_Y, ROWS, SLOT_PITCH, SLOT_X0, SLOTS, TROLLEY_MIN, slot,
+    BAY_Y, CRANE_MAX, CRANE_MIN, GROUND, LANE_Y, ROWS, SLOT_PITCH, SLOT_X0, SLOTS, TROLLEY_MIN, slot,
 };
 use crate::layout::{PORT_W, QUAY_BOTTOM, QUAY_EDGE, TERMINAL_W};
 use crate::scene::pal;
-use crate::terminal::{self, Feeder, Phase, ROW_NAMES, Spot};
+use crate::terminal::{Class, self, Feeder, Phase, ROW_NAMES, Spot};
 
 /// Where the crane's cab rides on its boom, and where its driver sits.
 pub const CAB_Y: f32 = 94.0;
@@ -72,33 +72,48 @@ pub fn feeders(world: &World, d: &mut DrawList) {
 }
 
 fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
-    let p = f.pos;
-    d.rect(Rect::new(p.x - 100.0, p.y - 10.0, 206.0, 24.0), pal::INK).blend(Blend::Darker);
-    d.polygon(
-        &[p + vec2(-110.0, -12.0), p + vec2(98.0, -12.0), p + vec2(108.0, 0.0), p + vec2(96.0, 13.0), p + vec2(-104.0, 13.0)],
-        pal::NIGHT,
-    )
-    .tag("feeder", f.id);
-    d.rect(Rect::new(p.x - 104.0, p.y + 9.0, 200.0, 3.0), pal::RED).tag("feeder", f.id);
-    d.rect(Rect::new(p.x - 108.0, p.y - 13.0, 204.0, 2.0), pal::HULL_LIT).tag("feeder", f.id);
-    // The bridge aft, at the left: feeders berth bow out.
-    d.rect(Rect::new(p.x - 104.0, p.y - 30.0, 18.0, 20.0), pal::HULL_LIT).tag("feeder", f.id);
-    d.rect(Rect::new(p.x - 102.0, p.y - 27.0, 14.0, 3.0), pal::NIGHT).tag("feeder", f.id);
-    d.rect(Rect::new(p.x - 98.0, p.y - 37.0, 6.0, 7.0), pal::RED).tag("feeder", f.id);
+    let h = f.class.half();
+    // Its outline, bow at +x for a feeder (berthed bow out) and at -x for a
+    // Panamax (in bow first), in its own frame.
+    let sign = if f.class == Class::Panamax { -1.0 } else { 1.0 };
+    let shape = [
+        vec2(-h.x, -h.y + 1.0),
+        vec2(h.x - 12.0, -h.y + 1.0),
+        vec2(h.x, 0.0),
+        vec2(h.x - 12.0, h.y),
+        vec2(-h.x + 6.0, h.y),
+    ];
+    let hull: Vec<Vec2> = shape.iter().map(|v| f.at(vec2(v.x * sign, v.y))).collect();
+    let shadow: Vec<Vec2> = hull.iter().map(|v| *v + vec2(2.0, 3.0)).collect();
+    d.polygon(&shadow, pal::INK).blend(Blend::Darker);
+    d.polygon(&hull, pal::NIGHT).tag("feeder", f.id);
+    let strip = |a: Vec2, b: Vec2, color, d: &mut DrawList| {
+        d.line(f.at(vec2(a.x * sign, a.y)), f.at(vec2(b.x * sign, b.y)), color).tag("feeder", f.id);
+    };
+    strip(vec2(-h.x + 6.0, h.y - 2.0), vec2(h.x - 14.0, h.y - 2.0), pal::RED, d);
+    strip(vec2(-h.x + 6.0, h.y - 3.0), vec2(h.x - 14.0, h.y - 3.0), pal::RED, d);
+    strip(vec2(-h.x + 2.0, -h.y + 1.0), vec2(h.x - 12.0, -h.y + 1.0), pal::HULL_LIT, d);
+    // The bridge aft, raised: drawn up the screen from the deck.
+    let aft = f.at(vec2(-(h.x - 12.0) * sign, -h.y + 2.0));
+    d.rect(Rect::new(aft.x - 9.0, aft.y - 18.0, 18.0, 20.0), pal::HULL_LIT).tag("bridge", f.id);
+    d.rect(Rect::new(aft.x - 7.0, aft.y - 15.0, 14.0, 3.0), pal::NIGHT).tag("bridge", f.id);
+    d.rect(Rect::new(aft.x - 3.0, aft.y - 25.0, 6.0, 7.0), pal::RED).tag("bridge", f.id);
     // Each bay's hatch, and its boxes stacked on it, the top one last.
-    for (k, bx) in BAYS.iter().enumerate() {
-        let x = p.x + bx;
-        d.rect_outline(Rect::centered(vec2(x, p.y), 24.0, 20.0), pal::IRON_DARK).tag("bay", k as u32);
+    let lift = BAY_Y - crate::layout::terminal::BERTH.y - 2.0;
+    for k in 0..f.bays.len() {
+        let mid = f.at(vec2(f.bay_off(k), 0.0));
+        d.rect_outline(Rect::centered(mid, 24.0, 20.0), pal::IRON_DARK).tag("bay", k as u32);
         for (n, row) in f.bays[k].iter().enumerate() {
-            let at = vec2(x, BAY_Y - 2.0 + p.y - crate::layout::terminal::BERTH.y - n as f32 * 3.0);
+            let at = mid + vec2(0.0, lift - n as f32 * 3.0);
             container(at, usize::from(*row), false, f.id * 16 + k as u32, d);
         }
     }
-    if matches!(f.phase, Phase::Arriving | Phase::Departing) {
+    if matches!(f.phase, Phase::Arriving | Phase::Departing) || f.vel.length() > 2.0 {
         let wiggle = (world.frame / 6 % 2) as f32;
-        let stern = p + vec2(-110.0, 0.0);
-        d.line(stern + vec2(-2.0, -4.0 - wiggle), stern + vec2(-12.0, -6.0), pal::FOAM);
-        d.line(stern + vec2(-2.0, 4.0 + wiggle), stern + vec2(-12.0, 6.0), pal::FOAM);
+        let stern = f.at(vec2(-h.x * sign, 0.0));
+        let back = -sign * 10.0;
+        d.line(stern + vec2(-2.0 * sign, -4.0 - wiggle), stern + vec2(back, -6.0), pal::FOAM);
+        d.line(stern + vec2(-2.0 * sign, 4.0 + wiggle), stern + vec2(back, 6.0), pal::FOAM);
     }
 }
 

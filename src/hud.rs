@@ -34,7 +34,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         return;
     }
     if on_terminal(world) {
-        if let Some(f) = world.terminal.alongside() {
+        if let Some(f) = world.terminal.alongside().or_else(|| crate::deep::underway(&world.terminal)) {
             feeder_bar(f, d);
         }
     } else if on_quay(world) {
@@ -48,6 +48,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     gauges(world, d);
     quay_gauges(world, d);
     tractor_gauge(world, d);
+    pilot_gauge(world, d);
     d.camera(Vec2::ZERO);
     if let Some(toast) = &world.toast {
         let w = 8.0 * toast.text.len() as f32 + 8.0;
@@ -94,7 +95,7 @@ fn top_bar(world: &World, d: &mut DrawList) {
 /// You are at the container berth, or working its crane or tractor.
 pub fn on_terminal(world: &World) -> bool {
     let w = &world.worker;
-    world.port.terminal_open() && (w.pos.x > QUAY_END - 10.0 || matches!(w.hands, Hands::Crane | Hands::Tractor))
+    world.port.terminal_open() && (w.pos.x > QUAY_END - 10.0 || matches!(w.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug))
 }
 
 /// The feeder alongside: its name and the boxes still aboard.
@@ -102,7 +103,11 @@ fn feeder_bar(f: &Feeder, d: &mut DrawList) {
     d.rect(Rect::new(0.0, 11.0, W, 10.0), pal::NIGHT).tag("hud", 5);
     d.text(vec2(4.0, 12.0), &f.name, pal::HULL_LIT).tag("hud", 5);
     let at = 4.0 + 8.0 * (f.name.len() as f32 + 1.0);
-    let left = format!("BOXES {}", f.left());
+    let left = match f.phase {
+        FeederPhase::Channel => "PILOT".to_string(),
+        FeederPhase::Turning => "TUG".to_string(),
+        _ => format!("BOXES {}", f.left()),
+    };
     let color = if f.left() == 0 { pal::GREEN } else { pal::YARD_LIT };
     d.text(vec2(at, 12.0), &left, color).tag("hud", 5);
 }
@@ -119,6 +124,83 @@ fn tractor_gauge(world: &World, d: &mut DrawList) {
     let share = (tr.speed() / t.top).clamp(0.0, 1.0);
     let color = if tr.speed() <= t.slow { pal::GREEN } else { pal::RED };
     d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
+}
+
+/// The ship's way under its pilot, green when slow enough to stop on the
+/// mark.
+fn pilot_gauge(world: &World, d: &mut DrawList) {
+    if !world.workers().iter().any(|w| w.hands == Hands::Pilot) {
+        return;
+    }
+    let Some(ship) = crate::deep::underway(&world.terminal) else {
+        return;
+    };
+    let p = &world.tuning.pilot;
+    let at = ship.bridge() + vec2(-10.0, -34.0);
+    d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 9);
+    let speed = ship.vel.length();
+    let share = (speed / p.top).clamp(0.0, 1.0);
+    let color = if speed <= p.slow { pal::GREEN } else { pal::RED };
+    d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
+}
+
+/// The next thing to do bringing a Panamax in, if anything.
+fn deep_hint(world: &World) -> Option<String> {
+    use crate::layout::deep::{PILOT_STATION, TUG_HOME, TUG_STAIR, TURN};
+    let w = &world.worker;
+    let t = &world.terminal;
+    let tuning = &world.tuning;
+    let ship = crate::deep::underway(t);
+    match w.hands {
+        Hands::Pilot => {
+            let ship = ship?;
+            if ship.pos.distance(TURN) > 60.0 {
+                return Some("Left ahead, right astern, up/down helm".to_string());
+            }
+            if ship.vel.length() > tuning.pilot.slow {
+                return Some("Slow down. Right is astern.".to_string());
+            }
+            Some("Stop between the yellow buoys.".to_string())
+        }
+        Hands::Tug => {
+            let Some(ship) = ship.filter(|s| s.phase == FeederPhase::Turning) else {
+                if t.tug.pos.distance(TUG_HOME) <= tuning.tug.home_reach {
+                    return Some("X: climb off at the stair.".to_string());
+                }
+                return Some("Back to the stair, by the crane.".to_string());
+            };
+            let near = ship.class.berth().y - ship.pos.y < 12.0;
+            if near && ship.vel.y > tuning.tug.fender_ok * 0.7 {
+                return Some("Easy! Let it slow near the quay.".to_string());
+            }
+            if ship.heading.abs() > 0.03 {
+                return Some("Push the high end to turn it flat.".to_string());
+            }
+            Some("Push the ship flat to the fenders.".to_string())
+        }
+        Hands::Empty => {
+            let home = t.tug.pos.distance(TUG_HOME) <= tuning.tug.home_reach;
+            if home && world.port.panamax() && w.near(TUG_STAIR, tuning.tug.mount_reach) {
+                return Some("Z: take the tug.".to_string());
+            }
+            let ship = ship?;
+            match ship.phase {
+                FeederPhase::Channel => {
+                    if w.near(PILOT_STATION, tuning.pilot.mount_reach) {
+                        return Some("Z: board as its pilot.".to_string());
+                    }
+                    Some("A Panamax waits. Go to the pilot post.".to_string())
+                }
+                _ => {
+                    if w.near(TUG_STAIR, tuning.tug.mount_reach) {
+                        return Some("Z: take the tug.".to_string());
+                    }
+                    Some("The Panamax waits for the tug.".to_string())
+                }
+            }
+        }
+        _ => None,
+    }
 }
 
 /// The next thing to do at the container berth.
@@ -157,6 +239,7 @@ fn terminal_hint(world: &World) -> String {
             }
             "No boxes aboard. X: climb down.".to_string()
         }
+        Hands::Pilot | Hands::Tug => "Back to the quay.".to_string(),
         Hands::Tractor => {
             let tr = &t.tractor;
             let slow = tr.speed() <= tuning.tractor.slow;
@@ -331,7 +414,9 @@ fn summary(world: &World, d: &mut DrawList) {
     let edge = panel.right() - 12.0;
     let mut y = panel.y + 8.0;
     d.text(vec2(x, y), format!("END OF DAY {}", world.day.number), pal::YELLOW).tag("hud", 6);
-    y += 14.0;
+    // Nine jobs, with the deep basin, leave less room under the title.
+    let nine = world.port.jobs().len() > 7;
+    y += if nine { 11.0 } else { 14.0 };
     // With the container berth there are seven jobs to list, so the day's
     // figures fold into fewer rows.
     let big = world.port.terminal_open();
@@ -394,8 +479,12 @@ fn mastery_list(world: &World, x: f32, edge: f32, mut y: f32, d: &mut DrawList) 
     let s = &world.day.stats;
     d.text(vec2(x, y), "MASTERY", pal::YELLOW).tag("hud", 6);
     d.text(vec2(edge - 8.0 * 5.0, y), "HIRED", pal::YELLOW).tag("hud", 6);
-    y += if world.port.quay_open() { 11.0 } else { 12.0 };
     let jobs = world.port.jobs();
+    y += match jobs.len() {
+        0..=3 => 12.0,
+        4..=7 => 11.0,
+        _ => 10.0,
+    };
     let step = match jobs.len() {
         0..=3 => 10.0,
         4..=5 => 9.0,
@@ -434,6 +523,9 @@ pub fn hint(world: &World) -> String {
         return "Z: next day. Enter: the port board.".to_string();
     }
     if on_terminal(world) {
+        if let Some(hint) = deep_hint(world) {
+            return hint;
+        }
         return terminal_hint(world);
     }
     if on_quay(world) {
@@ -487,7 +579,7 @@ pub fn hint(world: &World) -> String {
             }
             return format!("Take the {name} to the crew.");
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug => {}
     }
     for (i, line) in boat.lines.iter().enumerate() {
         match line.state {

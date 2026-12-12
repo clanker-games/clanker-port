@@ -18,13 +18,14 @@ use crate::forklift::{Pallet, Spot};
 use crate::layout::{BERTHS, LOCKS};
 use crate::port::Build;
 use crate::quay::{Coaster, Lock, Phase as Phase2, Quay};
+use crate::layout::deep::{MOUTH, PILOT_STATION, TURN};
 use crate::layout::terminal::LANE_Y;
 use crate::stores::Item;
-use crate::terminal::{Boxed, Feeder, Phase as FeederPhase, Spot as BoxSpot, Terminal};
+use crate::terminal::{Boxed, Class, Feeder, Phase as FeederPhase, Spot as BoxSpot, Terminal};
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 22] = [
+pub const NAMES: [&str; 26] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -47,6 +48,10 @@ pub const NAMES: [&str; 22] = [
     "feeder",
     "crane_load",
     "berth_crew",
+    "basin",
+    "channel",
+    "turning",
+    "deep_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -240,6 +245,48 @@ pub fn build(world: &mut World, name: &str) {
         "berth_crew" => {
             open_berth(world);
             world.day.schedule = day::plan(&mut world.rng, &world.tuning);
+            for job in Job::TERMINAL {
+                world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
+                world.crew.push(crew::candidate(job, 1, &world.tuning));
+            }
+            world.hires = crew::turn_out(&world.crew, world.day.number);
+        }
+        // The morning the basin opens, dredged to 12 m: a Panamax due in a
+        // few seconds, nothing else. You stand at the pilot's post.
+        "basin" => {
+            open_basin(world);
+            world.quay.due.clear();
+            world.terminal.due.clear();
+            world.terminal.big_due = vec![world.day.clock + seconds(3.0)];
+            world.worker.pos = PILOT_STATION + vec2(-6.0, 2.0);
+        }
+        // A Panamax at the channel's mouth, you on its bridge as pilot.
+        "channel" => {
+            open_basin(world);
+            world.quay.due.clear();
+            world.terminal.due.clear();
+            let ship = panamax(world, MOUTH, FeederPhase::Channel);
+            world.worker.hands = Hands::Pilot;
+            world.worker.pos = ship.bridge();
+            world.terminal.feeders.push(ship);
+        }
+        // A Panamax stopped off its berth at an angle, waiting for the tug;
+        // you at the tug's wheel, at its mooring.
+        "turning" => {
+            open_basin(world);
+            world.quay.due.clear();
+            world.terminal.due.clear();
+            let mut ship = panamax(world, TURN, FeederPhase::Turning);
+            ship.heading = 0.15;
+            world.terminal.feeders.push(ship);
+            world.worker.hands = Hands::Tug;
+            world.worker.pos = world.terminal.tug.pos;
+        }
+        // A whole day with the deep basin, a hand at every job, a Panamax due.
+        "deep_crew" => {
+            open_basin(world);
+            world.day.schedule = day::plan(&mut world.rng, &world.tuning);
+            world.terminal.big_due = vec![seconds(world.tuning.panamax.first_at * world.tuning.day.seconds)];
             for job in Job::ALL {
                 world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
                 world.crew.push(crew::candidate(job, 1, &world.tuning));
@@ -264,6 +311,10 @@ pub fn build(world: &mut World, name: &str) {
             | "feeder"
             | "crane_load"
             | "berth_crew"
+            | "basin"
+            | "channel"
+            | "turning"
+            | "deep_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }
@@ -284,19 +335,28 @@ pub fn open_berth(world: &mut World) {
     world.terminal = Terminal::for_day(world.day.number, &world.port, &world.tuning);
 }
 
+/// Everything built, the basin dredged to 12 m too.
+pub fn open_basin(world: &mut World) {
+    world.port.basin = Build::Done;
+    open_berth(world);
+}
+
+/// A Panamax at `at`, two boxes in each of its eight bays.
+pub fn panamax(world: &mut World, at: Vec2, phase: FeederPhase) -> Feeder {
+    let id = world.ids.next_id();
+    let bays = (0..8).map(|k| vec![(k % 2) as u8, ((k / 2) % 2) as u8]).collect();
+    let name = crate::terminal::BIG_NAMES[0].to_string();
+    Feeder::new(id, name, Class::Panamax, at, phase, bays)
+}
+
 /// A feeder alongside the container berth, two boxes in each bay.
 fn feeder_alongside(world: &mut World) -> Feeder {
     let id = world.ids.next_id();
-    let bays: [Vec<u8>; 6] = [vec![0, 1], vec![1, 0], vec![0, 0], vec![1, 1], vec![0, 1], vec![1, 0]];
-    Feeder {
-        id,
-        name: crate::terminal::NAMES[0].to_string(),
-        pos: crate::layout::terminal::BERTH,
-        phase: FeederPhase::Alongside,
-        bays,
-        cargo: 12,
-        berthed_at: world.day.clock,
-    }
+    let bays = vec![vec![0, 1], vec![1, 0], vec![0, 0], vec![1, 1], vec![0, 1], vec![1, 0]];
+    let name = crate::terminal::NAMES[0].to_string();
+    let mut f = Feeder::new(id, name, Class::Feeder, crate::layout::terminal::BERTH, FeederPhase::Alongside, bays);
+    f.berthed_at = world.day.clock;
+    f
 }
 
 /// A coaster at the quay's berth.

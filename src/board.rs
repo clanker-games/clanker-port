@@ -231,12 +231,15 @@ fn ships(world: &World) -> Vec<Row> {
             FeederPhase::Arriving => ("Coming in".to_string(), pal::HULL_LIT, "On its way alongside.".to_string()),
             FeederPhase::Alongside => ("Alongside".to_string(), pal::GREEN, format!("{} boxes aboard.", f.left())),
             FeederPhase::Departing => ("Leaving".to_string(), pal::HULL_LIT, "It paid as it left.".to_string()),
+            FeederPhase::Channel => ("Pilot".to_string(), pal::YELLOW, "It waits for a pilot to bring it in.".to_string()),
+            FeederPhase::Turning => ("Tug".to_string(), pal::YELLOW, "It waits for the tug, off its berth.".to_string()),
         };
-        out.push(Row { cells: row("Feeder", &f.name, state, tone), label: String::new(), act: None, detail });
+        out.push(Row { cells: row(f.class.name(), &f.name, state, tone), label: String::new(), act: None, detail });
     }
     let mut due: Vec<(u32, &str)> = world.day.schedule.iter().map(|at| (*at, "Boat")).collect();
     due.extend(world.quay.due.iter().map(|at| (*at, "Coaster")));
     due.extend(world.terminal.due.iter().map(|at| (*at, "Feeder")));
+    due.extend(world.terminal.big_due.iter().map(|at| (*at, "Panamax")));
     due.sort();
     for (at, kind) in due {
         let time = day::time_at(at, tuning);

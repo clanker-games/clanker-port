@@ -19,10 +19,13 @@ pub enum Project {
     Berth,
     /// The container berth dredged to 9 m, deep enough for a feeder.
     Deep,
+    /// The basin and a channel in from the sea dredged to 12 m, for a
+    /// Panamax, with a pilot station and a tug.
+    Basin,
 }
 
 impl Project {
-    pub const ALL: [Project; 4] = [Project::Quay, Project::Dredge, Project::Berth, Project::Deep];
+    pub const ALL: [Project; 5] = [Project::Quay, Project::Dredge, Project::Berth, Project::Deep, Project::Basin];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -30,6 +33,7 @@ impl Project {
             Project::Dredge => "Dredge to 5 m",
             Project::Berth => "Box berth",
             Project::Deep => "Dredge to 9 m",
+            Project::Basin => "Dredge to 12 m",
         }
     }
 
@@ -39,6 +43,7 @@ impl Project {
             Project::Dredge => tuning.build.dredge_cost,
             Project::Berth => tuning.build.berth_cost,
             Project::Deep => tuning.build.deep_cost,
+            Project::Basin => tuning.build.basin_cost,
         }
     }
 
@@ -49,6 +54,7 @@ impl Project {
             Project::Dredge => "Coasters can come alongside.",
             Project::Berth => "A crane, a lane, a yard, a tractor.",
             Project::Deep => "Feeders can come alongside.",
+            Project::Basin => "A channel, a tug: Panamaxes.",
         }
     }
 
@@ -58,6 +64,7 @@ impl Project {
             Project::Dredge => tuning.build.dredge_days,
             Project::Berth => tuning.build.berth_days,
             Project::Deep => tuning.build.deep_days,
+            Project::Basin => tuning.build.basin_days,
         }
     }
 }
@@ -83,6 +90,9 @@ pub struct Port {
     pub berth: Build,
     #[serde(default)]
     pub deep: Build,
+    /// The basin and channel dredged to 12 m.
+    #[serde(default)]
+    pub basin: Build,
 }
 
 impl Port {
@@ -92,6 +102,7 @@ impl Port {
             Project::Dredge => self.dredge,
             Project::Berth => self.berth,
             Project::Deep => self.deep,
+            Project::Basin => self.basin,
         }
     }
 
@@ -101,6 +112,7 @@ impl Port {
             Project::Dredge => &mut self.dredge,
             Project::Berth => &mut self.berth,
             Project::Deep => &mut self.deep,
+            Project::Basin => &mut self.basin,
         }
     }
 
@@ -124,12 +136,20 @@ impl Port {
         self.berth == Build::Done && self.deep == Build::Done
     }
 
+    /// Panamaxes come: the basin is dredged, beside a working box berth. The
+    /// channel, the tug and the pilot's station open with it.
+    pub fn panamax(&self) -> bool {
+        self.feeders() && self.basin == Build::Done
+    }
+
     /// The jobs there are now: the pier's, the quay's once it is open, and
     /// the container berth's once that is.
     pub fn jobs(&self) -> &'static [crate::mastery::Job] {
         use crate::mastery::Job;
-        if self.terminal_open() {
+        if self.panamax() {
             &Job::ALL
+        } else if self.terminal_open() {
+            &Job::TERMINAL
         } else if self.quay_open() {
             &Job::QUAY
         } else {
@@ -145,6 +165,7 @@ impl Port {
             Build::Not if project == Project::Dredge && self.quay == Build::Not => Some("Build the quay first."),
             Build::Not if project == Project::Berth && self.quay == Build::Not => Some("Build the quay first."),
             Build::Not if project == Project::Deep && self.berth == Build::Not => Some("Build the berth first."),
+            Build::Not if project == Project::Basin && self.deep == Build::Not => Some("Dredge to 9 m first."),
             Build::Not if money < project.cost(tuning) => Some("Not enough money."),
             Build::Not => None,
         }

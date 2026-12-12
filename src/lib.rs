@@ -27,6 +27,8 @@ pub mod quay_scene;
 pub mod scenarios;
 pub mod scene;
 pub mod stores;
+pub mod deep;
+pub mod deep_scene;
 pub mod terminal;
 pub mod terminal_scene;
 pub mod worker;
@@ -161,6 +163,8 @@ pub struct MasteryTuning {
     pub forklift: [u32; 3],
     pub crane: [u32; 3],
     pub tractor: [u32; 3],
+    pub pilot: [u32; 3],
+    pub tug: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -174,6 +178,8 @@ pub struct BuildTuning {
     pub berth_days: u32,
     pub deep_cost: i64,
     pub deep_days: u32,
+    pub basin_cost: i64,
+    pub basin_days: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -255,6 +261,50 @@ pub struct TractorTuning {
     pub truck_seconds: f32,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PanamaxTuning {
+    pub every: u32,
+    pub first_at: f32,
+    pub jitter: f32,
+    pub per_bay_min: u32,
+    pub per_bay_max: u32,
+    pub fee: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PilotTuning {
+    pub accel: f32,
+    pub drag: f32,
+    pub side_drag: f32,
+    pub top: f32,
+    pub turn: f32,
+    pub current: f32,
+    pub slow: f32,
+    pub reach: f32,
+    pub bank_cost: i64,
+    pub mount_reach: f32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TugTuning {
+    pub accel: f32,
+    pub drag: f32,
+    pub top: f32,
+    pub radius: f32,
+    pub push: f32,
+    pub turn: f32,
+    pub ship_drag: f32,
+    pub spin_drag: f32,
+    pub wind: f32,
+    pub fender_ok: f32,
+    pub hit_cost: i64,
+    pub mount_reach: f32,
+    pub home_reach: f32,
+}
+
 /// The numbers a person tunes while watching. `tuning.toml` is where they live.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -277,6 +327,9 @@ pub struct Tuning {
     pub feeder: FeederTuning,
     pub crane: CraneTuning,
     pub tractor: TractorTuning,
+    pub panamax: PanamaxTuning,
+    pub pilot: PilotTuning,
+    pub tug: TugTuning,
 }
 
 impl Default for Tuning {
@@ -359,6 +412,14 @@ pub enum Event {
     WrongRow { row: usize },
     /// The crane tried to pick a box with the spreader swinging.
     Swinging,
+    /// A Panamax is at the channel's mouth, waiting for a pilot.
+    PanamaxArriving { ship: u32 },
+    /// The ship's hull touched a bank of the channel or the basin.
+    BankTouched { ship: u32, cost: i64 },
+    /// The pilot stopped the ship off its berth, for the tug.
+    ShipTurned { ship: u32, clean: bool },
+    /// The ship came against the quay too fast.
+    QuayHit { ship: u32, cost: i64 },
 }
 
 /// What the game keeps between launches: the day to play next, the money and
@@ -495,7 +556,9 @@ impl World {
 
     /// How far the port runs to the right now.
     pub fn width(&self) -> f32 {
-        if self.port.terminal_open() {
+        if self.port.panamax() {
+            layout::deep::CHANNEL_W
+        } else if self.port.terminal_open() {
             layout::TERMINAL_W
         } else if self.port.quay_open() {
             layout::PORT_W
@@ -512,6 +575,7 @@ impl World {
         }
         let x = match self.worker.hands {
             Hands::Crane => self.terminal.crane.x,
+            Hands::Pilot => deep::underway(&self.terminal).map_or(self.worker.pos.x, |ship| ship.pos.x),
             _ => self.worker.pos.x,
         };
         (x - layout::SCREEN_W / 2.0).clamp(0.0, self.width() - layout::SCREEN_W)
@@ -576,6 +640,7 @@ impl World {
                 self.day.clock,
                 &mut self.ids,
                 &mut self.ledger,
+                &mut self.mastery,
                 &mut self.day.stats,
                 overtime,
                 &self.tuning,
@@ -658,6 +723,8 @@ impl World {
         let forklift_taken = self.workers().iter().any(|w| w.hands == Hands::Forklift);
         let crane_taken = self.workers().iter().any(|w| w.hands == Hands::Crane);
         let tractor_taken = self.workers().iter().any(|w| w.hands == Hands::Tractor);
+        let pilot_taken = self.workers().iter().any(|w| w.hands == Hands::Pilot);
+        let tug_taken = self.workers().iter().any(|w| w.hands == Hands::Tug);
         let walk = self.walk();
         let worker = match who {
             Who::You => &mut self.worker,
@@ -706,6 +773,14 @@ impl World {
             );
             return;
         }
+        if worker.hands == Hands::Pilot {
+            deep::steer(worker, &mut self.terminal, input, newly, &self.tuning, events);
+            return;
+        }
+        if worker.hands == Hands::Tug {
+            deep::tow(worker, &mut self.terminal, input, newly, &self.tuning, events);
+            return;
+        }
         worker::step(worker, berth.map(|i| &self.boats[i]), input, walk, &self.tuning);
         let mut used = false;
         if let Some(i) = berth {
@@ -735,7 +810,10 @@ impl World {
             }
         }
         if !used && self.port.terminal_open() {
-            terminal::mount(worker, &self.terminal, crane_taken, tractor_taken, newly.a, &self.tuning, events);
+            used = terminal::mount(worker, &self.terminal, crane_taken, tractor_taken, newly.a, &self.tuning, events);
+        }
+        if !used && self.port.panamax() {
+            deep::mount(worker, &self.terminal, pilot_taken, tug_taken, newly.a, &self.tuning, events);
         }
         if worker.hands == Hands::Nozzle {
             *holding = Some(input.a);
@@ -751,11 +829,20 @@ impl World {
             match worker.hands {
                 Hands::Nozzle => events.push(Event::NozzleHung),
                 Hands::Item { item } => events.push(Event::ItemReturned { item }),
-                Hands::Forklift | Hands::Crane | Hands::Tractor => events.push(Event::Dismounted),
+                Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug => {
+                    events.push(Event::Dismounted)
+                }
+                _ => {}
+            }
+            // The pilot and the skipper come ashore where they got on.
+            match worker.hands {
+                Hands::Pilot => worker.pos = layout::deep::PILOT_STATION,
+                Hands::Tug => worker.pos = layout::deep::TUG_STAIR,
                 _ => {}
             }
             worker.hands = Hands::Empty;
         }
+        self.terminal.tug = deep::Tug::default();
         // Boxes still in the lane at the end of overtime go back on a
         // later ship, unpaid.
         self.terminal.boxes.retain(|b| matches!(b.spot, terminal::Spot::Yard { .. }));
@@ -898,6 +985,10 @@ impl World {
                     Some(format!("That box goes in row {}.", terminal::ROW_NAMES[(*row).min(1)]))
                 }
                 Event::Swinging => Some("Steady the spreader first.".to_string()),
+                Event::PanamaxArriving { .. } => Some("A Panamax waits for its pilot.".to_string()),
+                Event::BankTouched { cost, .. } => Some(format!("Touched the bank! -${cost}")),
+                Event::ShipTurned { .. } => Some("Stopped. Over to the tug.".to_string()),
+                Event::QuayHit { cost, .. } => Some(format!("Hit the quay hard! -${cost}")),
                 _ => continue,
             };
         }
@@ -978,6 +1069,10 @@ impl Game for World {
         let walk = self.walk();
         let workers = self.workers();
         for (k, w) in workers.iter().enumerate() {
+            if w.hands == Hands::Pilot {
+                continue;
+            }
+            let walk = if w.hands == Hands::Tug { layout::deep::TUG_WATER } else { walk };
             if w.pos.x < walk.x - 0.01
                 || w.pos.x > walk.right() + 0.01
                 || w.pos.y < walk.y - 0.01
@@ -1048,7 +1143,7 @@ impl Game for World {
         {
             return Err("the forklift's driver is not on it".to_string());
         }
-        for hands in [Hands::Crane, Hands::Tractor] {
+        for hands in [Hands::Crane, Hands::Tractor, Hands::Pilot, Hands::Tug] {
             let n = workers.iter().filter(|w| w.hands == hands).count();
             if n > 1 {
                 return Err(format!("{n} workers drive the one {hands:?}"));
@@ -1084,6 +1179,9 @@ impl Game for World {
         }
         if !self.port.feeders() && !t.due.is_empty() {
             return Err("feeders are due at a berth that cannot take them".to_string());
+        }
+        if !self.port.panamax() && !t.big_due.is_empty() {
+            return Err("a Panamax is due at a port that cannot take it".to_string());
         }
         if !self.day.working() && !t.feeders.is_empty() {
             return Err("the day is over with a feeder still in sight".to_string());

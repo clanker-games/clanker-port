@@ -25,6 +25,9 @@ v0.3, dated today, and commits nothing. -->
 - Build a box berth past the quay, then dredge it to 9 m, and a feeder comes alongside each day.
 - Drive the quay crane: run it along the rails, move the spreader out over the bays, and wait for the swing to settle before you pick a box or set it down. A box set down swinging is damaged.
 - Set boxes on the lane, then tow them to their row (A or B) with the yard tractor. Each box in its row pays; the feeder pays its fee when it leaves.
+- Dredge the basin to 12 m and a Panamax comes every other day, waiting at anchor at the channel's mouth.
+- Board it at the pilot post and bring it up the buoyed channel: left ahead, right astern, up and down the helm. The tide sets it north; touching a bank costs money. Stop it between the yellow buoys.
+- Take the tug from its stair and push the Panamax flat and slow against the fenders: push near an end to turn it, amidships to move it. Then unload it as you would a feeder.
 
 ## Interface
 

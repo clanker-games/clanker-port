@@ -18,15 +18,19 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::day::{DayStats, Logged};
+use crate::deep::{self, Tug};
 use crate::economy::Ledger;
 use crate::layout::terminal::{
-    BAY_Y, BAYS, BERTH, CRANE_HOME, CRANE_MAX, CRANE_MIN, DRIVE, GROUND, LADDER, LANE_Y, OFFSHORE, SLOTS,
+    BAY_PITCH, BAY_Y, BERTH, CRANE_HOME, CRANE_MAX, CRANE_MIN, DRIVE, GROUND, LADDER, LANE_Y, OFFSHORE, SLOTS,
     TRACTOR_HOME, TROLLEY_MAX, TROLLEY_MIN, slot,
 };
 use crate::mastery::{Job, Mastery};
 use crate::port::Port;
 use crate::worker::{Hands, Worker};
 use crate::{Event, Ids, Tuning, seconds};
+
+/// Names painted on Panamaxes.
+pub const BIG_NAMES: [&str; 6] = ["Atlantic Star", "Cape Orient", "Morna Hale", "Pacific Lark", "Iris Wren", "Nord Atlas"];
 
 /// Names painted on feeders' bows.
 pub const NAMES: [&str; 8] =
@@ -40,6 +44,52 @@ pub enum Phase {
     Arriving,
     Alongside,
     Departing,
+    /// A Panamax in the channel or the basin, waiting for its pilot or
+    /// steered by them.
+    Channel,
+    /// A Panamax stopped off its berth, for the tug to push alongside.
+    Turning,
+}
+
+/// The kind of ship at the box berth.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Class {
+    #[default]
+    Feeder,
+    Panamax,
+}
+
+impl Class {
+    pub fn name(self) -> &'static str {
+        match self {
+            Class::Feeder => "Feeder",
+            Class::Panamax => "Panamax",
+        }
+    }
+
+    pub fn bays(self) -> usize {
+        match self {
+            Class::Feeder => 6,
+            Class::Panamax => 8,
+        }
+    }
+
+    /// Half its length and half its beam.
+    pub fn half(self) -> Vec2 {
+        match self {
+            Class::Feeder => vec2(110.0, 13.0),
+            Class::Panamax => vec2(140.0, 14.0),
+        }
+    }
+
+    /// Its middle once alongside.
+    pub fn berth(self) -> Vec2 {
+        match self {
+            Class::Feeder => BERTH,
+            Class::Panamax => crate::layout::deep::BERTH,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -49,13 +99,40 @@ pub struct Feeder {
     /// Its middle.
     pub pos: Vec2,
     pub phase: Phase,
-    /// The boxes still in each bay; each box's row is in `rows`, the top of
-    /// each bay last.
-    pub bays: [Vec<u8>; 6],
+    /// The boxes still in each bay, by the row each is for, the top of each
+    /// bay last.
+    pub bays: Vec<Vec<u8>>,
     /// How many boxes it brought.
     pub cargo: u32,
     /// The clock it came alongside.
     pub berthed_at: u32,
+    #[serde(default)]
+    pub class: Class,
+    /// A Panamax's way on the water: its heading (0 lies along the quay, bow
+    /// to the west), velocity and turn.
+    #[serde(default)]
+    pub heading: f32,
+    #[serde(default)]
+    pub vel: Vec2,
+    #[serde(default)]
+    pub spin: f32,
+    /// The pilot's orders this step: x ahead (negative) or astern, y the helm.
+    #[serde(default)]
+    pub helm: Vec2,
+    /// The tug's push this step, and its turn.
+    #[serde(default)]
+    pub push: Vec2,
+    #[serde(default)]
+    pub torque: f32,
+    /// Its hull is against a bank or the quay now; and whether it touched
+    /// one on the way in.
+    #[serde(default)]
+    pub contact: bool,
+    #[serde(default)]
+    pub touched: bool,
+    /// A pilot is on its bridge. Without one a Panamax lies at anchor.
+    #[serde(default)]
+    pub aboard: bool,
 }
 
 impl Feeder {
@@ -64,9 +141,60 @@ impl Feeder {
         self.bays.iter().map(|b| b.len() as u32).sum()
     }
 
+    /// The x of bay `bay` from its middle.
+    pub fn bay_off(&self, bay: usize) -> f32 {
+        (bay as f32 - (self.bays.len() as f32 - 1.0) / 2.0) * BAY_PITCH
+    }
+
     /// The x of bay `bay` now.
     pub fn bay_x(&self, bay: usize) -> f32 {
-        self.pos.x + BAYS[bay]
+        self.pos.x + self.bay_off(bay)
+    }
+
+    /// Along its length, and across it toward the quay.
+    pub fn axes(&self) -> (Vec2, Vec2) {
+        let (sin, cos) = trig::sin_cos(self.heading);
+        (vec2(cos, sin), vec2(-sin, cos))
+    }
+
+    /// A point `local` from its middle (x along, y across toward the quay).
+    pub fn at(&self, local: Vec2) -> Vec2 {
+        let (along, across) = self.axes();
+        self.pos + along * local.x + across * local.y
+    }
+
+    /// Where its bridge is, aft: on a feeder at the west end, on a Panamax,
+    /// which comes in bow first, at the east end.
+    pub fn bridge(&self) -> Vec2 {
+        let half = self.class.half();
+        match self.class {
+            Class::Feeder => self.at(vec2(-half.x + 10.0, 0.0)),
+            Class::Panamax => self.at(vec2(half.x - 16.0, 0.0)),
+        }
+    }
+
+    /// A ship with nothing yet aboard to say.
+    pub fn new(id: u32, name: String, class: Class, pos: Vec2, phase: Phase, bays: Vec<Vec<u8>>) -> Feeder {
+        let cargo = bays.iter().map(|b| b.len() as u32).sum();
+        Feeder {
+            id,
+            name,
+            pos,
+            phase,
+            bays,
+            cargo,
+            berthed_at: 0,
+            class,
+            heading: 0.0,
+            vel: Vec2::ZERO,
+            spin: 0.0,
+            helm: Vec2::ZERO,
+            push: Vec2::ZERO,
+            torque: 0.0,
+            contact: false,
+            touched: false,
+            aboard: false,
+        }
     }
 }
 
@@ -165,6 +293,11 @@ pub struct Terminal {
     pub crane: Crane,
     pub tractor: Tractor,
     pub rng: Rng,
+    /// The clocks at which Panamaxes are due today, once the basin is dredged.
+    #[serde(default)]
+    pub big_due: Vec<u32>,
+    #[serde(default)]
+    pub tug: Tug,
 }
 
 impl Default for Terminal {
@@ -176,6 +309,8 @@ impl Default for Terminal {
             crane: Crane::parked(),
             tractor: Tractor::parked(),
             rng: Rng::new(5),
+            big_due: Vec::new(),
+            tug: Tug::default(),
         }
     }
 }
@@ -184,8 +319,17 @@ impl Terminal {
     /// The berth on the morning of day `number`: feeders due once they can come.
     pub fn for_day(number: u32, port: &Port, tuning: &Tuning) -> Terminal {
         let mut rng = Rng::new(u64::from(number) * 7_368_787 + 23);
-        let due = if port.feeders() { plan(&mut rng, tuning) } else { Vec::new() };
-        Terminal { due, rng, ..Terminal::default() }
+        let p = &tuning.panamax;
+        let big_day = port.panamax() && number.is_multiple_of(p.every.max(1));
+        // On a Panamax's day it has the berth to itself.
+        let due = if port.feeders() && !big_day { plan(&mut rng, tuning) } else { Vec::new() };
+        let big_due = if big_day {
+            let at = p.first_at * tuning.day.seconds + rng.range_f32(-p.jitter, p.jitter);
+            vec![seconds(at.clamp(0.0, tuning.day.last_at * tuning.day.seconds))]
+        } else {
+            Vec::new()
+        };
+        Terminal { due, big_due, rng, ..Terminal::default() }
     }
 
     /// The feeder alongside, if any.
@@ -241,7 +385,7 @@ impl Terminal {
         if (at.y - BAY_Y).abs() > tuning.crane.hook {
             return None;
         }
-        (0..BAYS.len()).find(|&k| !feeder.bays[k].is_empty() && (feeder.bay_x(k) - at.x).abs() <= tuning.crane.reach)
+        (0..feeder.bays.len()).find(|&k| !feeder.bays[k].is_empty() && (feeder.bay_x(k) - at.x).abs() <= tuning.crane.reach)
     }
 }
 
@@ -260,22 +404,28 @@ pub fn plan(rng: &mut Rng, tuning: &Tuning) -> Vec<u32> {
     due
 }
 
-/// A step of the berth's day: feeders come and go, the crane's load swings,
-/// trucks take boxes from the yard.
+/// A step of the berth's day: ships come and go, a Panamax makes its way
+/// in, the crane's load swings, trucks take boxes from the yard.
 #[allow(clippy::too_many_arguments)]
 pub fn step(
     terminal: &mut Terminal,
     clock: u32,
     ids: &mut Ids,
     ledger: &mut Ledger,
+    mastery: &mut Mastery,
     stats: &mut DayStats,
     overtime: bool,
     tuning: &Tuning,
     events: &mut Vec<Event>,
 ) {
-    if terminal.due.first().is_some_and(|&at| clock >= at) && terminal.feeders.is_empty() {
-        terminal.due.remove(0);
-        arrive(terminal, ids, tuning, events);
+    if terminal.feeders.is_empty() {
+        if terminal.due.first().is_some_and(|&at| clock >= at) {
+            terminal.due.remove(0);
+            arrive(terminal, ids, Class::Feeder, tuning, events);
+        } else if terminal.big_due.first().is_some_and(|&at| clock >= at) {
+            terminal.big_due.remove(0);
+            arrive(terminal, ids, Class::Panamax, tuning, events);
+        }
     }
     let speed = tuning.feeder.speed * DT;
     for feeder in terminal.feeders.iter_mut() {
@@ -288,24 +438,57 @@ pub fn step(
                     events.push(Event::FeederBerthed { feeder: feeder.id });
                 }
             }
+            Phase::Channel | Phase::Turning => {
+                if overtime {
+                    leave(feeder, ledger, stats, tuning, events);
+                } else {
+                    deep::sail(feeder, clock, ledger, mastery, stats, tuning, events);
+                }
+            }
             Phase::Alongside => {
                 let busy = terminal.boxes.iter().any(|b| b.spot == Spot::Spreader);
                 if (feeder.left() == 0 || overtime) && !busy {
-                    feeder.phase = Phase::Departing;
-                    let done = feeder.cargo - feeder.left();
-                    let fee = tuning.feeder.fee * i64::from(done) / i64::from(feeder.cargo.max(1));
-                    ledger.money += fee;
-                    stats.earned += fee;
-                    stats.log.push(Logged { name: feeder.name.clone(), coaster: false, feeder: true, paid: Some(fee) });
-                    events.push(Event::FeederLeaving { feeder: feeder.id, paid: fee });
+                    leave(feeder, ledger, stats, tuning, events);
                 }
             }
-            Phase::Departing => feeder.pos = toward(feeder.pos, OFFSHORE, speed),
+            Phase::Departing => {
+                feeder.heading *= 0.98;
+                feeder.pos = toward(feeder.pos, away(feeder.class), speed);
+            }
         }
     }
-    terminal.feeders.retain(|f| !(f.phase == Phase::Departing && f.pos == OFFSHORE));
+    terminal.feeders.retain(|f| !(f.phase == Phase::Departing && f.pos == away(f.class)));
     swing(&mut terminal.crane, tuning);
     trucks(&mut terminal.boxes, events);
+}
+
+/// Where a ship goes when it leaves.
+fn away(class: Class) -> Vec2 {
+    match class {
+        Class::Feeder => OFFSHORE,
+        Class::Panamax => crate::layout::deep::MOUTH,
+    }
+}
+
+/// The ship casts off, paying its fee for the share of its boxes taken off;
+/// a Panamax never brought alongside pays nothing.
+fn leave(feeder: &mut Feeder, ledger: &mut Ledger, stats: &mut DayStats, tuning: &Tuning, events: &mut Vec<Event>) {
+    let was_in = matches!(feeder.phase, Phase::Alongside);
+    feeder.phase = Phase::Departing;
+    let done = feeder.cargo - feeder.left();
+    let full = match feeder.class {
+        Class::Feeder => tuning.feeder.fee,
+        Class::Panamax => tuning.panamax.fee,
+    };
+    let fee = full * i64::from(done) / i64::from(feeder.cargo.max(1));
+    ledger.money += fee;
+    stats.earned += fee;
+    if !was_in {
+        stats.lost += 1;
+    }
+    let paid = if was_in { Some(fee) } else { None };
+    stats.log.push(Logged { name: feeder.name.clone(), coaster: false, feeder: true, paid });
+    events.push(Event::FeederLeaving { feeder: feeder.id, paid: fee });
 }
 
 /// `from` moved `step` toward `to`, landing on it once that near.
@@ -314,23 +497,39 @@ fn toward(from: Vec2, to: Vec2, step: f32) -> Vec2 {
     if off.length() <= step { to } else { from + off.normalized() * step }
 }
 
-/// A feeder due now comes in, loaded bay by bay with boxes for both rows.
-fn arrive(terminal: &mut Terminal, ids: &mut Ids, tuning: &Tuning, events: &mut Vec<Event>) {
-    let f = &tuning.feeder;
+/// A ship due now comes in, loaded bay by bay with boxes for both rows: a
+/// feeder straight to its berth, a Panamax to the channel's mouth, to wait
+/// for its pilot.
+fn arrive(terminal: &mut Terminal, ids: &mut Ids, class: Class, tuning: &Tuning, events: &mut Vec<Event>) {
+    let (lo, hi) = match class {
+        Class::Feeder => (tuning.feeder.per_bay_min, tuning.feeder.per_bay_max),
+        Class::Panamax => (tuning.panamax.per_bay_min, tuning.panamax.per_bay_max),
+    };
     let rng = &mut terminal.rng;
-    let name = NAMES[rng.index(NAMES.len())].to_string();
-    let mut bays: [Vec<u8>; 6] = Default::default();
-    let lo = f.per_bay_min.min(f.per_bay_max) as i32;
+    let name = match class {
+        Class::Feeder => NAMES[rng.index(NAMES.len())],
+        Class::Panamax => BIG_NAMES[rng.index(BIG_NAMES.len())],
+    }
+    .to_string();
+    let mut bays = vec![Vec::new(); class.bays()];
+    let lo = lo.min(hi) as i32;
     for bay in bays.iter_mut() {
-        let n = rng.range_i32(lo, f.per_bay_max as i32 + 1);
+        let n = rng.range_i32(lo, hi as i32 + 1);
         for _ in 0..n {
             bay.push(rng.index(2) as u8);
         }
     }
-    let cargo = bays.iter().map(|b| b.len() as u32).sum();
     let id = ids.next_id();
-    terminal.feeders.push(Feeder { id, name, pos: OFFSHORE, phase: Phase::Arriving, bays, cargo, berthed_at: 0 });
-    events.push(Event::FeederArriving { feeder: id });
+    match class {
+        Class::Feeder => {
+            terminal.feeders.push(Feeder::new(id, name, class, OFFSHORE, Phase::Arriving, bays));
+            events.push(Event::FeederArriving { feeder: id });
+        }
+        Class::Panamax => {
+            terminal.feeders.push(Feeder::new(id, name, class, crate::layout::deep::MOUTH, Phase::Channel, bays));
+            events.push(Event::PanamaxArriving { ship: id });
+        }
+    }
 }
 
 /// The spreader hangs from the trolley like a pendulum: pushing the crane or

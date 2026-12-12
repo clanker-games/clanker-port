@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 use crate::economy::Bill;
 use crate::{Event, Tuning};
 
+/// How many jobs there are.
+pub const JOBS: usize = Job::ALL.len();
+
 /// The highest level.
 pub const TOP: u8 = 3;
 
@@ -23,10 +26,24 @@ pub enum Job {
     Forklift,
     Crane,
     Tractor,
+    Pilot,
+    Tug,
 }
 
 impl Job {
-    pub const ALL: [Job; 7] =
+    pub const ALL: [Job; 9] = [
+        Job::Lines,
+        Job::Fuel,
+        Job::Stores,
+        Job::Lashing,
+        Job::Forklift,
+        Job::Crane,
+        Job::Tractor,
+        Job::Pilot,
+        Job::Tug,
+    ];
+    /// Every job up to the container berth, before the deep basin.
+    pub const TERMINAL: [Job; 7] =
         [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift, Job::Crane, Job::Tractor];
     /// The pier's and the small quay's jobs, before the container berth.
     pub const QUAY: [Job; 5] = [Job::Lines, Job::Fuel, Job::Stores, Job::Lashing, Job::Forklift];
@@ -42,6 +59,8 @@ impl Job {
             Job::Forklift => 4,
             Job::Crane => 5,
             Job::Tractor => 6,
+            Job::Pilot => 7,
+            Job::Tug => 8,
         }
     }
 
@@ -55,6 +74,11 @@ impl Job {
         matches!(self, Job::Crane | Job::Tractor)
     }
 
+    /// Work on the water, bringing a Panamax in.
+    pub fn on_water(self) -> bool {
+        matches!(self, Job::Pilot | Job::Tug)
+    }
+
     /// The job's name on screen.
     pub fn name(self) -> &'static str {
         match self {
@@ -65,6 +89,8 @@ impl Job {
             Job::Forklift => "Forklift",
             Job::Crane => "Crane",
             Job::Tractor => "Tractor",
+            Job::Pilot => "Pilot",
+            Job::Tug => "Tug",
         }
     }
 
@@ -78,6 +104,8 @@ impl Job {
             Job::Forklift => "Driver",
             Job::Crane => "Crane driver",
             Job::Tractor => "Trucker",
+            Job::Pilot => "Pilot",
+            Job::Tug => "Tug skipper",
         }
     }
 
@@ -91,6 +119,8 @@ impl Job {
             Job::Forklift => tuning.mastery.forklift,
             Job::Crane => tuning.mastery.crane,
             Job::Tractor => tuning.mastery.tractor,
+            Job::Pilot => tuning.mastery.pilot,
+            Job::Tug => tuning.mastery.tug,
         }
     }
 }
@@ -98,16 +128,17 @@ impl Job {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Mastery {
     /// Clean jobs done, by `Job::index`. An older save holds fewer: three
-    /// before the quay, five before the container berth; the rest start at none.
+    /// before the quay, five before the container berth, seven before the deep basin; the rest
+    /// start at none.
     #[serde(deserialize_with = "padded")]
-    pub done: [u32; 7],
+    pub done: [u32; JOBS],
 }
 
 /// Reads a count per job, padding a shorter list from an older save.
-fn padded<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u32; 7], D::Error> {
+fn padded<'de, D: serde::Deserializer<'de>>(d: D) -> Result<[u32; JOBS], D::Error> {
     let list: Vec<u32> = Vec::deserialize(d)?;
-    let mut done = [0; 7];
-    for (k, n) in list.into_iter().take(7).enumerate() {
+    let mut done = [0; JOBS];
+    for (k, n) in list.into_iter().take(JOBS).enumerate() {
         done[k] = n;
     }
     Ok(done)
