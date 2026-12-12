@@ -72,6 +72,10 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 
 - `broken_crane`: the crane broken over a feeder; you at its ladder.
 
+### Gate checks (M33)
+
+- `gate_checks`: a truck at the barrier with a forged pass; you at the gate house.
+
 ### Weather, night and reputation (M17 to M23)
 
 - `windy`, `foggy`, `pier_wind`, `pier_fog`.
@@ -80,7 +84,7 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 ### Whole days run by a crew
 
 - `port_crew`, `berth_crew`, `deep_crew`, `east_crew`, `gate_crew`,
-  `rail_crew`, `warehouse_crew`, `ulcv_crew`, `bunker_crew`, `fitter_crew`: a hand at every job; watch,
+  `rail_crew`, `warehouse_crew`, `ulcv_crew`, `bunker_crew`, `fitter_crew`, `clerk_crew`: a hand at every job; watch,
   or step in.
 
 Every name is in `NAMES` in `src/scenarios.rs`, with a line above each

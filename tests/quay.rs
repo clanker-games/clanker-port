@@ -360,7 +360,7 @@ fn the_save_keeps_what_is_built_and_an_older_save_still_loads() {
     }
     let old = Save::of(&OldKept { day: 4, money: 900, mastery: OldMastery { done: [12, 6, 5] } });
     let loaded = World::load(1, Tuning::default(), &old).unwrap();
-    assert_eq!(loaded.mastery.done, [12, 6, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(loaded.mastery.done, [12, 6, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert_eq!(loaded.port.quay, Build::Not);
     assert!(loaded.quay.due.is_empty());
 }

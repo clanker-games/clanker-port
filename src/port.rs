@@ -54,10 +54,12 @@ pub enum Project {
     /// Floodlights on masts over the pier, the quay and the berths: work goes
     /// on longer after closing (M20).
     Lights,
+    /// The gate house staffed: trucks show a pass at the barrier (M33).
+    Checks,
 }
 
 impl Project {
-    pub const ALL: [Project; 17] = [
+    pub const ALL: [Project; 18] = [
         Project::Quay,
         Project::Dredge,
         Project::Berth,
@@ -74,13 +76,14 @@ impl Project {
         Project::Hoists,
         Project::Trains,
         Project::Store,
+        Project::Checks,
         Project::Lights,
     ];
 
     /// Whether it changes what is there rather than adding something: the
     /// board lists these last.
     pub fn upgrade(self) -> bool {
-        matches!(self, Project::Hoists | Project::Trains | Project::Store | Project::Lights)
+        matches!(self, Project::Hoists | Project::Trains | Project::Store | Project::Lights | Project::Checks)
     }
 
     pub fn name(self) -> &'static str {
@@ -95,6 +98,7 @@ impl Project {
             Project::East => "East berth",
             Project::Mega => "Megaberth",
             Project::Gate => "Truck gate",
+            Project::Checks => "Gate checks",
             Project::Rail => "Railhead",
             Project::Warehouse => "Warehouse",
             Project::Hoists => "Fast hoists",
@@ -124,6 +128,7 @@ impl Project {
             Project::Store => tuning.build.store_cost,
             Project::Lights => tuning.build.lights_cost,
             Project::Bunker => tuning.build.bunker_cost,
+            Project::Checks => tuning.build.checks_cost,
         }
     }
 
@@ -147,6 +152,7 @@ impl Project {
             Project::Store => "The warehouse holds twice as much.",
             Project::Lights => "Work goes on longer after dark.",
             Project::Bunker => "Ships alongside can buy fuel.",
+            Project::Checks => "Trucks show passes; check them.",
         }
     }
 
@@ -169,6 +175,7 @@ impl Project {
             Project::Store => tuning.build.store_days,
             Project::Lights => tuning.build.lights_days,
             Project::Bunker => tuning.build.bunker_days,
+            Project::Checks => tuning.build.checks_days,
         }
     }
 }
@@ -229,6 +236,9 @@ pub struct Port {
     /// The bunker barge (M30).
     #[serde(default)]
     pub bunker: Build,
+    /// Pass checks at the truck gate (M33).
+    #[serde(default)]
+    pub checks: Build,
     /// The port's name among skippers and lines (M22).
     #[serde(default)]
     pub reputation: crate::reputation::Reputation,
@@ -260,6 +270,7 @@ impl Port {
             Project::Store => self.store,
             Project::Lights => self.lights,
             Project::Bunker => self.bunker,
+            Project::Checks => self.checks,
         }
     }
 
@@ -282,6 +293,7 @@ impl Port {
             Project::Store => &mut self.store,
             Project::Lights => &mut self.lights,
             Project::Bunker => &mut self.bunker,
+            Project::Checks => &mut self.checks,
         }
     }
 
@@ -339,6 +351,11 @@ impl Port {
         self.gate() && self.warehouse == Build::Done
     }
 
+    /// Trucks show passes at the gate house.
+    pub fn checks(&self) -> bool {
+        self.gate() && self.checks == Build::Done
+    }
+
     /// The cranes have fast hoists.
     pub fn fast_hoists(&self) -> bool {
         self.terminal_open() && self.hoists == Build::Done
@@ -388,6 +405,7 @@ impl Port {
                 Job::Stacker => self.gate(),
                 Job::Bunker => self.bunkers(),
                 Job::Fitter => self.terminal_open(),
+                Job::Clerk => self.checks(),
             })
             .collect()
     }
@@ -403,6 +421,7 @@ impl Port {
             Build::Not if project == Project::Basin && self.deep == Build::Not => Some("Dredge to 9 m first."),
             Build::Not if project == Project::Reefer && self.berth == Build::Not => Some("Build the berth first."),
             Build::Not if project == Project::Gate && self.berth == Build::Not => Some("Build the berth first."),
+            Build::Not if project == Project::Checks && self.gate == Build::Not => Some("Build the gate first."),
             Build::Not if project == Project::Rail && self.gate == Build::Not => Some("Build the gate first."),
             Build::Not if project == Project::Warehouse && self.gate == Build::Not => Some("Build the gate first."),
             Build::Not if project == Project::Hoists && self.berth == Build::Not => Some("Build the berth first."),

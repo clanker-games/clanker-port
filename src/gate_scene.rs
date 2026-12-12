@@ -123,6 +123,22 @@ pub fn trucks(world: &World, d: &mut DrawList) {
     }
 }
 
+/// The truck at the gate house's barrier, its plate over its cab, and the
+/// pass it gives at the gate house beside it (M33).
+pub fn pass(world: &World, d: &mut DrawList) {
+    let t = &world.terminal;
+    let Some(k) = crate::checks::held(t) else { return };
+    let truck = &t.trucks[k];
+    let Some(p) = &truck.pass else { return };
+    let plate = vec2(truck.pos.x - 6.0, ROAD_Y - 26.0);
+    d.rect(Rect::new(plate.x - 2.0, plate.y - 2.0, 36.0, 11.0), pal::INK).tag("plate", truck.id);
+    d.text(plate, p.plate.clone(), pal::YELLOW).tag("plate", truck.id);
+    let card = vec2(GATE_X + 22.0, ROAD_Y - 26.0);
+    d.rect(Rect::new(card.x - 2.0, card.y - 2.0, 36.0, 11.0), pal::HULL_LIT).tag("pass", truck.id);
+    d.rect_outline(Rect::new(card.x - 3.0, card.y - 3.0, 38.0, 13.0), pal::INK).tag("pass", truck.id);
+    d.text(card, p.shown.clone(), pal::INK).tag("pass", truck.id);
+}
+
 /// The reach stacker, and any box on its arms.
 pub fn stacker(world: &World, d: &mut DrawList) {
     let t = &world.terminal;

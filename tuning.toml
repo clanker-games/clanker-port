@@ -82,6 +82,7 @@ customs = [3, 10, 20]  # flagged boxes inspected and cleared
 stacker = [6, 18, 36]  # boxes put on a truck before it waited long
 bunker = [3, 9, 18]    # ships fuelled from the barge without a bump
 fitter = [2, 5, 10]    # cranes fixed with no part wasted
+clerk = [6, 15, 30]    # passes checked rightly
 
 [crew]
 care_min = 0.55        # the least careful hand on offer
@@ -128,6 +129,8 @@ store_days = 2
 lights_cost = 7000     # floodlights over the port, after the quay
 bunker_cost = 5000     # the bunker barge and its mooring: ships alongside buy fuel
 bunker_days = 2
+checks_cost = 3000     # staff for the gate house: trucks show passes to check
+checks_days = 1
 lights_days = 1
 
 [coaster]
@@ -389,3 +392,12 @@ period = 1.4
 band = 0.24
 steps = 3
 part_cost = 40
+
+# Gate checks (M33): once built, each truck stops at the barrier with a pass.
+# Z at the gate house waves it in, X turns it away.
+[checks]
+forged = 0.2           # the share of trucks with a forged pass, one letter off the plate
+fee = 15               # dollars for a genuine truck waved in
+reward = 40            # dollars from the line for a forged one turned away
+theft = 200            # charged when a forged truck drives off with a box
+reach = 12.0           # how near the gate house you must stand

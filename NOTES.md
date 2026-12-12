@@ -54,6 +54,7 @@ v0.3, dated today, and commits nothing. -->
 - A "full port" start: set `start = "full_port"` in tuning.toml to begin on a morning with everything built, to try the later parts of the game straight away.
 - A Day tab on the port board with all of the day's figures: boats, coasters, ships, pallets, boxes by road and rail, money and stars.
 - From day 4 a quay crane sometimes breaks down. Fix it at the foot of its ladder: press Z each time the needle is in the green. You can hire a fitter to do it.
+- Gate checks, an upgrade after the truck gate: trucks stop at the barrier with a pass. Stand at the gate house, read the pass against the plate, and press Z to wave the truck in or X to turn it away. You can hire a gate clerk.
 - A bunker barge on the Build tab once the basin is dredged: ships alongside the big berths may want fuel (a yellow flag). Board the barge at its stair, bring it to the flag, stop and hold Z. You can hire a barge hand too.
 - Hired hands grow steadier for every day they work, on the wage they were hired at; the Crew tab says how long each has been here.
 - At a grown port the evening summary keeps all of the day's figures and lists the jobs' mastery in two columns, with hired jobs in green.

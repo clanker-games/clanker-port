@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 60] = [
+pub const NAMES: [&str; 62] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -87,6 +87,8 @@ pub const NAMES: [&str; 60] = [
     "bunker_crew",
     "broken_crane",
     "fitter_crew",
+    "gate_checks",
+    "clerk_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -457,7 +459,7 @@ pub fn build(world: &mut World, name: &str) {
             open_basin(world);
             world.day.schedule = day::plan(&mut world.rng, &world.tuning);
             world.terminal.big_due = vec![seconds(world.tuning.panamax.first_at * world.tuning.day.seconds)];
-            for job in Job::ALL.into_iter().filter(|job| *job != Job::Stacker) {
+            for job in Job::ALL.into_iter().filter(|job| !matches!(job, Job::Stacker | Job::Clerk)) {
                 world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
                 world.crew.push(crew::candidate(job, 1, &world.tuning));
             }
@@ -633,12 +635,41 @@ pub fn build(world: &mut World, name: &str) {
                     phase: crate::gate::Phase::Parked,
                     since: world.day.clock,
                     cargo: None,
+                    pass: None,
                 };
                 truck.pos = truck.parked_at();
                 world.terminal.trucks.push(truck);
             }
             world.terminal.next_truck = world.day.clock + seconds(world.tuning.gate.truck_gap);
             world.worker.pos = crate::layout::gate::STACKER_HOME - vec2(12.0, 0.0);
+        }
+        // The gate checks built: a truck at the barrier with a forged pass,
+        // and you at the gate house.
+        "gate_checks" => {
+            world.port.checks = Build::Done;
+            build(world, "gate");
+            world.terminal.checks = true;
+            let id = world.ids.next_id();
+            let mut pass = crate::checks::issue(id, 0, &world.tuning);
+            pass.forged = true;
+            pass.shown = format!("{}{}", &pass.plate[..3], if pass.plate.ends_with('7') { "9" } else { "7" });
+            pass.held_since = Some(world.day.clock);
+            world.terminal.trucks.push(crate::gate::Truck {
+                id,
+                bay: 2,
+                pos: crate::checks::hold(0),
+                phase: crate::gate::Phase::In,
+                since: world.day.clock,
+                cargo: None,
+                pass: Some(pass),
+            });
+            world.worker.pos = crate::checks::BOOTH;
+        }
+        // A whole day with both berths, the gate and its checks, a hand at
+        // every job.
+        "clerk_crew" => {
+            world.port.checks = Build::Done;
+            build(world, "gate_crew");
         }
         // A whole day with both berths and the gate, a hand at every job.
         "gate_crew" => {
@@ -790,6 +821,8 @@ pub fn build(world: &mut World, name: &str) {
             | "bunker_crew"
             | "broken_crane"
             | "fitter_crew"
+            | "gate_checks"
+            | "clerk_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

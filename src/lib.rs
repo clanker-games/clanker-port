@@ -13,6 +13,7 @@ pub mod autopilot;
 pub mod board;
 pub mod boat;
 pub mod bunker;
+pub mod checks;
 pub mod repair;
 pub mod crew;
 pub mod day;
@@ -186,6 +187,7 @@ pub struct MasteryTuning {
     pub stacker: [u32; 3],
     pub bunker: [u32; 3],
     pub fitter: [u32; 3],
+    pub clerk: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -225,6 +227,8 @@ pub struct BuildTuning {
     pub lights_days: u32,
     pub bunker_cost: i64,
     pub bunker_days: u32,
+    pub checks_cost: i64,
+    pub checks_days: u32,
 }
 
 /// Once the east berth is built: how many ships come.
@@ -402,6 +406,21 @@ pub struct FreightTuning {
     pub max_boxes: u32,
     pub min_days: u32,
     pub max_days: u32,
+}
+
+/// Gate checks (M33): passes read at the gate house.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChecksTuning {
+    /// The share of trucks with a forged pass.
+    pub forged: f32,
+    /// Dollars for a genuine truck waved in, for a forged one turned away,
+    /// and charged for a box a forged one drives off with.
+    pub fee: i64,
+    pub reward: i64,
+    pub theft: i64,
+    /// How near the gate house you must stand to check a pass.
+    pub reach: f32,
 }
 
 /// Crane breakdowns and the fitter (M31).
@@ -674,6 +693,7 @@ pub struct Tuning {
     pub freight: FreightTuning,
     pub bunker: BunkerTuning,
     pub repair: RepairTuning,
+    pub checks: ChecksTuning,
     pub dusk: DuskTuning,
     pub reputation: ReputationTuning,
 }
@@ -776,6 +796,10 @@ pub enum Event {
     CraneFixed { east: bool, clean: bool },
     RepairStep { step: u8 },
     PartWasted { cost: i64 },
+    /// A truck's pass checked at the gate house (M33): waved in or turned
+    /// away, rightly or not; and a forged truck off with a box.
+    PassChecked { truck: u32, waved: bool, right: bool },
+    BoxStolen { truck: u32, cost: i64 },
     BoardOpened,
     BoardClosed,
     /// A ship waiting at anchor moved to the head of the queue.
@@ -1498,6 +1522,19 @@ impl World {
             used = terminal::mount(worker, &self.terminal, crane_taken, tractor_taken, newly.a, &self.tuning, events);
             worker.east = false;
         }
+        if !used && self.terminal.checks {
+            used = checks::press(
+                worker,
+                &mut self.terminal,
+                newly.a,
+                newly.b,
+                &mut self.ledger,
+                &mut self.mastery,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+        }
         if !used && self.terminal.gate {
             used = gate::mount(worker, &self.terminal, stacker_taken.0, newly.a, &self.tuning, events);
             worker.east = false;
@@ -1552,6 +1589,19 @@ impl World {
             if !used {
                 used = terminal::mount(worker, t, crane, tractor, newly.a, &self.tuning, events);
                 worker.east = used;
+            }
+            if !used && t.checks {
+                used = checks::press(
+                    worker,
+                    t,
+                    newly.a,
+                    newly.b,
+                    &mut self.ledger,
+                    &mut self.mastery,
+                    &mut self.day.stats,
+                    &self.tuning,
+                    events,
+                );
             }
             if !used {
                 used = gate::mount(worker, t, stacker_taken.1, newly.a, &self.tuning, events);
@@ -1872,6 +1922,11 @@ impl World {
                 Event::CraneBroke { east: true } => Some("The east crane has broken down!".to_string()),
                 Event::CraneFixed { .. } => Some("The crane is working again.".to_string()),
                 Event::PartWasted { cost } => Some(format!("A part wasted. -${cost}")),
+                Event::PassChecked { waved: true, right: true, .. } => Some(format!("Pass good, waved in. +${}", self.tuning.checks.fee)),
+                Event::PassChecked { waved: false, right: true, .. } => Some(format!("A forged pass, turned away! +${}", self.tuning.checks.reward)),
+                Event::PassChecked { waved: false, right: false, .. } => Some("That pass was good. The truck went off empty.".to_string()),
+                Event::PassChecked { waved: true, right: false, .. } => None,
+                Event::BoxStolen { cost, .. } => Some(format!("A forged pass got a box out! -${cost}")),
                 Event::DockTruckLeft { pallets: 1.., paid, .. } => Some(format!("Pallets off to town. +${paid}")),
                 Event::TrainLeft { boxes, paid, .. } => Some(format!("The train left with {boxes}. +${paid}")),
                 Event::PanamaxArriving { ship } => {

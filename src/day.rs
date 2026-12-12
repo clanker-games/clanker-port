@@ -46,6 +46,14 @@ pub struct DayStats {
     /// Broken cranes fixed (M31).
     #[serde(default)]
     pub repairs: u32,
+    /// Passes checked at the gate house, forged ones caught, and boxes
+    /// taken on forged passes (M33).
+    #[serde(default)]
+    pub checks: u32,
+    #[serde(default)]
+    pub caught: u32,
+    #[serde(default)]
+    pub stolen: u32,
     /// Paid for building.
     pub built: i64,
     /// The mastery levels reached today.

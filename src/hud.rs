@@ -447,6 +447,9 @@ fn terminal_hint(world: &World) -> String {
             if crate::gate::train_room(t) && crate::gate::for_rail(t) > 0 {
                 return "The train is in. Get the stacker.".to_string();
             }
+            if crate::checks::held(t).is_some() {
+                return "A truck waits at the gate house.".to_string();
+            }
             if t.trucks.iter().any(|truck| truck.waiting()) {
                 return "A truck waits. Get the stacker.".to_string();
             }
@@ -739,6 +742,21 @@ pub fn stars(level: u8) -> String {
 }
 
 /// The next thing to do, in a line of at most 39 characters.
+/// At either gate house with a truck at its barrier: the pass and the
+/// plate to read against each other (M33).
+fn pass_hint(world: &World) -> Option<String> {
+    let w = &world.worker;
+    if w.hands != Hands::Empty {
+        return None;
+    }
+    [(0.0, &world.terminal), (crate::layout::east::DX, &world.east)].into_iter().find_map(|(dx, t)| {
+        let k = crate::checks::held(t)?;
+        let p = t.trucks[k].pass.as_ref()?;
+        w.near(crate::checks::BOOTH + vec2(dx, 0.0), world.tuning.checks.reach)
+            .then(|| format!("Pass {}, plate {}. Z in, X away.", p.shown, p.plate))
+    })
+}
+
 pub fn hint(world: &World) -> String {
     if let Some(board) = &world.board {
         return crate::board::hint(board);
@@ -747,6 +765,9 @@ pub fn hint(world: &World) -> String {
         return "Z: next day. Enter: the port board.".to_string();
     }
     if let Some(hint) = barge_hint(world) {
+        return hint;
+    }
+    if let Some(hint) = pass_hint(world) {
         return hint;
     }
     if on_terminal(world) {

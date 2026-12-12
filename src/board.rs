@@ -543,6 +543,9 @@ fn day_rows(world: &World) -> Vec<Row> {
     if s.repairs > 0 {
         out.push(row("Cranes", format!("fixed {}", s.repairs), String::new(), "Broken cranes fixed today."));
     }
+    if port.checks() || s.checks > 0 {
+        out.push(row("Gate", format!("checked {}", s.checks), format!("caught {}", s.caught), "Passes checked; forged ones caught."));
+    }
     if port.bunkers() || s.bunkered > 0 {
         out.push(row("Fuel", format!("ships {}", s.bunkered), String::new(), "Ships fuelled from the barge."));
     }

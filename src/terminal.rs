@@ -462,6 +462,9 @@ pub struct Terminal {
     /// boxes, and the reach stacker puts them on.
     #[serde(default)]
     pub gate: bool,
+    /// The gate house checks passes (M33).
+    #[serde(default)]
+    pub checks: bool,
     #[serde(default)]
     pub trucks: Vec<crate::gate::Truck>,
     #[serde(default)]
@@ -507,6 +510,7 @@ impl Default for Terminal {
             outer: false,
             beside: Vec::new(),
             gate: false,
+            checks: false,
             trucks: Vec::new(),
             stacker: crate::gate::Stacker::default(),
             next_truck: 0,
@@ -551,6 +555,7 @@ impl Terminal {
     fn upgraded(port: &Port) -> Terminal {
         Terminal {
             gate: port.gate(),
+            checks: port.checks(),
             rail: port.rail(),
             fast_hoist: port.fast_hoists(),
             long_trains: port.long_trains(),

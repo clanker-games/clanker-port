@@ -2,7 +2,7 @@
 
 ## Status (2026-12-12)
 
-M1 to M32 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 245 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M32 are on `main` in msholmesdev/clanker-port.
+M1 to M33 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 255 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M33 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -275,6 +275,14 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - The crane's trolley speeds up a little quicker (`trolley_accel` 90 to 100) so a full crew still clears a Neo-Panamax in a day over the longer lift to the lane.
 - Checks: the existing 245 tests, moved to the new layout.
 - Pictures: `shots-m32/` (pier, feeder, gate, rail, full port).
+
+### M33, gate checks: done
+
+- An upgrade after the truck gate, $3000. Every truck then stops at the barrier and shows a pass. At the gate house its plate shows over the cab and its pass on a card; about 1 in 5 is forged, one letter off. Z waves the truck in, X turns it away. A good pass waved in pays $15; a forged one turned away pays $40 from the line; a forged one waved in takes a box and costs $200 when it drives off with it; a good one turned away goes off empty. A truck left a minute at the barrier gives up. Both berths' gates work the same.
+- Gate clerk is a 15th job, there once the checks are built, with its own mastery for passes rightly called. A hired clerk waits by the gate house and checks every truck. The Day tab counts passes checked and forged ones caught.
+- Tuning: `[checks]`, `[build] checks_cost`/`checks_days`, `[mastery] clerk`.
+- Checks: `tests/checks.rs`, 10 tests: forged passes one letter off, the checks after the gate, no passes without them, the queue at the barrier, each of the four calls, a truck giving up, and a day with a hired clerk calling every pass rightly.
+- Picture: `shots-m33/gate_checks.png`.
 
 ## Open questions
 

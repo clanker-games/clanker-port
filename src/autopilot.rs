@@ -121,6 +121,9 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
     if let Some(input) = fitter_work(world, worker, &others, jobs, prev_a) {
         return Some(input);
     }
+    if let Some(input) = clerk_work(world, worker, &others, jobs, prev_a) {
+        return Some(input);
+    }
     if !berth_only {
         if let Some(input) = pier_work(world, worker, &others, jobs, reach, prev_a, press) {
             return Some(input);
@@ -160,6 +163,31 @@ fn fitter_work(world: &World, worker: &Worker, others: &[Other], jobs: &[Job], p
     let needle = crate::repair::needle(fault, world.frame, tuning);
     let sure = in_band(needle, tuning.repair.band * 0.5);
     Some(if sure && !prev_a { Input { a: true, ..Input::NONE } } else { Input::NONE })
+}
+
+/// A truck at the gate house's barrier: to the gate house, then Z to wave
+/// it in if its pass matches its plate, X to turn it away if not.
+fn clerk_work(world: &World, worker: &Worker, others: &[Other], jobs: &[Job], prev_a: bool) -> Option<Input> {
+    let t = &world.terminal;
+    if !t.checks || worker.hands != Hands::Empty || !jobs.contains(&Job::Clerk) {
+        return None;
+    }
+    let k = crate::checks::held(t)?;
+    let booth = crate::checks::BOOTH;
+    if nearer(others, worker, Job::Clerk, booth) {
+        return None;
+    }
+    if worker.pos.distance(booth) > world.tuning.checks.reach - 4.0 {
+        return Some(walk_to(worker.pos, booth));
+    }
+    let pass = t.trucks[k].pass.as_ref()?;
+    Some(if prev_a {
+        Input::NONE
+    } else if pass.shown == pass.plate {
+        Input { a: true, ..Input::NONE }
+    } else {
+        Input { b: true, ..Input::NONE }
+    })
 }
 
 /// The ships alongside either deep berth that want fuel, by the point the

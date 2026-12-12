@@ -91,6 +91,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
         if gate {
             gate_scene::trucks(world, d);
             at_east(d, &gate_scene::trucks);
+            gate_scene::pass(world, d);
+            at_east(d, &gate_scene::pass);
             gate_scene::trains(world, d);
             at_east(d, &gate_scene::trains);
         }

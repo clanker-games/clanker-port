@@ -52,6 +52,9 @@ pub struct Truck {
     pub since: u32,
     /// The box it carries away, if loaded.
     pub cargo: Option<Boxed>,
+    /// Its pass, once the gate checks are built (M33).
+    #[serde(default)]
+    pub pass: Option<crate::checks::Pass>,
 }
 
 impl Truck {
@@ -194,17 +197,28 @@ pub fn step(
         && let Some(bay) = free_bay(terminal)
     {
         let id = ids.next_id();
-        terminal.trucks.push(Truck { id, bay, pos: vec2(ENTRY_X, ROAD_Y), phase: Phase::In, since: clock, cargo: None });
+        let pass = terminal.checks.then(|| crate::checks::issue(id, clock, tuning));
+        terminal.trucks.push(Truck { id, bay, pos: vec2(ENTRY_X, ROAD_Y), phase: Phase::In, since: clock, cargo: None, pass });
         terminal.next_truck = clock + seconds(g.truck_gap);
         events.push(Event::TruckArriving { truck: id });
     }
     let step = g.truck_speed * DT;
     let patience = seconds(g.patience);
-    for truck in terminal.trucks.iter_mut() {
+    let targets = crate::checks::targets(terminal);
+    for (truck, target) in terminal.trucks.iter_mut().zip(targets) {
         match truck.phase {
             Phase::In => {
-                truck.pos = drive_to(truck.pos, truck.parked_at(), step);
-                if truck.pos == truck.parked_at() {
+                truck.pos = drive_to(truck.pos, target, step);
+                if let Some(pass) = truck.pass.as_mut().filter(|p| !p.checked) {
+                    // At the front of the queue, it waits for its check, and
+                    // gives up after a while.
+                    if truck.pos == crate::checks::hold(0) {
+                        let since = *pass.held_since.get_or_insert(clock);
+                        if clock.saturating_sub(since) >= patience {
+                            truck.phase = Phase::Out;
+                        }
+                    }
+                } else if truck.pos == truck.parked_at() {
                     truck.phase = Phase::Parked;
                     truck.since = clock;
                 }
@@ -227,6 +241,7 @@ pub fn step(
     terminal.trucks.retain(|t| {
         let gone = t.phase == Phase::Out && t.pos.x <= ENTRY_X;
         if gone {
+            crate::checks::stolen(t, ledger, stats, tuning, events);
             events.push(Event::TruckLeft { truck: t.id, empty: t.cargo.is_none() });
         }
         !gone

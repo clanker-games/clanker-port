@@ -36,10 +36,12 @@ pub enum Job {
     Bunker,
     /// The fitter: quay cranes that break down (M31).
     Fitter,
+    /// The gate clerk: passes checked at the truck gate (M33).
+    Clerk,
 }
 
 impl Job {
-    pub const ALL: [Job; 14] = [
+    pub const ALL: [Job; 15] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -54,6 +56,7 @@ impl Job {
         Job::Stacker,
         Job::Bunker,
         Job::Fitter,
+        Job::Clerk,
     ];
 
     /// With the deep basin and no reefer points.
@@ -107,6 +110,7 @@ impl Job {
             Job::Stacker => 11,
             Job::Bunker => 12,
             Job::Fitter => 13,
+            Job::Clerk => 14,
         }
     }
 
@@ -142,6 +146,7 @@ impl Job {
             Job::Stacker => "Stacker",
             Job::Bunker => "Bunker",
             Job::Fitter => "Fitter",
+            Job::Clerk => "Gate",
         }
     }
 
@@ -162,6 +167,7 @@ impl Job {
             Job::Stacker => "Stacker driver",
             Job::Bunker => "Barge hand",
             Job::Fitter => "Fitter",
+            Job::Clerk => "Gate clerk",
         }
     }
 
@@ -182,6 +188,7 @@ impl Job {
             Job::Stacker => tuning.mastery.stacker,
             Job::Bunker => tuning.mastery.bunker,
             Job::Fitter => tuning.mastery.fitter,
+            Job::Clerk => tuning.mastery.clerk,
         }
     }
 }
