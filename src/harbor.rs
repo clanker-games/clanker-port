@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::day::DayStats;
 use crate::layout::east::{DX, QUAY_X0, QUAY_X1};
 use crate::port::Port;
-use crate::terminal::{self, Class, Feeder, Phase, Terminal};
+use crate::terminal::{self, Class, Feeder, Phase, Pick, Terminal};
 use crate::{Event, Ids, Tuning, seconds};
 
 /// Which berth.
@@ -59,11 +59,25 @@ impl Harbor {
         }
         let every = e.big_every.max(1);
         if number.is_multiple_of(every) {
-            let neo = port.neo() && (number / every).is_multiple_of(tuning.neo.every.max(1));
+            let k = number / every;
+            let ulcv = port.mega() && k.is_multiple_of(tuning.ulcv.every.max(1));
+            let neo = !ulcv && port.neo() && k.is_multiple_of(tuning.neo.every.max(1));
             let p = &tuning.panamax;
-            let first = if neo { tuning.neo.first_at } else { p.first_at };
+            let first = if ulcv {
+                tuning.ulcv.first_at
+            } else if neo {
+                tuning.neo.first_at
+            } else {
+                p.first_at
+            };
             let at = first * length + rng.range_f32(-p.jitter, p.jitter);
-            let class = if neo { Class::Neo } else { Class::Panamax };
+            let class = if ulcv {
+                Class::Ulcv
+            } else if neo {
+                Class::Neo
+            } else {
+                Class::Panamax
+            };
             due.push((seconds(at.clamp(0.0, last * length)), class));
         }
         due.sort_by_key(|(at, _)| *at);
@@ -76,22 +90,59 @@ impl Harbor {
     }
 }
 
-/// The berth `ship` would go to now, if any: the first free, west first. A
-/// big ship also waits while another is on the channel, and for the box
-/// berth while a ship crosses the channel to or from the east berth; a ship
-/// for the east berth waits while a big ship passes it.
+/// The berths a ship may be sent to: a ULCV only the east berth.
+pub fn berths(class: Class) -> &'static [Berth] {
+    if class == Class::Ulcv { &[Berth::East] } else { &[Berth::West, Berth::East] }
+}
+
+/// The berth `ship` would go to now, if any: the one picked for it, or the
+/// first free, west first. A big ship also waits while another is on the
+/// channel, and for the box berth while a ship crosses the channel to or
+/// from the east berth; a ship for the east berth waits while a big ship
+/// passes it. A ULCV fills the channel: it comes in only when the box berth
+/// has no big ship, and while it is in no big ship comes to the box berth.
 pub fn berth_for(ship: &Feeder, west: &Terminal, east: &Terminal) -> Option<Berth> {
-    if ship.class.big() && (west.big_moving() || east.big_moving()) {
+    let big = ship.class.big();
+    if big && (west.big_moving() || east.big_moving()) {
         return None;
     }
     let crossing = east.feeders.iter().any(|f| matches!(f.phase, Phase::Arriving | Phase::Departing));
-    if west.free() && !(ship.class.big() && crossing) {
+    let ulcv_in = east.feeders.iter().any(|f| f.class == Class::Ulcv);
+    let west_ok = west.free() && !(big && (crossing || ulcv_in));
+    let east_ok = east.free()
+        && !passing(west)
+        && !(ship.class == Class::Ulcv && west.feeders.iter().any(|f| f.class.big()));
+    let allowed = |b: Berth| {
+        berths(ship.class).contains(&b)
+            && match ship.pick {
+                Pick::Auto => true,
+                Pick::West => b == Berth::West,
+                Pick::East => b == Berth::East,
+            }
+    };
+    if allowed(Berth::West) && west_ok {
         Some(Berth::West)
-    } else if east.free() && !passing(west) {
+    } else if allowed(Berth::East) && east_ok {
         Some(Berth::East)
     } else {
         None
     }
+}
+
+/// The harbor master picks the next berth for anchored ship `id`, Auto,
+/// West or East as it may go, and calls it in next.
+pub fn pick(harbor: &mut Harbor, id: u32) {
+    let Some(k) = harbor.anchored.iter().position(|f| f.id == id) else {
+        return;
+    };
+    let ship = &mut harbor.anchored[k];
+    let order: &[Pick] = if ship.class == Class::Ulcv { &[Pick::East] } else { &[Pick::Auto, Pick::West, Pick::East] };
+    let now = order.iter().position(|p| *p == ship.pick).map_or(0, |i| (i + 1) % order.len());
+    ship.pick = order[now];
+    let ship = harbor.anchored.remove(k);
+    let since = harbor.since.remove(k);
+    harbor.anchored.insert(0, ship);
+    harbor.since.insert(0, since);
 }
 
 /// A big ship bound for or from the box berth off the east berth now, where
@@ -124,7 +175,11 @@ pub fn step(
     west.beside = beside(east);
     while harbor.due.first().is_some_and(|(at, _)| clock >= *at) {
         let (_, class) = harbor.due.remove(0);
-        let ship = terminal::make(&mut harbor.rng, ids, class, west.reefers, tuning);
+        let mut ship = terminal::make(&mut harbor.rng, ids, class, west.reefers, tuning);
+        ship.window = clock + seconds(tuning.harbor.window);
+        if class == Class::Ulcv {
+            ship.pick = Pick::East;
+        }
         events.push(Event::ShipAnchored { ship: ship.id });
         harbor.anchored.push(ship);
         harbor.since.push(clock);
@@ -138,8 +193,9 @@ pub fn step(
     }
     let sent = harbor.anchored.iter().enumerate().find_map(|(k, ship)| berth_for(ship, west, east).map(|b| (k, b)));
     if let Some((k, berth)) = sent {
-        let ship = harbor.anchored.remove(k);
+        let mut ship = harbor.anchored.remove(k);
         harbor.since.remove(k);
+        ship.late = clock.saturating_sub(ship.window);
         let to = match berth {
             Berth::West => west,
             Berth::East => east,

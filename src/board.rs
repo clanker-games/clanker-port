@@ -68,6 +68,12 @@ pub enum Act {
     Hire(Job),
     /// The same, for the east berth's crane or tractor.
     HireEast(Job),
+    /// Pick the next berth for a ship at the outer anchorage, and call it
+    /// in next.
+    Pick(u32),
+    /// Send the one crane driver or trucker to the other berth, from
+    /// tomorrow.
+    Move(Job),
     Buy(Project),
 }
 
@@ -230,15 +236,20 @@ fn ships(world: &World) -> Vec<Row> {
         let (label, act) = waiting_button(waiting, first_coaster == Some(c.id), true, c.id);
         out.push(Row { cells: row("Coaster", &c.name, state, tone), label, act, detail });
     }
+    let working = world.day.working();
     for (k, f) in world.harbor.anchored.iter().enumerate() {
         let since = world.harbor.since.get(k).map_or_else(String::new, |at| day::time_at(*at, tuning));
-        let detail = format!("At anchor since {since}, for a berth.");
-        out.push(Row {
-            cells: row(f.class.name(), &f.name, "Anchored".to_string(), pal::YELLOW),
-            label: String::new(),
-            act: None,
-            detail,
-        });
+        let clock = world.day.clock;
+        let (state, tone, detail) = if clock > f.window {
+            let cut = (crate::terminal::late_cut(clock - f.window, tuning) * 100.0).round();
+            let by = day::time_at(f.window, tuning);
+            ("Late".to_string(), pal::RED, format!("Late since {by}: it pays {cut}% less."))
+        } else {
+            let by = day::time_at(f.window, tuning);
+            ("Waiting".to_string(), pal::YELLOW, format!("Anchored {since}. Wants a berth by {by}."))
+        };
+        let act = working.then_some(Act::Pick(f.id));
+        out.push(Row { cells: row(f.class.name(), &f.name, state, tone), label: f.pick.name().to_string(), act, detail });
     }
     let east = world.east.feeders.iter().map(|f| (f, true));
     for (f, at_east) in world.terminal.feeders.iter().map(|f| (f, false)).chain(east) {
@@ -325,6 +336,22 @@ fn crew_rows(world: &World) -> Vec<Row> {
     // The east berth has its own crane driver and trucker.
     if world.port.east_open() {
         rows.extend(crew::EAST_JOBS.iter().map(|job| crew_row(world, *job, true)));
+        // The one hand of a job can go to the other berth.
+        for job in crew::EAST_JOBS {
+            let hands: Vec<&crew::Hand> = world.crew.iter().filter(|h| h.job == job).collect();
+            if let [hand] = hands[..] {
+                let (to, berth) = if hand.east { ("W", "box") } else { ("E", "east") };
+                rows.push(Row {
+                    cells: vec![
+                        (8.0, format!("{} to {to}", job.name()), pal::HULL_LIT),
+                        (128.0, hand.name.clone(), pal::GREEN),
+                    ],
+                    label: "Move".to_string(),
+                    act: Some(Act::Move(job)),
+                    detail: format!("{} works the {berth} berth from tomorrow.", hand.name),
+                });
+            }
+        }
     }
     rows
 }
@@ -414,7 +441,7 @@ fn build_rows(world: &World) -> Vec<Row> {
 /// The board's line along the bottom: at most 39 characters.
 pub fn hint(board: &Board) -> String {
     match board.tab {
-        Tab::Ships => "Z: call in. Left/right: tab. X: close.",
+        Tab::Ships => "Z: call in or pick berth. X: close.",
         Tab::Crew => "Z: hire or let go. X: close.",
         Tab::Build => "Z: build. Left/right: tab. X: close.",
     }

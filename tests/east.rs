@@ -77,7 +77,7 @@ fn ships_wait_at_anchor_and_go_to_the_box_berth_first() {
     world.harbor.due = vec![(world.day.clock, Class::Feeder)];
     play(&mut world, 2, |_| Input::NONE);
     assert_eq!(world.harbor.anchored.len(), 1);
-    assert!(port::board::rows(&world, port::board::Tab::Ships).iter().any(|r| r.detail.contains("At anchor since")));
+    assert!(port::board::rows(&world, port::board::Tab::Ships).iter().any(|r| r.detail.contains("Wants a berth by")));
 }
 
 #[test]

@@ -35,6 +35,9 @@ pub const BIG_NAMES: [&str; 6] = ["Atlantic Star", "Cape Orient", "Morna Hale", 
 /// Names painted on Neo-Panamaxes' bows.
 pub const NEO_NAMES: [&str; 4] = ["Southern Crest", "Hallan Bay", "Orsa Meridian", "Kestrel Prime"];
 
+/// Names painted on ULCVs' bows.
+pub const ULCV_NAMES: [&str; 3] = ["Halcyon Dawn", "Tern Majesty", "Albatross Sky"];
+
 /// Names painted on feeders' bows.
 pub const NAMES: [&str; 8] =
     ["Nordkap", "Baltic Way", "Sea Wren", "Kestrel", "Hanna B", "Teal Bay", "Orsa", "Mira K"];
@@ -62,6 +65,9 @@ pub enum Class {
     Feeder,
     Panamax,
     Neo,
+    /// The largest container ship, for the east berth once it is a
+    /// Megaberth: twelve bays, and it fills the channel.
+    Ulcv,
 }
 
 impl Class {
@@ -70,6 +76,7 @@ impl Class {
             Class::Feeder => "Feeder",
             Class::Panamax => "Panamax",
             Class::Neo => "Neo-Panamax",
+            Class::Ulcv => "ULCV",
         }
     }
 
@@ -83,6 +90,7 @@ impl Class {
             Class::Feeder => 6,
             Class::Panamax => 8,
             Class::Neo => 10,
+            Class::Ulcv => 12,
         }
     }
 
@@ -90,6 +98,7 @@ impl Class {
     pub fn pitch(self) -> f32 {
         match self {
             Class::Neo => 22.0,
+            Class::Ulcv => 18.0,
             _ => BAY_PITCH,
         }
     }
@@ -100,6 +109,7 @@ impl Class {
             Class::Feeder => vec2(110.0, 13.0),
             Class::Panamax => vec2(140.0, 14.0),
             Class::Neo => vec2(150.0, 16.0),
+            Class::Ulcv => vec2(156.0, 18.0),
         }
     }
 
@@ -110,6 +120,8 @@ impl Class {
             Class::Panamax => crate::layout::deep::BERTH,
             // A little east, to leave the tug's mooring clear.
             Class::Neo => crate::layout::deep::BERTH + vec2(10.0, -2.0),
+            // Its twelve bays between the rails, its stern clear of the tug.
+            Class::Ulcv => crate::layout::deep::BERTH + vec2(5.0, -4.0),
         }
     }
 
@@ -117,6 +129,7 @@ impl Class {
     pub fn handling(self, tuning: &Tuning) -> f32 {
         match self {
             Class::Neo => tuning.neo.handling,
+            Class::Ulcv => tuning.ulcv.handling,
             _ => 1.0,
         }
     }
@@ -163,6 +176,34 @@ pub struct Feeder {
     /// A pilot is on its bridge. Without one a Panamax lies at anchor.
     #[serde(default)]
     pub aboard: bool,
+    /// The berth the harbor master picked for it at the anchorage.
+    #[serde(default)]
+    pub pick: Pick,
+    /// The clock by which it expects a berth, and how many steps past that
+    /// it waited at anchor: it pays less for each.
+    #[serde(default)]
+    pub window: u32,
+    #[serde(default)]
+    pub late: u32,
+}
+
+/// The berth picked for a ship at the anchorage: the first free, or one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Pick {
+    #[default]
+    Auto,
+    West,
+    East,
+}
+
+impl Pick {
+    pub fn name(self) -> &'static str {
+        match self {
+            Pick::Auto => "Auto",
+            Pick::West => "West",
+            Pick::East => "East",
+        }
+    }
 }
 
 impl Feeder {
@@ -199,7 +240,7 @@ impl Feeder {
         let half = self.class.half();
         match self.class {
             Class::Feeder => self.at(vec2(-half.x + 10.0, 0.0)),
-            Class::Panamax | Class::Neo => self.at(vec2(half.x - 16.0, 0.0)),
+            Class::Panamax | Class::Neo | Class::Ulcv => self.at(vec2(half.x - 16.0, 0.0)),
         }
     }
 
@@ -224,6 +265,9 @@ impl Feeder {
             contact: false,
             touched: false,
             aboard: false,
+            pick: Pick::Auto,
+            window: 0,
+            late: 0,
         }
     }
 }
@@ -706,7 +750,7 @@ fn box_spot(b: &Boxed) -> Vec2 {
 fn away(class: Class, mouth: Vec2) -> Vec2 {
     match class {
         Class::Feeder => OFFSHORE,
-        Class::Panamax | Class::Neo => mouth,
+        Class::Panamax | Class::Neo | Class::Ulcv => mouth,
     }
 }
 
@@ -739,6 +783,14 @@ pub fn turn_away(ship: &Feeder, stats: &mut DayStats, events: &mut Vec<Event>) {
 
 /// The ship casts off, paying its fee for the share of its boxes taken off;
 /// a Panamax never brought alongside pays nothing.
+/// The share of its fee a ship keeps back for waiting `late` steps at
+/// anchor past its window: so much for each so many seconds, up to a most.
+pub fn late_cut(late: u32, tuning: &Tuning) -> f32 {
+    let h = &tuning.harbor;
+    let steps = (late as f32 / seconds(h.late_step).max(1) as f32).ceil();
+    (steps * h.late_cut).min(h.late_max)
+}
+
 fn leave(feeder: &mut Feeder, ledger: &mut Ledger, stats: &mut DayStats, tuning: &Tuning, events: &mut Vec<Event>) {
     let was_in = matches!(feeder.phase, Phase::Alongside);
     feeder.phase = Phase::Departing;
@@ -747,8 +799,10 @@ fn leave(feeder: &mut Feeder, ledger: &mut Ledger, stats: &mut DayStats, tuning:
         Class::Feeder => tuning.feeder.fee,
         Class::Panamax => tuning.panamax.fee,
         Class::Neo => tuning.neo.fee,
+        Class::Ulcv => tuning.ulcv.fee,
     };
     let fee = full * i64::from(done) / i64::from(feeder.cargo.max(1));
+    let fee = fee - (fee as f32 * late_cut(feeder.late, tuning)).round() as i64;
     ledger.money += fee;
     stats.earned += fee;
     if !was_in {
@@ -780,11 +834,13 @@ pub fn make(rng: &mut Rng, ids: &mut Ids, class: Class, reefers: bool, tuning: &
         Class::Feeder => (tuning.feeder.per_bay_min, tuning.feeder.per_bay_max),
         Class::Panamax => (tuning.panamax.per_bay_min, tuning.panamax.per_bay_max),
         Class::Neo => (tuning.neo.per_bay_min, tuning.neo.per_bay_max),
+        Class::Ulcv => (tuning.ulcv.per_bay_min, tuning.ulcv.per_bay_max),
     };
     let name = match class {
         Class::Feeder => NAMES[rng.index(NAMES.len())],
         Class::Panamax => BIG_NAMES[rng.index(BIG_NAMES.len())],
         Class::Neo => NEO_NAMES[rng.index(NEO_NAMES.len())],
+        Class::Ulcv => ULCV_NAMES[rng.index(ULCV_NAMES.len())],
     }
     .to_string();
     let mut bays = vec![Vec::new(); class.bays()];

@@ -30,10 +30,12 @@ pub enum Project {
     /// A second deep berth on the channel's south side, east of the box
     /// berth, with its own crane, lane, yard and tractor.
     East,
+    /// The east berth dredged to 17 m, for the ULCV.
+    Mega,
 }
 
 impl Project {
-    pub const ALL: [Project; 8] = [
+    pub const ALL: [Project; 9] = [
         Project::Quay,
         Project::Dredge,
         Project::Berth,
@@ -42,6 +44,7 @@ impl Project {
         Project::Basin,
         Project::Neo,
         Project::East,
+        Project::Mega,
     ];
 
     pub fn name(self) -> &'static str {
@@ -54,6 +57,7 @@ impl Project {
             Project::Neo => "Dredge to 15 m",
             Project::Reefer => "Reefer points",
             Project::East => "East berth",
+            Project::Mega => "Megaberth",
         }
     }
 
@@ -67,6 +71,7 @@ impl Project {
             Project::Neo => tuning.build.neo_cost,
             Project::Reefer => tuning.build.reefer_cost,
             Project::East => tuning.build.east_cost,
+            Project::Mega => tuning.build.mega_cost,
         }
     }
 
@@ -81,6 +86,7 @@ impl Project {
             Project::Neo => "15 m: Neo-Panamaxes come too.",
             Project::Reefer => "Power in the yard: reefers.",
             Project::East => "A second deep berth: more ships.",
+            Project::Mega => "17 m at the east berth: ULCVs come.",
         }
     }
 
@@ -94,6 +100,7 @@ impl Project {
             Project::Neo => tuning.build.neo_days,
             Project::Reefer => tuning.build.reefer_days,
             Project::East => tuning.build.east_days,
+            Project::Mega => tuning.build.mega_days,
         }
     }
 }
@@ -129,6 +136,9 @@ pub struct Port {
     /// The east berth.
     #[serde(default)]
     pub east: Build,
+    /// The east berth dredged to 17 m.
+    #[serde(default)]
+    pub mega: Build,
 }
 
 impl Port {
@@ -142,6 +152,7 @@ impl Port {
             Project::Neo => self.neo,
             Project::Reefer => self.reefer,
             Project::East => self.east,
+            Project::Mega => self.mega,
         }
     }
 
@@ -155,6 +166,7 @@ impl Port {
             Project::Neo => &mut self.neo,
             Project::Reefer => &mut self.reefer,
             Project::East => &mut self.east,
+            Project::Mega => &mut self.mega,
         }
     }
 
@@ -195,6 +207,12 @@ impl Port {
         self.panamax() && self.east == Build::Done
     }
 
+    /// ULCVs come: the east berth is open and dredged to 17 m, and the
+    /// channel to 15 m.
+    pub fn mega(&self) -> bool {
+        self.east_open() && self.neo() && self.mega == Build::Done
+    }
+
     /// The yard has power points: some boxes come as reefers.
     pub fn reefers(&self) -> bool {
         self.terminal_open() && self.reefer == Build::Done
@@ -231,6 +249,8 @@ impl Port {
             Build::Not if project == Project::Reefer && self.berth == Build::Not => Some("Build the berth first."),
             Build::Not if project == Project::Neo && self.basin == Build::Not => Some("Dredge to 12 m first."),
             Build::Not if project == Project::East && self.basin == Build::Not => Some("Dredge to 12 m first."),
+            Build::Not if project == Project::Mega && self.east == Build::Not => Some("Build the east berth first."),
+            Build::Not if project == Project::Mega && self.neo == Build::Not => Some("Dredge to 15 m first."),
             Build::Not if money < project.cost(tuning) => Some("Not enough money."),
             Build::Not => None,
         }

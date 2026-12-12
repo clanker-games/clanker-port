@@ -79,6 +79,7 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
         Class::Feeder => ("feeder", 0),
         Class::Panamax => ("panamax", 1),
         Class::Neo => ("neo", 2),
+        Class::Ulcv => ("ulcv", 2),
     };
     let big = f.class.big();
     d.sprite(sprite, f.pos + vec2(2.0, 3.0)).flip_x(big).rotate(f.heading).blend(Blend::Darker);

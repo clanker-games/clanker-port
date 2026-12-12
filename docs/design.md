@@ -189,14 +189,15 @@ See docs/plan.md for the status. In short:
 | How do reefers work? (M8) | Power points are their own build after the berth ($3000, a day). Then about a quarter of the boxes are reefers; one in the yard is plugged in with Z ($40 bonus) and spoils after 45 s without power ($150) |
 | What is the Neo-Panamax? (M8) | After dredging to 15 m, every other big-ship day (days 4, 8, 12...) brings one: 10 bays of 2 to 3 boxes, answers helm and tug at 0.75, due at 5% of the day, $4400. Too much for one person in a day on purpose: it is the reason to have a crew |
 | Is there harbor master scheduling? (M8) | Not beyond the Ships tab's call in: with one berth of each kind every ship takes its own berth in turn. Assigning ships and crews to berths comes with a second deep berth |
-| Is there a ULCV? (M8) | Not yet: it needs a second deep berth and longer crane rails, which this basin does not have |
+| Is there a ULCV? (M10) | Yes, after the Megaberth (17 m at the east berth, $40,000): every third big ship, twelve bays packed within the crane's rails, east berth only |
 | How does customs work? (M8) | Only a Panamax brings flagged boxes (about 15%). Hold Z beside one in the yard for 2 s to clear it, $30 each; its truck waits, and the day waits, until it is cleared. No fine: the cost is the slot and the time |
 | Does a truck take an unplugged reefer? (M8) | No: its truck waits until it is on power or spoiled, and the day does not end while one stands unplugged, so none is left warming overnight unless overtime runs out |
 | Where does the second deep berth go? (M9) | On the channel's south side east of the box berth, laid out like it; the port runs on to 1600 px |
 | How does a ship pass the east berth? (M9) | North of the ship lying there; touching it costs $300, as a bank does |
 | How many ships come once there are two berths? (M9) | A big ship every day and three feeders, so one berth alone would leave ships waiting |
 | Where do ships wait for a berth? (M9) | At the outer anchorage, off screen east of the mouth, listed on the board. They wait all day; any still there at the end of overtime leave unpaid |
-| Which berth does a ship take? (M9) | The first free one, west first, until the harbor master picks (M10) |
+| Which berth does a ship take? (M9, M10) | The first free one, west first, unless you pick its berth on the Ships tab; a pick also calls it in next |
+| What does keeping a ship waiting cost? (M10) | Its window is 30 s from anchoring; after that 5% off its fee for every 10 s, at most half |
 | Can two big ships use the channel at once? (M9) | No: the next comes in only once the last is alongside and none is leaving, as a port's traffic service would have it |
 | Who works the east berth? (M9) | Its own crane driver and trucker, hired as a second hand for those jobs; the reefer tech and inspector cover both yards |
 | Do the yards still empty themselves? (M11) | Until M11, yes: a truck takes each box after 30 s. M11 gives boxes a road or rail mark and real trucks and trains |

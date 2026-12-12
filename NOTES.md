@@ -34,6 +34,10 @@ v0.3, dated today, and commits nothing. -->
 - Build the east berth, a second deep berth with its own crane and tractor. Ships then wait at the outer anchorage and go to whichever berth is free, the box berth first; the board lists them.
 - A big ship for the box berth passes north of a ship at the east berth: touching it costs what a bank does.
 - Hire a second crane driver and trucker for the east berth (the Crew tab's "Crane E" and "Tractor E"). You work either berth.
+- Each ship at the outer anchorage has a window. Kept waiting past it, it pays less, a little more every few seconds; the Ships tab shows which are late.
+- Pick a waiting ship's berth on the Ships tab (Auto, West or East). Picking calls it in next, and it waits for that berth.
+- Move your one crane driver or trucker to the other berth on the Crew tab, from the next day.
+- Build the Megaberth (17 m at the east berth, after the east berth and 15 m) and every third big ship is a ULCV: twelve bays, and only the east berth takes it.
 
 ## Interface
 

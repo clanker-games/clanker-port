@@ -802,6 +802,7 @@ def ship(cls):
         "feeder": (110, 13, 6, 30, "B", "b", "r"),
         "panamax": (140, 14, 8, 30, "l", "L", "r"),
         "neo": (150, 16, 10, 22, "R", "r", "k"),
+        "ulcv": (156, 18, 12, 18, "G", "g", "r"),
     }[cls]
     w, h = 2 * hx + 1, 2 * hy + 1
     c = Canvas(w, h)
@@ -1053,6 +1054,7 @@ def build():
     add("feeder", ship("feeder"), origin=(110, 13), outline="k", comment="Box ships from above, bow to the right.")
     add("panamax", ship("panamax"), origin=(140, 14), outline="k")
     add("neo", ship("neo"), origin=(150, 16), outline="k")
+    add("ulcv", ship("ulcv"), origin=(156, 18), outline="k")
     add("bridge", [bridge("r", "W"), bridge("l", "W"), bridge("b", "j")], origin=(10, 27), outline="k",
         comment="A ship's bridge and funnel: feeder, Panamax, Neo-Panamax.")
     add("tug", tug(), origin=(10, 6), outline="k", comment="The tug from above, bow to the right.")

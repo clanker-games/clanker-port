@@ -2,11 +2,11 @@
 
 ## Status (2026-12-12)
 
-M1 to M9 are done and tested headless; M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth; 150 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M9 are on `main` in msholmesdev/clanker-port.
+M1 to M10 are done and tested headless; M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV; 157 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M10 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
-Next: M10 and M11, below (M9 is done): a second deep berth, the harbor master's work, and a warehouse where trucks and trains take the cargo away. Matthew picked the harbor master work on 2026-12-12 and asked for the warehouse the same day.
+Next: M11, below: a warehouse where trucks and trains take the cargo away. Matthew picked the harbor master work on 2026-12-12 and asked for the warehouse the same day.
 
 ## Milestones
 
@@ -99,13 +99,14 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Checks: `tests/east.rs` (building it after 12 m; the anchorage, dispatch to both berths and ships turned away at the end of overtime; one big ship on the channel and the feeders' waits; the pilot passing a ship at the east berth, and touching it; your climbing and driving the east crane; east hands on the Crew tab; a big ship brought to the east berth and unloaded there by a crew; a day worked by a crew at both berths, and its save). `tests/world.rs` draws the four new starts. Four days in a row with a crew, with and without Neo-Panamaxes, touched no bank and lost no ship.
 - Starts: `east` (the morning it opens, on its quay), `east_busy` (a feeder at each berth and a Panamax at anchor, you at the east crane), `east_passing` (you piloting a Panamax past a feeder at the east berth) and `east_crew` (a day with every hand at both berths).
 
-### M10, the harbor master
+### M10, the harbor master: done
 
-- The Ships tab is where the harbor master works: each ship at the outer anchorage has its berth (Auto, West or East) to pick, and any one can be called in next.
-- Ships are expected: each has a window, and one kept waiting at the anchorage past its window pays less for every minute more, so the order matters.
-- The Crew tab moves a crane driver or trucker to the other berth for the next day.
-- The ULCV, the largest container ship: dredge the east berth to 17 m and lengthen its crane rails ("Megaberth"). A ULCV is longer than a Neo-Panamax, has twelve bays and comes only to the east berth.
-- Checks: `tests/harbor.rs`.
+- The Ships tab is where the harbor master works: each ship at the outer anchorage shows when it wants a berth by, and its berth button cycles Auto, West, East. Picking a berth also calls that ship in next, and it then waits for that berth even if the other comes free.
+- Ships are expected: each has a window of 30 s from when it anchors. One kept past its window pays 5% less for every 10 s more, at most half; the board shows it as Late in red, with the cut.
+- The Crew tab moves your crane driver or trucker to the other berth from the next day, when only one of that job is hired.
+- The ULCV: build the Megaberth on the board ($40,000, 5 days, after the east berth and 15 m), which dredges the east berth to 17 m. Every third big ship is then a ULCV: twelve bays of two or three boxes, packed close so all twelve lie within the east crane's rails, $6600 in full. It goes only to the east berth, and only while no big ship lies at the box berth; while it is in, no big ship goes to the box berth, as it fills the channel.
+- Checks: `tests/harbor.rs` (the board's windows and late rows, picking a berth, the late pay cut, moving a hand, the Megaberth and where the ULCV may go, a ULCV brought in and unloaded by a crew). `tests/world.rs` draws the three new starts.
+- Starts: `anchorage` (the board open on two ships at anchor, one late), `ulcv` (a ULCV due, you at the east pilot post) and `ulcv_crew` (a ULCV's day with a full crew at both berths, you on the east quay).
 
 ### M11, the warehouse and the railhead
 

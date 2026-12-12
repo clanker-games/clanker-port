@@ -109,6 +109,8 @@ neo_cost = 16000       # dredge the basin and channel on to 15 m, after 12 m
 neo_days = 3
 east_cost = 24000      # a second deep berth on the channel, after 12 m: crane, lane, yard, tractor
 east_days = 4
+mega_cost = 40000      # the east berth dredged to 17 m for the ULCV, after the east berth and 15 m
+mega_days = 5
 
 [coaster]
 per_day = 2            # coasters due a day, once the quay is open and dredged
@@ -243,3 +245,21 @@ reach = 10.0           # how near its slot to stand to inspect it
 feeders = 3            # feeders a day
 big_every = 1          # a big ship every this many days
 feeder_first_at = 0.08 # the share of the day the first feeder is due; the next spread to last_at
+
+# Ships at the outer anchorage expect a berth within a window; past it each
+# pays less for every so many seconds more.
+[harbor]
+window = 30.0          # seconds at anchor a ship expects at most
+late_step = 10.0       # past that, each this many seconds...
+late_cut = 0.05        # ...takes this share off its fee
+late_max = 0.5         # at most this share
+
+# The ULCV, the largest box ship: twelve bays, for the east berth once it is
+# a Megaberth. It fills the channel, and answers slowest of all.
+[ulcv]
+every = 3              # of the big-ship days, one in this many
+first_at = 0.04
+per_bay_min = 2
+per_bay_max = 3
+fee = 6600
+handling = 0.6

@@ -191,6 +191,8 @@ pub struct BuildTuning {
     pub neo_days: u32,
     pub east_cost: i64,
     pub east_days: u32,
+    pub mega_cost: i64,
+    pub mega_days: u32,
 }
 
 /// Once the east berth is built: how many ships come.
@@ -200,6 +202,33 @@ pub struct EastTuning {
     pub feeders: u32,
     pub big_every: u32,
     pub feeder_first_at: f32,
+}
+
+/// The harbor master's work: how long a ship at the outer anchorage will
+/// wait for a berth before it pays less.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HarborTuning {
+    /// Seconds a ship expects to wait at most.
+    pub window: f32,
+    /// Past that, it pays `late_cut` less for each `late_step` seconds, up
+    /// to `late_max` less.
+    pub late_step: f32,
+    pub late_cut: f32,
+    pub late_max: f32,
+}
+
+/// The ULCV, once the east berth is a Megaberth.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UlcvTuning {
+    /// Of the big-ship days, one in this many brings a ULCV.
+    pub every: u32,
+    pub first_at: f32,
+    pub per_bay_min: u32,
+    pub per_bay_max: u32,
+    pub fee: i64,
+    pub handling: f32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -390,6 +419,8 @@ pub struct Tuning {
     pub tractor: TractorTuning,
     pub panamax: PanamaxTuning,
     pub neo: NeoTuning,
+    pub ulcv: UlcvTuning,
+    pub harbor: HarborTuning,
     pub pilot: PilotTuning,
     pub tug: TugTuning,
     pub reefer: ReeferTuning,
@@ -746,6 +777,19 @@ impl World {
     /// Hires the hand on offer for `job` today, or lets the one hired go.
     pub fn toggle_hire(&mut self, job: Job, events: &mut Vec<Event>) {
         self.toggle_hand(job, false, events);
+    }
+
+    /// Sends the one hand of `job` to the other berth, from tomorrow: only a
+    /// crane driver or trucker, and only where that berth has none.
+    pub fn move_hand(&mut self, job: Job) {
+        if !self.port.east_open() || !crew::EAST_JOBS.contains(&job) {
+            return;
+        }
+        let hands: Vec<usize> = (0..self.crew.len()).filter(|&k| self.crew[k].job == job).collect();
+        if let [k] = hands[..] {
+            self.crew[k].east = !self.crew[k].east;
+            self.crew.sort_by_key(|hand| (hand.job.index(), hand.east));
+        }
     }
 
     /// The same, for the box berth's job or, with `east`, the east berth's.
@@ -1211,6 +1255,11 @@ impl World {
             }
             Act::Hire(job) => self.toggle_hire(job, events),
             Act::HireEast(job) => self.toggle_hand(job, true, events),
+            Act::Pick(id) => {
+                harbor::pick(&mut self.harbor, id);
+                events.push(Event::CalledIn { ship: id });
+            }
+            Act::Move(job) => self.move_hand(job),
             Act::Buy(project) => {
                 let before = self.ledger.money;
                 self.port.buy(project, &mut self.ledger.money, &self.tuning, events);
@@ -1471,6 +1520,13 @@ impl Game for World {
         }
         if t.neo_day && !self.port.neo() {
             return Err("a Neo-Panamax day at a basin not dredged to 15 m".to_string());
+        }
+        if t.feeders.iter().any(|f| f.class == terminal::Class::Ulcv) {
+            return Err("a ULCV at the box berth".to_string());
+        }
+        let ulcvs = self.east.feeders.iter().chain(&self.harbor.anchored).filter(|f| f.class == terminal::Class::Ulcv);
+        if ulcvs.count() > 0 && !self.port.mega() {
+            return Err("a ULCV at an east berth that is no Megaberth".to_string());
         }
         if !self.day.working() && !(t.feeders.is_empty() && self.east.feeders.is_empty()) {
             return Err("the day is over with a feeder still in sight".to_string());
