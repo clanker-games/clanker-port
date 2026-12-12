@@ -67,6 +67,9 @@ pub struct DayStats {
     pub cars_lost: u32,
     #[serde(default)]
     pub ferries: u32,
+    /// Crates of fish sold at the market (M37).
+    #[serde(default)]
+    pub crates: u32,
     /// Paid for building.
     pub built: i64,
     /// The mastery levels reached today.

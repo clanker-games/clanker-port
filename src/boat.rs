@@ -112,6 +112,11 @@ pub struct Boat {
     /// The frame it reached the berth, and the frame its last line was cast off.
     pub berthed_at: u64,
     pub cast_off_at: u64,
+    /// Crates of fish in its hold for the market, and those taken off (M37).
+    #[serde(default)]
+    pub catch: u32,
+    #[serde(default)]
+    pub landed: u32,
 }
 
 impl Boat {
@@ -150,6 +155,8 @@ impl Boat {
             settled: false,
             berthed_at: 0,
             cast_off_at: 0,
+            catch: 0,
+            landed: 0,
         }
     }
 
@@ -189,7 +196,7 @@ impl Boat {
     /// Every job is done and it can be cast off.
     pub fn ready_to_go(&self) -> bool {
         self.phase == Phase::AtBerth
-            && (self.settled || (!self.needs_fuel() && self.stores_left().is_empty()))
+            && (self.settled || (!self.needs_fuel() && self.stores_left().is_empty() && crate::market::left(self) == 0))
             && !self.filling
     }
 }

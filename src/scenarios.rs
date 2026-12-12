@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 67] = [
+pub const NAMES: [&str; 69] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -94,6 +94,8 @@ pub const NAMES: [&str; 67] = [
     "goals",
     "ferry",
     "ferry_crew",
+    "market",
+    "market_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -429,6 +431,31 @@ pub fn build(world: &mut World, name: &str) {
             let left = seconds(world.tuning.ferry.stay_max);
             world.ferries.cars.push(Car { id: b, pos: BAYS[1], paint: 0, upright: true, spot: Spot::Parked { bay: 1, left } });
             world.worker.pos = RAMP_END + vec2(10.0, 4.0);
+        }
+        // The fish market built (M37) and a fishing boat tied off with three
+        // crates in its hold, fuel and stores already seen to; you at its
+        // hatch.
+        "market" => {
+            world.port.market = Build::Done;
+            let mut boat = moored(world);
+            boat.sold = boat.tank_full - boat.tank;
+            boat.tank = boat.tank_full;
+            boat.fueled = true;
+            boat.order.clear();
+            boat.catch = 3;
+            world.worker.pos = crate::layout::market::HATCH + vec2(2.0, 2.0);
+            world.boats.push(boat);
+        }
+        // A whole day with the fish market built, a hand at every pier job,
+        // the fish porter among them.
+        "market_crew" => {
+            world.port.market = Build::Done;
+            world.day.schedule = day::plan(&mut world.rng, &world.tuning);
+            for job in world.port.jobs() {
+                world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
+                world.crew.push(crew::candidate(job, 1, &world.tuning));
+            }
+            world.hires = crew::turn_out(&world.crew, world.day.number);
         }
         // A whole day with the ferry ramp built and the quay open, a hand at
         // every job, the car driver among them.
@@ -906,6 +933,7 @@ pub fn build(world: &mut World, name: &str) {
             | "goals"
             | "ferry"
             | "ferry_crew"
+            | "market_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

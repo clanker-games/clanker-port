@@ -56,13 +56,15 @@ pub enum Project {
     Lights,
     /// The gate house staffed: trucks show a pass at the barrier (M33).
     Checks,
+    /// A stall on the pier that buys the fishing boats' catch (M37).
+    Market,
     /// A ramp at the pier's west end: a car ferry calls and its cars are
     /// driven off and parked (M36).
     Ferry,
 }
 
 impl Project {
-    pub const ALL: [Project; 19] = [
+    pub const ALL: [Project; 20] = [
         Project::Quay,
         Project::Dredge,
         Project::Berth,
@@ -73,6 +75,7 @@ impl Project {
         Project::Warehouse,
         Project::Bunker,
         Project::Ferry,
+        Project::Market,
         Project::Basin,
         Project::Neo,
         Project::East,
@@ -111,6 +114,7 @@ impl Project {
             Project::Lights => "Floodlights",
             Project::Bunker => "Bunker barge",
             Project::Ferry => "Ferry ramp",
+            Project::Market => "Fish market",
         }
     }
 
@@ -135,6 +139,7 @@ impl Project {
             Project::Bunker => tuning.build.bunker_cost,
             Project::Checks => tuning.build.checks_cost,
             Project::Ferry => tuning.build.ferry_cost,
+            Project::Market => tuning.build.market_cost,
         }
     }
 
@@ -160,6 +165,7 @@ impl Project {
             Project::Bunker => "Ships alongside can buy fuel.",
             Project::Checks => "Trucks show passes; check them.",
             Project::Ferry => "A car ferry calls twice a day.",
+            Project::Market => "Boats bring fish to sell.",
         }
     }
 
@@ -184,6 +190,7 @@ impl Project {
             Project::Bunker => tuning.build.bunker_days,
             Project::Checks => tuning.build.checks_days,
             Project::Ferry => tuning.build.ferry_days,
+            Project::Market => tuning.build.market_days,
         }
     }
 }
@@ -250,6 +257,9 @@ pub struct Port {
     /// The ferry ramp (M36).
     #[serde(default)]
     pub ferry: Build,
+    /// The fish market (M37).
+    #[serde(default)]
+    pub market: Build,
     /// Goals met so far, in order (M35).
     #[serde(default)]
     pub goals: u32,
@@ -286,6 +296,7 @@ impl Port {
             Project::Bunker => self.bunker,
             Project::Checks => self.checks,
             Project::Ferry => self.ferry,
+            Project::Market => self.market,
         }
     }
 
@@ -310,6 +321,7 @@ impl Port {
             Project::Bunker => &mut self.bunker,
             Project::Checks => &mut self.checks,
             Project::Ferry => &mut self.ferry,
+            Project::Market => &mut self.market,
         }
     }
 
@@ -393,6 +405,11 @@ impl Port {
     }
 
     /// The bunker barge is in the water, and ships come to the box berth.
+    /// Boats bring fish: the market is built (M37).
+    pub fn market(&self) -> bool {
+        self.market == Build::Done
+    }
+
     /// The car ferry calls: its ramp is built (M36).
     pub fn ferries(&self) -> bool {
         self.ferry == Build::Done
@@ -429,6 +446,7 @@ impl Port {
                 Job::Clerk => self.checks(),
                 Job::Fire => self.terminal_open(),
                 Job::Ferry => self.ferries(),
+                Job::Fish => self.market(),
             })
             .collect()
     }

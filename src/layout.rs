@@ -322,6 +322,18 @@ pub mod ferry {
     pub const BAY_H: f32 = 18.0;
 }
 
+/// The fish market's stall on the pier, west of the chandler's shed, and the
+/// boat's hatch on the planks where its crates come up (M37).
+pub mod market {
+    use super::down;
+    use engine::prelude::*;
+
+    pub const STALL: Rect = Rect::new(178.0, down(127.0), 42.0, 22.0);
+    /// Where the porter stands to sell a crate: the counter's front.
+    pub const COUNTER: Vec2 = Vec2 { x: 199.0, y: down(127.0) + 26.0 };
+    pub const HATCH: Vec2 = Vec2 { x: 172.0, y: 108.0 };
+}
+
 /// The east berth, once built: a second deep berth cut into the channel's
 /// south side, laid out exactly as the box berth is, `DX` further east. Its
 /// crane, lane, yard and tractor keep the box berth's coordinates in their

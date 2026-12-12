@@ -37,6 +37,8 @@ pub enum Hands {
     Extinguisher,
     /// At the wheel of a car off the ferry (M36).
     Car { car: u32 },
+    /// A crate of fish off a boat, taken at the day's clock `since` (M37).
+    Crate { since: u32 },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

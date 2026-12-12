@@ -19,6 +19,7 @@ use crate::layout::{APRON, BINS, BOLLARDS, FUEL_SPOT, HANDOFF, LOCKS, PUMP, WORK
 use crate::quay;
 use crate::deep;
 use crate::bunker::{self, Bunker};
+use crate::layout::market::{COUNTER, HATCH};
 use crate::layout::deep::{BASIN_TOP, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TUG_HOME, TUG_STAIR, TURN};
 use crate::layout::terminal::{BAY_Y, CRANE_MAX, GROUND, LANE_Y, slot};
 use crate::terminal::{self, Phase as TermPhase};
@@ -362,6 +363,7 @@ fn pier_work(
         return match worker.hands {
             Hands::Nozzle => Some(arrive(worker.pos, PUMP, PUMP_REACH - 2.0, press)),
             Hands::Item { item } => Some(arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press)),
+            Hands::Crate { .. } => Some(arrive(worker.pos, COUNTER, world.tuning.market.reach - 3.0, press)),
             _ => None,
         };
     };
@@ -399,6 +401,7 @@ fn pier_work(
             }
             return Some(arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press));
         }
+        Hands::Crate { .. } => return Some(arrive(worker.pos, COUNTER, tuning.market.reach - 3.0, press)),
         Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } => {}
     }
 
@@ -427,6 +430,9 @@ fn pier_work(
         if let Some(item) = left.first().copied() {
             return Some(arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press));
         }
+    }
+    if jobs.contains(&Job::Fish) && !boat.settled && crate::market::left(boat) > 0 && !nearer(others, worker, Job::Fish, HATCH) {
+        return Some(arrive(worker.pos, HATCH, tuning.market.reach - 3.0, press));
     }
     if jobs.contains(&Job::Lines) && boat.ready_to_go() {
         // Cast off: once one line is free the boat is no longer moored.

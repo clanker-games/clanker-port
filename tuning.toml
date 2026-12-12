@@ -85,6 +85,7 @@ fitter = [2, 5, 10]    # cranes fixed with no part wasted
 clerk = [6, 15, 30]    # passes checked rightly
 fire = [1, 3, 6]        # yard fires put out before half burnt
 ferry = [4, 12, 24]     # cars parked square in their bay off the ferry
+fish = [6, 18, 36]      # crates of fish brought to the market fresh
 
 [crew]
 care_min = 0.55        # the least careful hand on offer
@@ -135,6 +136,8 @@ checks_cost = 3000     # staff for the gate house: trucks show passes to check
 checks_days = 1
 ferry_cost = 5000      # a ramp at the pier's west end and a car park: a car ferry calls
 ferry_days = 2
+market_cost = 1500     # a fish market stall on the pier: boats bring crates of fish
+market_days = 1
 lights_days = 1
 
 [coaster]
@@ -442,3 +445,15 @@ clean_y = 3.5
 drive = 60.0           # a car's speed, pixels a second
 stay_min = 40.0        # seconds a parked car waits for its owner
 stay_max = 80.0
+
+# The fish market (M37). Once its stall is built, `share` of the fishing
+# boats come in with crates of fish. Z at the hatch takes one up; Z at the
+# market's counter sells it. A boat is done once its hold is empty.
+[market]
+share = 0.6
+crates_min = 2
+crates_max = 4
+price = 6              # a crate sold
+fresh_bonus = 2        # and more for one brought within `fresh` seconds
+fresh = 6.0
+reach = 12.0           # how near the hatch or the counter

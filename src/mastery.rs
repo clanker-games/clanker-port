@@ -42,10 +42,12 @@ pub enum Job {
     Fire,
     /// The car driver: cars off the ferry, parked in the car park (M36).
     Ferry,
+    /// The fish porter: crates off the boats to the market (M37).
+    Fish,
 }
 
 impl Job {
-    pub const ALL: [Job; 17] = [
+    pub const ALL: [Job; 18] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -63,6 +65,7 @@ impl Job {
         Job::Clerk,
         Job::Fire,
         Job::Ferry,
+        Job::Fish,
     ];
 
     /// With the deep basin and no reefer points.
@@ -130,6 +133,7 @@ impl Job {
             Job::Clerk => 14,
             Job::Fire => 15,
             Job::Ferry => 16,
+            Job::Fish => 17,
         }
     }
 
@@ -168,6 +172,7 @@ impl Job {
             Job::Clerk => "Gate",
             Job::Fire => "Fire",
             Job::Ferry => "Ferry",
+            Job::Fish => "Fish",
         }
     }
 
@@ -191,6 +196,7 @@ impl Job {
             Job::Clerk => "Gate clerk",
             Job::Fire => "Fire warden",
             Job::Ferry => "Car driver",
+            Job::Fish => "Fish porter",
         }
     }
 
@@ -214,6 +220,7 @@ impl Job {
             Job::Clerk => tuning.mastery.clerk,
             Job::Fire => tuning.mastery.fire,
             Job::Ferry => tuning.mastery.ferry,
+            Job::Fish => tuning.mastery.fish,
         }
     }
 }

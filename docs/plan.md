@@ -2,7 +2,7 @@
 
 ## Status (2026-12-12)
 
-M1 to M36 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 286 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M36 are on `main` in msholmesdev/clanker-port.
+M1 to M37 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 297 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M37 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -311,6 +311,16 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - The long run now buys the ramp too, so it runs 46 days to finish the board.
 - Checks: `tests/ferry.rs`, 13 tests: what the ramp needs and brings, two calls a day, none without it, getting in, a neat car and a crooked one, a taken bay, staying on the pier, the quick turnaround, the ferry's crew, owners fetching cars, a hired car driver's day, and a save.
 - Pictures: `shots-m36/ferry_docked.png`, `shots-m36/driving.png`, `shots-m36/ferry_crew.png`.
+
+### M37, a fish market: done
+
+- A Fish market on the Build tab ($1,500, one day, nothing needed first): a striped stall on the pier road between the shed and the pump.
+- Once it is built, about three fishing boats in five come in with two to four crates of fish. The jobs bar shows FISH; crates sit on deck by the hatch and a yellow mark shows where to stand.
+- With the boat tied off, Z at the hatch takes a crate; Z at the stall's counter sells it for $6, $2 more if it took under 6 seconds. X at the hatch puts it back. A boat is not done, and will not cast off, until its hold is empty (unless it settled past closing).
+- A new job, the fish porter: mastered by fresh crates, hired like the rest. The Day tab counts the crates.
+- The long run buys the market after the ferry, so it now runs 48 days to finish the board.
+- Checks: `tests/market.rs`, 11 tests: what the stall brings, taking a crate, a fresh sale and a slow one, putting one back, Z in the wrong place, the boat waiting on its hold, no fish without the market, a hired porter's day, the drawing, and a crate dropped at day's end.
+- Pictures: `shots-m37/hatch.png`, `shots-m37/carrying.png`, `shots-m37/porter.png`.
 
 ## Open questions
 

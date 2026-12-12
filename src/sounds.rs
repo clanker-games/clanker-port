@@ -65,6 +65,8 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::GoalMet { .. } => "coin",
         Event::FerryArriving { .. } | Event::FerryDocked { .. } => "truck_horn",
         Event::CarTaken { .. } => "clank",
+        Event::CrateTaken { .. } | Event::CrateBack { .. } => "pallet_down",
+        Event::CrateSold { .. } => "coin",
         Event::CarParked { clean: true, .. } | Event::FerryLeaving { .. } => "coin",
         Event::CarParked { .. } => "box_down",
         Event::BoxBurnt { .. } => "wrong",

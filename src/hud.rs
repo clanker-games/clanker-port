@@ -565,6 +565,9 @@ fn jobs_bar(world: &World, boat: &Boat, d: &mut DrawList) {
         };
         jobs.push((item.label(), done));
     }
+    if boat.catch > 0 {
+        jobs.push(("FISH", crate::market::left(boat) == 0));
+    }
     let mut at = 4.0 + 8.0 * (boat.name.len() as f32 + 1.0);
     for (label, done) in jobs {
         let color = if done { pal::GREEN } else { pal::YARD_LIT };
@@ -813,6 +816,15 @@ fn pass_hint(world: &World) -> Option<String> {
     })
 }
 
+/// Carrying a crate of fish: where to take it.
+fn market_hint(world: &World) -> Option<String> {
+    let Hands::Crate { .. } = world.worker.hands else { return None };
+    if world.worker.near(crate::layout::market::COUNTER, world.tuning.market.reach) {
+        return Some("Z: sell the fish.".to_string());
+    }
+    Some("Take the fish to the market stall.".to_string())
+}
+
 pub fn hint(world: &World) -> String {
     if let Some(board) = &world.board {
         return crate::board::hint(board);
@@ -824,6 +836,9 @@ pub fn hint(world: &World) -> String {
         return hint;
     }
     if let Some(hint) = ferry_hint(world) {
+        return hint;
+    }
+    if let Some(hint) = market_hint(world) {
         return hint;
     }
     if let Some(hint) = pass_hint(world) {
@@ -892,7 +907,7 @@ pub fn hint(world: &World) -> String {
             }
             return format!("Take the {name} to the crew.");
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } | Hands::Crate { .. } => {}
     }
     for (i, line) in boat.lines.iter().enumerate() {
         match line.state {
@@ -925,6 +940,12 @@ pub fn hint(world: &World) -> String {
             return format!("Z: take the {name}.");
         }
         return format!("It wants {name}. Go to the shed.");
+    }
+    if world.port.market() && crate::market::left(boat) > 0 && !boat.settled {
+        if w.near(crate::layout::market::HATCH, world.tuning.market.reach) {
+            return "Z: take a crate of fish.".to_string();
+        }
+        return "It has fish. Go to its hatch.".to_string();
     }
     "All done. Cast off: Z at each bollard.".to_string()
 }

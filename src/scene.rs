@@ -124,12 +124,18 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
     d.sprite("pump", PUMP).tag("pump", 0);
     shed(d);
+    if world.port.market() {
+        market_stall(world, d);
+    }
     if let Some(boat) = world.boat() {
         lines(world, boat, lift, d);
         if boat.moored() && boat.needs_fuel() {
             // The spot to stand to fill it, a yellow mark on the planks.
             let mark = Rect::centered(FUEL_SPOT, 6.0, 2.0);
             d.rect(mark, pal::YELLOW).tag("fuel_spot", boat.id);
+        }
+        if world.port.market() {
+            hold(world, boat, lift, d);
         }
         if boat.moored() && !boat.stores_left().is_empty() {
             // Where to hand stores up: a crate mark on the planks.
@@ -253,6 +259,67 @@ fn shed(d: &mut DrawList) {
         d.sprite("bin", at).tag("bin", item.index() as u32);
         draw_item(item, at - vec2(0.0, 1.0), d);
     }
+}
+
+/// The fish market's stall (M37): a red and white awning over a counter of
+/// ice with the day's fish laid out, and a chalk board of crates sold.
+fn market_stall(world: &World, d: &mut DrawList) {
+    use crate::layout::market::{COUNTER, STALL};
+    let s = STALL;
+    d.rect(Rect::new(s.x + 3.0, s.y + 3.0, s.w, s.h), pal::INK).blend(Blend::Darker);
+    // Back wall and posts.
+    d.rect(Rect::new(s.x, s.y + 6.0, s.w, s.h - 6.0), pal::PLANK_DARK).tag("market", 0);
+    d.rect(Rect::new(s.x + 1.0, s.y + 6.0, 2.0, s.h - 6.0), pal::IRON).tag("market", 0);
+    d.rect(Rect::new(s.x + s.w - 3.0, s.y + 6.0, 2.0, s.h - 6.0), pal::IRON).tag("market", 0);
+    // The striped awning.
+    for k in 0..7 {
+        let colour = if k % 2 == 0 { pal::RED } else { pal::HULL_LIT };
+        d.rect(Rect::new(s.x + k as f32 * 6.0, s.y, 6.0, 7.0), colour).tag("market", 0);
+        d.rect(Rect::new(s.x + k as f32 * 6.0 + 1.0, s.y + 7.0, 4.0, 1.0), colour).tag("market", 0);
+    }
+    d.line(vec2(s.x, s.y + 7.0), vec2(s.x + s.w - 1.0, s.y + 7.0), pal::RED_DARK).tag("market", 0);
+    // The counter: ice with fish on it, the more sold the fewer left.
+    let top = s.y + s.h - 8.0;
+    d.rect(Rect::new(s.x + 4.0, top, s.w - 8.0, 6.0), pal::FOAM).tag("market_counter", 0);
+    d.rect(Rect::new(s.x + 4.0, top + 6.0, s.w - 8.0, 2.0), pal::IRON_DARK).tag("market_counter", 0);
+    let shown = 2 + (world.day.stats.crates.min(4) as usize) * 2;
+    for k in 0..shown.min(10) {
+        let x = s.x + 6.0 + k as f32 * 3.0;
+        let y = top + 1.0 + (k % 2) as f32 * 2.0;
+        let colour = if k % 3 == 1 { pal::RED_LIT } else { pal::IRON };
+        d.rect(Rect::new(x, y, 3.0, 1.0), colour).tag("market_fish", k as u32);
+        d.rect(Rect::new(x + 2.0, y - 1.0, 1.0, 3.0), colour).tag("market_fish", k as u32);
+    }
+    // Where the porter stands to sell: a yellow mark when they carry fish.
+    let carrying = world.workers().iter().any(|w| matches!(w.hands, Hands::Crate { .. }));
+    if carrying {
+        d.rect_outline(Rect::centered(COUNTER, 8.0, 3.0), pal::YELLOW).tag("market_mark", 0);
+    }
+}
+
+/// The catch still in a tied-off boat's hold: crates stacked by its hatch,
+/// and a yellow mark on the planks where the porter takes them.
+fn hold(world: &World, boat: &Boat, lift: f32, d: &mut DrawList) {
+    use crate::layout::market::HATCH;
+    let left = crate::market::left(boat);
+    if left == 0 || !boat.moored() {
+        return;
+    }
+    let deck = vec2(HATCH.x - 4.0, HATCH.y - 15.0 - lift);
+    for k in 0..left.min(4) {
+        fish_crate(deck + vec2((k % 2) as f32 * 7.0, -((k / 2) as f32) * 4.0), d);
+    }
+    if boat.moored() && !world.workers().iter().any(|w| matches!(w.hands, Hands::Crate { .. }) && w.pos.distance(HATCH) < 4.0) {
+        d.rect_outline(Rect::centered(HATCH, 7.0, 3.0), pal::YELLOW).tag("hatch", boat.id);
+    }
+}
+
+/// A crate of fish on ice, as it sits in a hold or in a porter's arms.
+pub fn fish_crate(at: Vec2, d: &mut DrawList) {
+    d.rect(Rect::new(at.x - 3.0, at.y, 7.0, 4.0), pal::PLANK_LIT).tag("fish_crate", 0);
+    d.rect(Rect::new(at.x - 2.0, at.y, 5.0, 1.0), pal::FOAM).tag("fish_crate", 0);
+    d.rect(Rect::new(at.x - 1.0, at.y - 1.0, 3.0, 1.0), pal::IRON_LIT).tag("fish_crate", 0);
+    d.line(vec2(at.x - 3.0, at.y + 3.0), vec2(at.x + 3.0, at.y + 3.0), pal::PLANK_DARK).tag("fish_crate", 0);
 }
 
 /// One of the stores, as it sits in a bin or in the worker's arms.
@@ -524,7 +591,7 @@ fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut 
         d.sprite(sprite, w.pos - vec2(0.0, 6.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
         return;
     }
-    let busy = matches!(w.hands, Hands::Line { .. } | Hands::Item { .. });
+    let busy = matches!(w.hands, Hands::Line { .. } | Hands::Item { .. } | Hands::Crate { .. });
     let frame = if w.walked > 0 {
         [1, 2, 1, 0][(w.walked / 8 % 4) as usize]
     } else if busy {
@@ -537,6 +604,9 @@ fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut 
     d.sprite(sprite, w.pos).frame(frame).flip_x(w.facing_left).tag(tag, id);
     if let Hands::Item { item } = w.hands {
         draw_item(item, w.pos - vec2(0.0, 14.0), d);
+    }
+    if let Hands::Crate { .. } = w.hands {
+        fish_crate(w.pos - vec2(0.0, 15.0), d);
     }
     if w.hands == Hands::Extinguisher {
         let side = if w.facing_left { -6.0 } else { 3.0 };

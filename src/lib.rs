@@ -15,6 +15,7 @@ pub mod boat;
 pub mod bunker;
 pub mod checks;
 pub mod ferry;
+pub mod market;
 pub mod ferry_scene;
 pub mod fire;
 pub mod goals;
@@ -194,6 +195,7 @@ pub struct MasteryTuning {
     pub clerk: [u32; 3],
     pub fire: [u32; 3],
     pub ferry: [u32; 3],
+    pub fish: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -237,6 +239,8 @@ pub struct BuildTuning {
     pub checks_days: u32,
     pub ferry_cost: i64,
     pub ferry_days: u32,
+    pub market_cost: i64,
+    pub market_days: u32,
 }
 
 /// Once the east berth is built: how many ships come.
@@ -428,6 +432,23 @@ pub struct ChecksTuning {
     pub reward: i64,
     pub theft: i64,
     /// How near the gate house you must stand to check a pass.
+    pub reach: f32,
+}
+
+/// The fish market (M37).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MarketTuning {
+    /// The share of boats that bring a catch, and the crates each brings.
+    pub share: f32,
+    pub crates_min: u32,
+    pub crates_max: u32,
+    /// Paid for a crate at the counter, and more for one brought within
+    /// `fresh` seconds of the hatch.
+    pub price: i64,
+    pub fresh_bonus: i64,
+    pub fresh: f32,
+    /// How near the hatch or the counter to use it.
     pub reach: f32,
 }
 
@@ -760,6 +781,7 @@ pub struct Tuning {
     pub checks: ChecksTuning,
     pub fire: FireTuning,
     pub ferry: FerryTuning,
+    pub market: MarketTuning,
     pub dusk: DuskTuning,
     pub reputation: ReputationTuning,
 }
@@ -883,6 +905,11 @@ pub enum Event {
     CarParked { car: u32, clean: bool, pay: i64 },
     CarFetched { car: u32 },
     FerryLeaving { ferry: u32, paid: i64, quick: bool },
+    /// The fish market (M37): a crate up from a boat's hold, sold at the
+    /// counter, or put back.
+    CrateTaken { boat: u32 },
+    CrateSold { fresh: bool, pay: i64 },
+    CrateBack { boat: u32 },
     /// A goal on the ladder met (M35), its bonus paid.
     GoalMet { goal: u32, reward: i64 },
     BoardOpened,
@@ -1290,6 +1317,11 @@ impl World {
         self.day.clock += 1;
         for _ in 0..day::due(&mut self.day) {
             boat::arrive(&mut self.boats, &mut self.ids, &mut self.rng, &self.tuning, events);
+            if self.port.market()
+                && let Some(b) = self.boats.last_mut()
+            {
+                b.catch = market::catch_for(b.id, &self.tuning);
+            }
         }
         let first = events.len();
         if self.port.coasters() || !self.quay.coasters.is_empty() {
@@ -1593,6 +1625,11 @@ impl World {
             let boat = berth.map(|i| &mut self.boats[i]);
             used = stores::press(worker, boat, newly.a, newly.b, events);
         }
+        if !used && (self.port.market() || matches!(worker.hands, Hands::Crate { .. })) {
+            let boat = berth.map(|i| &mut self.boats[i]);
+            let (ledger, mastery, stats) = (&mut self.ledger, &mut self.mastery, &mut self.day.stats);
+            used = market::press(worker, boat, newly.a, newly.b, self.day.clock, ledger, mastery, stats, &self.tuning, events);
+        }
         if !used && (nozzle_free || worker.hands == Hands::Nozzle) {
             used = fuel::press(worker, newly.a, newly.b, events);
         }
@@ -1781,6 +1818,7 @@ impl World {
             match worker.hands {
                 Hands::Nozzle => events.push(Event::NozzleHung),
                 Hands::Item { item } => events.push(Event::ItemReturned { item }),
+                Hands::Crate { .. } => events.push(Event::CrateBack { boat: 0 }),
                 Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } => {
                     events.push(Event::Dismounted)
                 }
@@ -2087,6 +2125,8 @@ impl World {
                 Event::FireStarted { east: false } => Some("Fire in the yard!".to_string()),
                 Event::FireStarted { east: true } => Some("Fire in the east yard!".to_string()),
                 Event::FireOut { .. } => Some("The fire is out.".to_string()),
+                Event::CrateSold { fresh: true, pay } => Some(format!("Fresh fish! +${pay}")),
+                Event::CrateSold { pay, .. } => Some(format!("Fish sold. +${pay}")),
                 Event::FerryDocked { .. } => Some("The ferry is in. Drive the cars off!".to_string()),
                 Event::CarParked { clean: true, pay, .. } => Some(format!("Neatly parked. +${pay}")),
                 Event::CarParked { pay, .. } => Some(format!("Parked. +${pay}")),
