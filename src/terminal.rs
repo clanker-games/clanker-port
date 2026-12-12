@@ -185,6 +185,12 @@ pub struct Feeder {
     pub window: u32,
     #[serde(default)]
     pub late: u32,
+    /// Whether it wants fuel from the bunker barge (M30), and whether the
+    /// barge is pumping it now: it does not sail until that is done.
+    #[serde(default)]
+    pub bunker: crate::bunker::Bunker,
+    #[serde(default)]
+    pub bunkering: bool,
 }
 
 /// The berth picked for a ship at the anchorage: the first free, or one.
@@ -268,6 +274,8 @@ impl Feeder {
             pick: Pick::Auto,
             window: 0,
             late: 0,
+            bunker: crate::bunker::Bunker::Unasked,
+            bunkering: false,
         }
     }
 }
@@ -723,7 +731,7 @@ pub fn step(
             }
             Phase::Alongside => {
                 let busy = terminal.boxes.iter().any(|b| b.spot == Spot::Spreader);
-                if (feeder.left() == 0 || overtime) && !busy {
+                if (feeder.left() == 0 || overtime) && !busy && !(feeder.bunkering && !overtime) {
                     leave(feeder, ledger, stats, tuning, events);
                 }
             }

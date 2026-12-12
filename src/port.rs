@@ -48,13 +48,16 @@ pub enum Project {
     Trains,
     /// The warehouse made bigger: more places for pallets.
     Store,
+    /// A fuel barge moored at the small quay's east end: ships alongside the
+    /// deep berths buy fuel from it (M30).
+    Bunker,
     /// Floodlights on masts over the pier, the quay and the berths: work goes
     /// on longer after closing (M20).
     Lights,
 }
 
 impl Project {
-    pub const ALL: [Project; 16] = [
+    pub const ALL: [Project; 17] = [
         Project::Quay,
         Project::Dredge,
         Project::Berth,
@@ -63,6 +66,7 @@ impl Project {
         Project::Gate,
         Project::Rail,
         Project::Warehouse,
+        Project::Bunker,
         Project::Basin,
         Project::Neo,
         Project::East,
@@ -97,6 +101,7 @@ impl Project {
             Project::Trains => "Long trains",
             Project::Store => "Big warehouse",
             Project::Lights => "Floodlights",
+            Project::Bunker => "Bunker barge",
         }
     }
 
@@ -118,6 +123,7 @@ impl Project {
             Project::Trains => tuning.build.trains_cost,
             Project::Store => tuning.build.store_cost,
             Project::Lights => tuning.build.lights_cost,
+            Project::Bunker => tuning.build.bunker_cost,
         }
     }
 
@@ -140,6 +146,7 @@ impl Project {
             Project::Trains => "Trains bring more wagons.",
             Project::Store => "The warehouse holds twice as much.",
             Project::Lights => "Work goes on longer after dark.",
+            Project::Bunker => "Ships alongside can buy fuel.",
         }
     }
 
@@ -161,6 +168,7 @@ impl Project {
             Project::Trains => tuning.build.trains_days,
             Project::Store => tuning.build.store_days,
             Project::Lights => tuning.build.lights_days,
+            Project::Bunker => tuning.build.bunker_days,
         }
     }
 }
@@ -218,6 +226,9 @@ pub struct Port {
     /// Floodlights over the port (M20).
     #[serde(default)]
     pub lights: Build,
+    /// The bunker barge (M30).
+    #[serde(default)]
+    pub bunker: Build,
     /// The port's name among skippers and lines (M22).
     #[serde(default)]
     pub reputation: crate::reputation::Reputation,
@@ -248,6 +259,7 @@ impl Port {
             Project::Trains => self.trains,
             Project::Store => self.store,
             Project::Lights => self.lights,
+            Project::Bunker => self.bunker,
         }
     }
 
@@ -269,6 +281,7 @@ impl Port {
             Project::Trains => &mut self.trains,
             Project::Store => &mut self.store,
             Project::Lights => &mut self.lights,
+            Project::Bunker => &mut self.bunker,
         }
     }
 
@@ -346,6 +359,11 @@ impl Port {
         self.lights == Build::Done
     }
 
+    /// The bunker barge is in the water, and ships come to the box berth.
+    pub fn bunkers(&self) -> bool {
+        self.feeders() && self.bunker == Build::Done
+    }
+
     pub fn gate(&self) -> bool {
         self.terminal_open() && self.gate == Build::Done
     }
@@ -368,6 +386,7 @@ impl Port {
                 Job::Pilot | Job::Tug | Job::Customs => self.panamax(),
                 Job::Reefer => self.reefers(),
                 Job::Stacker => self.gate(),
+                Job::Bunker => self.bunkers(),
             })
             .collect()
     }
@@ -388,6 +407,7 @@ impl Port {
             Build::Not if project == Project::Hoists && self.berth == Build::Not => Some("Build the berth first."),
             Build::Not if project == Project::Trains && self.rail == Build::Not => Some("Build the railhead first."),
             Build::Not if project == Project::Store && self.warehouse == Build::Not => Some("Build the warehouse first."),
+            Build::Not if project == Project::Bunker && self.deep == Build::Not => Some("Dredge to 9 m first."),
             Build::Not if project == Project::Lights && self.quay == Build::Not => Some("Build the quay first."),
             Build::Not if project == Project::Neo && self.basin == Build::Not => Some("Dredge to 12 m first."),
             Build::Not if project == Project::East && self.basin == Build::Not => Some("Dredge to 12 m first."),

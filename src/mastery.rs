@@ -32,10 +32,12 @@ pub enum Job {
     Customs,
     /// The reach stacker: boxes from the yard onto the trucks at the gate.
     Stacker,
+    /// The bunker barge: fuel for the ships at the berths (M30).
+    Bunker,
 }
 
 impl Job {
-    pub const ALL: [Job; 12] = [
+    pub const ALL: [Job; 13] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -48,6 +50,7 @@ impl Job {
         Job::Reefer,
         Job::Customs,
         Job::Stacker,
+        Job::Bunker,
     ];
 
     /// With the deep basin and no reefer points.
@@ -89,6 +92,7 @@ impl Job {
             Job::Reefer => 9,
             Job::Customs => 10,
             Job::Stacker => 11,
+            Job::Bunker => 12,
         }
     }
 
@@ -122,6 +126,7 @@ impl Job {
             Job::Reefer => "Reefer",
             Job::Customs => "Customs",
             Job::Stacker => "Stacker",
+            Job::Bunker => "Bunker",
         }
     }
 
@@ -140,6 +145,7 @@ impl Job {
             Job::Reefer => "Reefer tech",
             Job::Customs => "Inspector",
             Job::Stacker => "Stacker driver",
+            Job::Bunker => "Barge hand",
         }
     }
 
@@ -158,6 +164,7 @@ impl Job {
             Job::Reefer => tuning.mastery.reefer,
             Job::Customs => tuning.mastery.customs,
             Job::Stacker => tuning.mastery.stacker,
+            Job::Bunker => tuning.mastery.bunker,
         }
     }
 }

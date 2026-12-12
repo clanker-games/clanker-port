@@ -1285,6 +1285,23 @@ kkRRRRRRRRRRRRRkkk....
 kkkkkkkkkkkkkkkkk.....
 ......................
 
+# The bunker barge from above, bow to the right.
+sprite barge
+origin 10 6
+outline k
+......................
+kkkkkkkkkkkkkkkkkkk...
+kjjjjjjjjjjjjjjjjjkk..
+kmmmmmmmmmmmmmmmmmmkk.
+kMWWWWmHmmMmHmmMMMMMk.
+kMWwwemNmmMmNmmMMERMk.
+kMWwwHmKKKKKKKKMMRRMk.
+kMWHHHmmmKMmmmKMMMMMk.
+kMMMMMMMMMMMMMMMMMMkk.
+kJJJJJJJJJJJJJJJJJkk..
+kkkkkkkkkkkkkkkkkkk...
+......................
+
 # Channel buoys: green, red, yellow.
 sprite buoy
 origin 3 6

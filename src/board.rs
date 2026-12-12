@@ -540,6 +540,9 @@ fn day_rows(world: &World) -> Vec<Row> {
     if port.build(Project::Gate) == Build::Done || s.trucked + s.railed > 0 {
         out.push(row("Out", format!("road {}", s.trucked), format!("rail {}", s.railed), "Boxes away by truck and train."));
     }
+    if port.bunkers() || s.bunkered > 0 {
+        out.push(row("Fuel", format!("ships {}", s.bunkered), String::new(), "Ships fuelled from the barge."));
+    }
     out.push(row("Earned", format!("${}", s.earned), String::new(), "Paid for the day's work."));
     out.push(row("Wages", format!("-${}", s.wages), String::new(), "Paid to the crew at day's end."));
     if s.built > 0 {

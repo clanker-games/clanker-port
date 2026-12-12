@@ -117,7 +117,7 @@ pub fn press(
             }
             false
         }
-        Hands::Nozzle | Hands::Item { .. } | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker => false,
+        Hands::Nozzle | Hands::Item { .. } | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge => false,
         Hands::Empty => {
             if !a {
                 return false;

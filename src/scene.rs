@@ -143,6 +143,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
         deep_scene::tug(world, d);
         at_east(d, &deep_scene::tug);
     }
+    if world.port.bunkers() {
+        barge(world, d);
+    }
     worker(world, d);
     if berth {
         terminal_scene::crane(world, d);
@@ -505,7 +508,7 @@ fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut 
         d.sprite(sprite, w.pos + vec2(back, -10.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
         return;
     }
-    if matches!(w.hands, Hands::Forklift | Hands::Tractor | Hands::Tug) {
+    if matches!(w.hands, Hands::Forklift | Hands::Tractor | Hands::Tug | Hands::Barge) {
         d.sprite(sprite, w.pos - vec2(0.0, 6.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
         return;
     }
@@ -522,5 +525,53 @@ fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut 
     d.sprite(sprite, w.pos).frame(frame).flip_x(w.facing_left).tag(tag, id);
     if let Hands::Item { item } = w.hands {
         draw_item(item, w.pos - vec2(0.0, 14.0), d);
+    }
+}
+
+/// The bunker barge (M30): its stair at the small quay's east end, a yellow
+/// flag off each ship that wants fuel, the barge with its wake, the hose to
+/// the ship it is pumping and a bar of how far along that is.
+pub fn barge(world: &World, d: &mut DrawList) {
+    use crate::bunker::{self, Bunker, HOME, STAIR};
+    let edge = crate::layout::QUAY_EDGE;
+    for k in 0..3 {
+        let y = edge + 1.0 + k as f32 * 2.0;
+        d.line(vec2(STAIR.x - 4.0, y), vec2(STAIR.x + 4.0, y), pal::IRON_DARK).tag("barge_stair", 0);
+    }
+    // Its mooring: a fuel post on the quay with a yellow band.
+    let post = vec2(HOME.x + 14.0, edge + 3.0);
+    d.rect(Rect::new(post.x - 1.0, post.y - 7.0, 3.0, 8.0), pal::IRON).tag("barge_post", 0);
+    d.rect(Rect::new(post.x - 1.0, post.y - 5.0, 3.0, 2.0), pal::YELLOW).tag("barge_post", 0);
+    for (east, t) in [(false, &world.terminal), (true, &world.east)] {
+        let dx = if east { crate::layout::east::DX } else { 0.0 };
+        for ship in t.feeders.iter().filter(|s| s.bunker == Bunker::Wants) {
+            // A pennant on a short staff off the manifold, waving.
+            let at = bunker::point(ship, dx) + vec2(0.0, bunker::HALF.y);
+            let wave = (world.frame / 12 % 2) as f32;
+            d.rect(Rect::new(at.x, at.y - 8.0, 1.0, 7.0), pal::IRON_DARK).tag("bunker_flag", ship.id);
+            d.rect(Rect::new(at.x + 1.0, at.y - 8.0 + wave, 4.0, 3.0), pal::YELLOW).tag("bunker_flag", ship.id);
+        }
+    }
+    let b = &world.barge;
+    let f = if b.facing_left { -1.0 } else { 1.0 };
+    d.sprite("barge", b.pos + vec2(1.0, 2.0)).flip_x(b.facing_left).blend(Blend::Darker);
+    d.sprite("barge", b.pos).flip_x(b.facing_left).tag("barge", 0);
+    if b.speed() > 2.0 {
+        let wiggle = (world.frame / 6 % 2) as f32;
+        let stern = b.pos + vec2(-11.0 * f, 0.0);
+        d.line(stern, stern + vec2(-5.0 * f, -2.0 - wiggle), pal::FOAM);
+        d.line(stern, stern + vec2(-5.0 * f, 2.0 + wiggle), pal::FOAM);
+    }
+    if !b.full {
+        // Empty: the tanks show dark until it fills again.
+        d.rect(Rect::new(b.pos.x - 4.0, b.pos.y - 1.0, 8.0, 2.0), pal::INK).tag("barge_empty", 0);
+    }
+    if b.pumped > 0 {
+        let reel = b.pos + vec2(7.0 * f, -1.0);
+        d.line(reel, vec2(reel.x, b.pos.y + bunker::HALF.y + 3.0), pal::INK).tag("barge_hose", 0);
+        let p = b.progress(&world.tuning).clamp(0.0, 1.0);
+        let bar = Rect::new(b.pos.x - 10.0, b.pos.y - 10.0, 20.0, 2.0);
+        d.rect(bar, pal::INK).tag("barge_bar", 0);
+        d.rect(Rect::new(bar.x, bar.y, (bar.w * p).round(), bar.h), pal::YELLOW).tag("barge_bar", 0);
     }
 }

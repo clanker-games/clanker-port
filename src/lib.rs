@@ -12,6 +12,7 @@
 pub mod autopilot;
 pub mod board;
 pub mod boat;
+pub mod bunker;
 pub mod crew;
 pub mod day;
 pub mod economy;
@@ -182,6 +183,7 @@ pub struct MasteryTuning {
     pub reefer: [u32; 3],
     pub customs: [u32; 3],
     pub stacker: [u32; 3],
+    pub bunker: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -219,6 +221,8 @@ pub struct BuildTuning {
     pub store_days: u32,
     pub lights_cost: i64,
     pub lights_days: u32,
+    pub bunker_cost: i64,
+    pub bunker_days: u32,
 }
 
 /// Once the east berth is built: how many ships come.
@@ -396,6 +400,31 @@ pub struct FreightTuning {
     pub max_boxes: u32,
     pub min_days: u32,
     pub max_days: u32,
+}
+
+/// The bunker barge (M30).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BunkerTuning {
+    /// The share of ships alongside that want fuel, and what each pays.
+    pub share: f32,
+    pub pay: i64,
+    /// Seconds of Z held to pump a load in, and to fill the barge again at
+    /// its mooring.
+    pub pump: f32,
+    pub fill: f32,
+    pub accel: f32,
+    pub drag: f32,
+    pub top: f32,
+    /// The speed it must be under to pump, fill or climb off.
+    pub slow: f32,
+    /// How near the ship's flag it must lie to pump.
+    pub reach: f32,
+    /// Into a hull faster than this is a bump, which costs `bump_cost`.
+    pub bump: f32,
+    pub bump_cost: i64,
+    pub mount_reach: f32,
+    pub home_reach: f32,
 }
 
 /// The port's reputation (M22): how fast it follows each day's service, and
@@ -625,6 +654,7 @@ pub struct Tuning {
     pub weather: WeatherTuning,
     pub contract: ContractTuning,
     pub freight: FreightTuning,
+    pub bunker: BunkerTuning,
     pub dusk: DuskTuning,
     pub reputation: ReputationTuning,
 }
@@ -714,6 +744,14 @@ pub enum Event {
     PalletCollected { pallet: u32 },
     Mounted,
     Dismounted,
+    /// The barge's hose went on a ship's manifold.
+    HoseOn,
+    /// A ship fuelled from the barge, and paid.
+    Bunkered { ship: u32, pay: i64, clean: bool },
+    /// The barge touched a hull too hard.
+    BargeBumped { cost: i64 },
+    /// The barge filled again at its mooring.
+    BargeFilled,
     BoardOpened,
     BoardClosed,
     /// A ship waiting at anchor moved to the head of the queue.
@@ -838,6 +876,9 @@ pub struct World {
     /// The port board, while it is open.
     #[serde(default)]
     pub board: Option<Board>,
+    /// The bunker barge (M30).
+    #[serde(default)]
+    pub barge: bunker::Barge,
     /// The input of the last step, for `newly_pressed`.
     pub prev_input: Input,
 }
@@ -865,6 +906,7 @@ impl World {
             harbor: Harbor::default(),
             toast: None,
             board: None,
+            barge: bunker::Barge::default(),
             prev_input: Input::NONE,
             tuning,
         }
@@ -979,7 +1021,7 @@ impl World {
         }
         let (t, _) = self.berth_of(&self.worker);
         let y = match self.worker.hands {
-            Hands::Crane | Hands::Pilot | Hands::Tug => return 0.0,
+            Hands::Crane | Hands::Pilot | Hands::Tug | Hands::Barge => return 0.0,
             Hands::Stacker => t.stacker.pos.y,
             Hands::Tractor => t.tractor.pos.y,
             _ => self.worker.pos.y,
@@ -1140,6 +1182,9 @@ impl World {
             );
             self.keep_contract(sent_from, &at_anchor, events);
         }
+        if self.port.bunkers() {
+            bunker::tend(&self.barge, &mut self.terminal, &mut self.east, &self.tuning);
+        }
         if self.port.east_open() || !self.east.feeders.is_empty() || !self.east.boxes.is_empty() {
             terminal::step(
                 &mut self.east,
@@ -1260,11 +1305,30 @@ impl World {
         let clock = self.day.clock;
         let pilot_taken = self.workers().iter().any(|w| w.hands == Hands::Pilot);
         let east_open = self.port.east_open();
+        let barge_taken = self.workers().iter().any(|w| w.hands == Hands::Barge);
+        let width = self.width();
         let walk = self.walk();
         let worker = match who {
             Who::You => &mut self.worker,
             Who::Hire(k) => &mut self.hires[k].worker,
         };
+        if worker.hands == Hands::Barge {
+            bunker::drive(
+                worker,
+                &mut self.barge,
+                &mut self.terminal,
+                &mut self.east,
+                width,
+                input,
+                newly,
+                &mut self.ledger,
+                &mut self.mastery,
+                &mut self.day.stats,
+                &self.tuning,
+                events,
+            );
+            return;
+        }
         if worker.hands == Hands::Forklift {
             forklift::drive(
                 worker,
@@ -1351,6 +1415,9 @@ impl World {
             used = quay::lash(worker, &mut self.quay, newly.a, self.frame, self.terminal.weather, &mut self.mastery, &self.tuning, events);
             if !used {
                 used = forklift::mount(worker, &self.quay.forklift, forklift_taken, newly.a, &self.tuning, events);
+            }
+            if !used && self.port.bunkers() {
+                used = bunker::mount(worker, &self.barge, barge_taken, newly.a, &self.tuning, events);
             }
         }
         if !used && self.terminal.reefers {
@@ -1446,7 +1513,7 @@ impl World {
             match worker.hands {
                 Hands::Nozzle => events.push(Event::NozzleHung),
                 Hands::Item { item } => events.push(Event::ItemReturned { item }),
-                Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker => {
+                Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge => {
                     events.push(Event::Dismounted)
                 }
                 _ => {}
@@ -1456,6 +1523,7 @@ impl World {
             match worker.hands {
                 Hands::Pilot => worker.pos = layout::deep::PILOT_STATION + vec2(dx, 0.0),
                 Hands::Tug => worker.pos = layout::deep::TUG_STAIR + vec2(dx, 0.0),
+                Hands::Barge => worker.pos = bunker::STAIR,
                 _ => {}
             }
             worker.hands = Hands::Empty;
@@ -1463,6 +1531,8 @@ impl World {
         }
         self.terminal.tug = deep::Tug::default();
         self.east.tug = deep::Tug::default();
+        // The barge is brought home and filled overnight.
+        self.barge = bunker::Barge::default();
         self.east.boxes.retain(|b| matches!(b.spot, terminal::Spot::Yard { .. }));
         // Boxes still in the lane at the end of overtime go back on a
         // later ship, unpaid.
@@ -1731,6 +1801,9 @@ impl World {
                 }
                 Event::FreightLost { forfeit } => Some(format!("Too few boxes by rail. -${forfeit}")),
                 Event::FreightKept { bonus } => Some(format!("Haulage deal kept! +${bonus}")),
+                Event::Bunkered { pay, .. } => Some(format!("Fuelled from the barge. +${pay}")),
+                Event::BargeBumped { cost } => Some(format!("Bumped the hull! -${cost}")),
+                Event::BargeFilled => Some("The barge is full again.".to_string()),
                 Event::DockTruckLeft { pallets: 1.., paid, .. } => Some(format!("Pallets off to town. +${paid}")),
                 Event::TrainLeft { boxes, paid, .. } => Some(format!("The train left with {boxes}. +${paid}")),
                 Event::PanamaxArriving { ship } => {
@@ -1836,6 +1909,8 @@ impl Game for World {
                 let (t, dx) = self.berth_of(w);
                 let water = t.tug_water();
                 Rect::new(water.x + dx, water.y, water.w, water.h)
+            } else if w.hands == Hands::Barge {
+                Rect::new(bunker::WEST, bunker::TOP, self.width() - 12.0 - bunker::WEST, bunker::BOTTOM - bunker::TOP)
             } else {
                 walk
             };

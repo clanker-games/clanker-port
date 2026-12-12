@@ -2,7 +2,7 @@
 
 ## Status (2026-12-12)
 
-M1 to M29 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 231 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M29 are on `main` in msholmesdev/clanker-port.
+M1 to M30 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 239 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M30 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -250,6 +250,15 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Tuning: `[crew] learn` and `care_top`.
 - Checks: `tests/crew.rs`, 2 tests: care rises by `learn` each day worked up to `care_top` and the wage stays; a whole day worked to its summary counts for every hand, and the Crew tab says so in a line that fits.
 - Picture: `shots-m29/crew-tab.png`.
+
+### M30, the bunker barge: done
+
+- A new small job from the design's list. Once the basin is dredged, the Build tab offers a bunker barge ($5,000, 2 days). It lies at a mooring off the quay's east end. Some ships alongside either deep berth want fuel and show a yellow flag on their seaward side (and FUEL on the ship's bar). Board the barge at its stair, steer it to the flag, stop and hold Z until the bar fills: the ship pays $160 and waits for you while you pump. One load fuels one ship; the barge fills again at its mooring. Coming in fast bumps the hull and costs $120.
+- Bunker is a 13th job with its own mastery, and a barge hand can be hired: they fuel each wanting ship, go home to fill, and step off if they have other jobs. The Day tab counts ships fuelled.
+- Old saves load with no barge and the new job unmastered.
+- Tuning: `[bunker]`, `[build] bunker_cost` and `bunker_days`, `[mastery] bunker`.
+- Checks: `tests/bunker.rs`, 8 tests: built only after dredging, about 60% of ships want fuel, a whole fuelling by hand (paid, mastered, refilled, climbing off), letting go and moving off, a fuelled ship waiting and an unfuelled one not, a hard bump, boarding only at the mooring, and a hired hand fuelling a ship alone.
+- Pictures: `shots-m30/bunker_pumping.png`, `shots-m30/bunker_crew.png`.
 
 ## Open questions
 

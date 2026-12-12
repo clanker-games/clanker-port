@@ -18,6 +18,7 @@ use crate::layout::warehouse::DOOR;
 use crate::layout::{APRON, BINS, BOLLARDS, FUEL_SPOT, HANDOFF, LOCKS, PUMP, WORKER_START, YARD_SLOTS, quay_below};
 use crate::quay;
 use crate::deep;
+use crate::bunker::{self, Bunker};
 use crate::layout::deep::{BASIN_TOP, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TUG_HOME, TUG_STAIR, TURN};
 use crate::layout::terminal::{BAY_Y, CRANE_MAX, GROUND, LANE_Y, slot};
 use crate::terminal::{self, Phase as TermPhase};
@@ -64,7 +65,7 @@ pub fn berths(hand: &Hand) -> Berths {
 /// `jobs` at `at`, and waiting at `home` when there is nothing to do.
 pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, at: Berths) -> Input {
     let east_open = world.port.east_open();
-    let mounted = matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker);
+    let mounted = matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge);
     if !east_open || (mounted && !worker.east) || (!mounted && at == Berths::West) {
         return work(world, worker, prev_a, jobs, home, false).unwrap_or_else(|| walk_to(worker.pos, home));
     }
@@ -114,6 +115,7 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
         Hands::Pilot => return Some(pilot_work(world)),
         Hands::Tug => return Some(tug_work(world, prev_a, jobs.len() > 1)),
         Hands::Stacker => return Some(stacker_work(world, prev_a, jobs.len() > 1)),
+        Hands::Barge => return Some(barge_work(world, prev_a, jobs.len() > 1)),
         _ => {}
     }
     if !berth_only {
@@ -127,7 +129,87 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
     if let Some(input) = deep_work(world, worker, &others, jobs, press) {
         return Some(input);
     }
-    terminal_work(world, worker, &others, jobs, press)
+    if let Some(input) = terminal_work(world, worker, &others, jobs, press) {
+        return Some(input);
+    }
+    if berth_only {
+        return None;
+    }
+    bunker_work(world, worker, &others, jobs, press)
+}
+
+/// The ships alongside either deep berth that want fuel, by the point the
+/// barge pumps from.
+fn wanting_fuel(world: &World) -> Vec<Vec2> {
+    [(0.0, &world.terminal), (DX, &world.east)]
+        .into_iter()
+        .flat_map(|(dx, t)| {
+            t.feeders
+                .iter()
+                .filter(|s| s.phase == TermPhase::Alongside && s.bunker == Bunker::Wants)
+                .map(move |s| bunker::point(s, dx))
+        })
+        .collect()
+}
+
+/// The bunker barge, walking: board it while a ship wants fuel and it lies
+/// at its mooring.
+fn bunker_work(
+    world: &World,
+    worker: &Worker,
+    others: &[Other],
+    jobs: &[Job],
+    press: impl Fn(Input) -> Input + Copy,
+) -> Option<Input> {
+    if !world.port.bunkers() || worker.hands != Hands::Empty || !jobs.contains(&Job::Bunker) {
+        return None;
+    }
+    let tuning = &world.tuning;
+    if on(world, Hands::Barge) || !world.barge.home(tuning) || wanting_fuel(world).is_empty() {
+        return None;
+    }
+    if nearer(others, worker, Job::Bunker, bunker::STAIR) {
+        return None;
+    }
+    Some(arrive(worker.pos, bunker::STAIR, tuning.bunker.mount_reach - 3.0, press))
+}
+
+/// On the barge: out along the open water north of the ships to the nearest
+/// flag, down to it, Z held until the load is in; then home to fill. With
+/// nothing to fuel, home, and off if `leave`.
+fn barge_work(world: &World, prev_a: bool, leave: bool) -> Input {
+    let b = &world.barge;
+    let t = &world.tuning.bunker;
+    let lane = bunker::TOP + 12.0;
+    let go = |target: Vec2| -> Input {
+        // Up to the lane first when the way along runs past the ships.
+        let far = (target.x - b.pos.x).abs() > 8.0;
+        let step = if far && b.pos.y > lane + 4.0 && (b.pos.x - bunker::HOME.x).abs() > 4.0 {
+            vec2(b.pos.x, lane)
+        } else if far {
+            vec2(target.x, lane.min(target.y))
+        } else {
+            target
+        };
+        steer_body(b.pos, b.vel, step, t.top * 0.8)
+    };
+    let points = wanting_fuel(world);
+    let flag = points.iter().copied().min_by(|p, q| p.distance(b.pos).total_cmp(&q.distance(b.pos)));
+    match flag {
+        Some(point) if b.full => {
+            if b.pos.distance(point) <= t.reach - 3.0 && b.speed() <= t.slow * 0.8 {
+                return Input { a: true, ..steer_body(b.pos, b.vel, point, 4.0) };
+            }
+            go(point)
+        }
+        _ => {
+            if b.home(&world.tuning) && b.speed() <= 1.0 {
+                let off = leave && b.full && points.is_empty() && !prev_a;
+                return if off { Input { b: true, ..Input::NONE } } else { Input::NONE };
+            }
+            go(bunker::HOME)
+        }
+    }
 }
 
 /// The next move at the pier, or None if there is nothing for `jobs` there.
@@ -182,7 +264,7 @@ fn pier_work(
             }
             return Some(arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press));
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge => {}
     }
 
     if jobs.contains(&Job::Lines)

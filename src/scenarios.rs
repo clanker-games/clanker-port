@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 55] = [
+pub const NAMES: [&str; 58] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -82,6 +82,9 @@ pub const NAMES: [&str; 55] = [
     "freight",
     "line_ships",
     "full_port",
+    "bunker",
+    "bunker_pumping",
+    "bunker_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -320,6 +323,37 @@ pub fn build(world: &mut World, name: &str) {
         "berth" => {
             open_berth(world);
             world.quay.due.clear();
+            world.worker.pos = world.terminal.crane.ladder() + vec2(-8.0, 6.0);
+        }
+        // The bunker barge at its mooring (M30), a feeder alongside the box
+        // berth wanting fuel and nothing else due; you by the barge's stair.
+        "bunker" => {
+            world.port.bunker = Build::Done;
+            open_berth(world);
+            world.quay.due.clear();
+            world.terminal.due.clear();
+            let mut f = feeder_alongside(world);
+            f.bunker = crate::bunker::Bunker::Wants;
+            world.terminal.feeders.push(f);
+            world.worker.pos = crate::bunker::STAIR + vec2(0.0, 4.0);
+        }
+        // On the barge off the feeder's flag, the hose on and half pumped.
+        "bunker_pumping" => {
+            build(world, "bunker");
+            let f = &world.terminal.feeders[0];
+            world.barge.pos = crate::bunker::point(f, 0.0);
+            world.barge.at = Some((false, f.id));
+            world.barge.pumped = crate::seconds(world.tuning.bunker.pump) / 2;
+            world.worker.hands = Hands::Barge;
+            world.worker.pos = world.barge.pos;
+        }
+        // The "bunker" morning with a barge hand hired and turned out; you
+        // up by the crane, out of the way.
+        "bunker_crew" => {
+            build(world, "bunker");
+            world.mastery.done[Job::Bunker.index()] = Job::Bunker.levels(&world.tuning)[2];
+            world.crew.push(crew::candidate(Job::Bunker, 1, &world.tuning));
+            world.hires = crew::turn_out(&world.crew, world.day.number);
             world.worker.pos = world.terminal.crane.ladder() + vec2(-8.0, 6.0);
         }
         // A feeder alongside, full; you in the crane's cab.
@@ -727,6 +761,9 @@ pub fn build(world: &mut World, name: &str) {
             | "freight"
             | "line_ships"
             | "full_port"
+            | "bunker"
+            | "bunker_pumping"
+            | "bunker_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

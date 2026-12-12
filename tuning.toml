@@ -80,6 +80,7 @@ tug = [1, 3, 6]        # Panamaxes pushed alongside without a hard hit
 reefer = [4, 12, 24]   # reefers plugged in before they warmed
 customs = [3, 10, 20]  # flagged boxes inspected and cleared
 stacker = [6, 18, 36]  # boxes put on a truck before it waited long
+bunker = [3, 9, 18]    # ships fuelled from the barge without a bump
 
 [crew]
 care_min = 0.55        # the least careful hand on offer
@@ -124,6 +125,8 @@ trains_days = 2
 store_cost = 9000      # the warehouse made bigger, after the warehouse
 store_days = 2
 lights_cost = 7000     # floodlights over the port, after the quay
+bunker_cost = 5000     # the bunker barge and its mooring: ships alongside buy fuel
+bunker_days = 2
 lights_days = 1
 
 [coaster]
@@ -357,3 +360,18 @@ lit_overtime = 60.0    # seconds past closing work goes on under floodlights
 [reputation]
 pull = 0.2             # each evening it moves this share of the way to the day's paid share
 gap_swing = 0.3        # the pier's boats come this much closer together at 100, further apart at 0
+
+[bunker]
+share = 0.6            # of the ships alongside, the share that want fuel from the barge
+pay = 160              # dollars a ship fuelled
+pump = 6.0             # seconds of Z held at the ship's flag to pump a load in
+fill = 3.0             # seconds at the mooring to fill again
+accel = 60.0
+drag = 1.6
+top = 32.0
+slow = 6.0             # pixels a second: slower than this to pump, fill or climb off
+reach = 9.0            # how near the flag to pump
+bump = 12.0            # into a hull faster than this is a bump
+bump_cost = 120
+mount_reach = 14.0
+home_reach = 10.0

@@ -63,6 +63,11 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 - `rail`: a train at the siding.
 - `freight`: a rail haulage deal on offer.
 
+### The bunker barge (M30)
+
+- `bunker`: a feeder alongside wants fuel; you by the barge's stair.
+- `bunker_pumping`: on the barge at the flag, half pumped.
+
 ### Weather, night and reputation (M17 to M23)
 
 - `windy`, `foggy`, `pier_wind`, `pier_fog`.
@@ -71,7 +76,7 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 ### Whole days run by a crew
 
 - `port_crew`, `berth_crew`, `deep_crew`, `east_crew`, `gate_crew`,
-  `rail_crew`, `warehouse_crew`, `ulcv_crew`: a hand at every job; watch,
+  `rail_crew`, `warehouse_crew`, `ulcv_crew`, `bunker_crew`: a hand at every job; watch,
   or step in.
 
 Every name is in `NAMES` in `src/scenarios.rs`, with a line above each

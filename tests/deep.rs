@@ -79,7 +79,7 @@ fn an_older_save_loads_with_no_basin_and_the_new_jobs_unmastered() {
     }
     let old = Save::of(&OldKept { day: 9, money: 4000, mastery: OldMastery { done: [7, 6, 5, 4, 3, 2, 1] } });
     let loaded = World::load(1, Tuning::default(), &old).unwrap();
-    assert_eq!(loaded.mastery.done, [7, 6, 5, 4, 3, 2, 1, 0, 0, 0, 0, 0]);
+    assert_eq!(loaded.mastery.done, [7, 6, 5, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0]);
     assert_eq!(loaded.port.basin, Build::Not);
     assert!(loaded.terminal.big_due.is_empty());
 }

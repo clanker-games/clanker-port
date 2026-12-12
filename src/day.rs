@@ -40,6 +40,9 @@ pub struct DayStats {
     /// Pallets that left the warehouse by truck.
     #[serde(default)]
     pub warehoused: u32,
+    /// Ships fuelled from the bunker barge.
+    #[serde(default)]
+    pub bunkered: u32,
     /// Paid for building.
     pub built: i64,
     /// The mastery levels reached today.

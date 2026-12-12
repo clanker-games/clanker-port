@@ -1060,6 +1060,39 @@ def tug():
     return c
 
 
+def barge():
+    """The bunker barge from above, bow right: 22 by 12, its middle 10, 6.
+    A blunt dark hull with a yellow sheer line, two fuel tanks on deck, the
+    hose reel forward and a small wheelhouse aft."""
+    c = Canvas(22, 12)
+    hull = [(0.5, 1), (17, 0.5), (20, 2), (21.5, 6), (20, 10), (17, 11.5), (0.5, 11)]
+    c.poly(hull, "k")
+    inner = [(1.5, 2), (17, 1.6), (19.3, 3), (20.3, 6), (19.3, 9), (17, 10.4), (1.5, 10)]
+    c.poly(inner, "M")
+    for y in range(12):
+        for x in range(22):
+            if c.get(x, y) == "M":
+                if y <= 2:
+                    c.px(x, y, "j")
+                elif y >= 9:
+                    c.px(x, y, "J")
+                elif y == 3:
+                    c.px(x, y, "m")
+    # Two round tanks on deck, lit from the top left.
+    for cx in (8, 13):
+        c.ellipse(cx, 6, 2.4, 2.4, "m")
+        c.px(cx - 1, 5, "N")
+        c.px(cx - 1, 4, "H")
+        c.px(cx + 1, 7, "K")
+    c.hline(7, 14, 6, "K")
+    # The hose reel at the bow, and the wheelhouse aft.
+    c.rect(17, 5, 2, 2, "R")
+    c.px(17, 5, "E")
+    box(c, 2, 4, 4, 4, "w", "W", "H")
+    c.px(5, 5, "e")
+    return c
+
+
 def buoy(ramp):
     c = Canvas(7, 9)
     dark, mid, lit = ramp
@@ -1175,6 +1208,7 @@ def build():
     add("bridge", [bridge("r", "W"), bridge("l", "W"), bridge("b", "j")], origin=(10, 27), outline="k",
         comment="A ship's bridge and funnel: feeder, Panamax, Neo-Panamax.")
     add("tug", tug(), origin=(10, 6), outline="k", comment="The tug from above, bow to the right.")
+    add("barge", barge(), origin=(10, 6), outline="k", comment="The bunker barge from above, bow to the right.")
     add("buoy", [buoy(("l", "L", "n")), buoy(("R", "r", "E")), buoy(("J", "j", "W"))], origin=(3, 6), outline="k",
         comment="Channel buoys: green, red, yellow.")
     add("lighthouse", lighthouse(), origin=(7, 34), outline="k")

@@ -117,7 +117,7 @@ fn top_bar(world: &World, d: &mut DrawList) {
 /// You are at the container berth, or working its crane or tractor.
 pub fn on_terminal(world: &World) -> bool {
     let w = &world.worker;
-    world.port.terminal_open() && (w.pos.x > QUAY_END - 10.0 || matches!(w.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker))
+    world.port.terminal_open() && (w.pos.x > QUAY_END - 10.0 || matches!(w.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge))
 }
 
 /// The feeder alongside: its name and the boxes still aboard.
@@ -133,6 +133,15 @@ fn feeder_bar(f: &Feeder, d: &mut DrawList) {
     };
     let color = if f.left() == 0 { pal::GREEN } else { pal::YARD_LIT };
     d.text(vec2(at, 12.0), &left, color).tag("hud", 5);
+    // It wants fuel from the barge (M30).
+    let fuel = match f.bunker {
+        crate::bunker::Bunker::Wants => Some(("FUEL", pal::YELLOW)),
+        crate::bunker::Bunker::Fueled => Some(("FUELLED", pal::GREEN)),
+        _ => None,
+    };
+    if let Some((text, color)) = fuel {
+        d.text(vec2(at + 8.0 * (left.len() as f32 + 1.0), 12.0), text, color).tag("hud", 5);
+    }
 }
 
 /// The tractor's speed, green when slow enough to take or leave a box.
@@ -210,6 +219,50 @@ fn stacker_hint(world: &World) -> String {
         return "A truck waits. Lift a box in the yard.".to_string();
     }
     "Nothing waiting. X: climb off.".to_string()
+}
+
+/// What to do next on the bunker barge, or by its stair (M30).
+fn barge_hint(world: &World) -> Option<String> {
+    use crate::bunker::{self, Bunker, STAIR};
+    let w = &world.worker;
+    let b = &world.barge;
+    let t = &world.tuning.bunker;
+    if !world.port.bunkers() {
+        return None;
+    }
+    let wanting: Vec<Vec2> = [(0.0, &world.terminal), (crate::layout::east::DX, &world.east)]
+        .into_iter()
+        .flat_map(|(dx, term)| {
+            term.feeders
+                .iter()
+                .filter(|s| s.phase == FeederPhase::Alongside && s.bunker == Bunker::Wants)
+                .map(move |s| bunker::point(s, dx))
+        })
+        .collect();
+    if w.hands == Hands::Empty {
+        if w.near(STAIR, t.mount_reach + 4.0) && b.home(&world.tuning) && world.workers().iter().all(|o| o.hands != Hands::Barge) {
+            return Some(if wanting.is_empty() { "Z: the barge. No ship wants fuel." } else { "Z: board the bunker barge." }.to_string());
+        }
+        return None;
+    }
+    if w.hands != Hands::Barge {
+        return None;
+    }
+    let slow = b.speed() <= t.slow;
+    let hint = if b.pumped > 0 {
+        "Hold Z until the bar is full."
+    } else if !b.full {
+        if b.home(&world.tuning) { "Hold still here to fill up." } else { "Empty. Back to the mooring to fill." }
+    } else if wanting.iter().any(|p| p.distance(b.pos) <= t.reach) {
+        if slow { "Hold Z to pump the fuel in." } else { "Slow down by the yellow flag." }
+    } else if !wanting.is_empty() {
+        "Steer to the yellow flag on its side."
+    } else if b.home(&world.tuning) {
+        "No ship wants fuel. X: climb off."
+    } else {
+        "Nothing to fuel. Back to the mooring."
+    };
+    Some(hint.to_string())
 }
 
 /// The ship's way under its pilot, green when slow enough to stop on the
@@ -685,6 +738,9 @@ pub fn hint(world: &World) -> String {
     if let Stage::Summary { .. } = world.day.stage {
         return "Z: next day. Enter: the port board.".to_string();
     }
+    if let Some(hint) = barge_hint(world) {
+        return hint;
+    }
     if on_terminal(world) {
         if let Some(hint) = deep_hint(world) {
             return hint;
@@ -742,7 +798,7 @@ pub fn hint(world: &World) -> String {
             }
             return format!("Take the {name} to the crew.");
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge => {}
     }
     for (i, line) in boat.lines.iter().enumerate() {
         match line.state {
