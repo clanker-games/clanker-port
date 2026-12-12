@@ -55,7 +55,7 @@ Sources:
 - Top-down, the quay along the middle of the screen, the water above it and the land below. Ships come in from the right edge and leave the same way.
 - You are a small figure on the quay. Arrows or WASD walk, `a` (Space or Z) does the job in front of you or picks up and puts down, `b` (X) lets go or cancels, `start` (Enter) opens the port board.
 - Each job is played in the world, on the quay, never on a separate screen, so the port stays busy around you: your hired linesman walks past while you fuel.
-- Later, the port board (mouse) is where you hire, schedule and buy upgrades. The game turns on the mouse (`Game::POINTER`) when the board arrives, in M5.
+- Later, the port board (mouse) is where you hire, schedule and buy upgrades. The game reads the mouse (`Game::POINTER`) since the board arrived in M5; the keys work the board too.
 - Canvas 320×180 to begin with, the camera following you along a quay longer than the screen once the port grows.
 
 ## Ships
@@ -166,3 +166,7 @@ See docs/plan.md for the status. In short:
 | What does a coaster carry, and is there loading? (M4) | 4 to 6 pallets, unloaded only; loading for the trip out can come with containers (M6) |
 | How does the forklift drive? (M4) | With weight: arrows push, it rolls on, pushing back brakes and turns it round only when nearly stopped; lift and set down only when slow, and gently or the pallet is damaged |
 | Does the view scroll? (M4) | Once the quay is built the port is two screens wide and the view follows you |
+| Does the day go on while the board is open? (M5) | No: the board pauses the day, so managing never costs a missed line |
+| When does a hand hired during the day start? (M5) | The next morning; one let go works out the day. Wages are for the day worked |
+| What can the harbor master do on the ships tab? (M5) | Call a waiting ship in next; assigning ships to berths waits for a second berth of the same kind (M6) |
+| Is the board mouse only? (M5) | Mouse or keys: arrows, Z and X work every button too, so the game stays playable on a pad |

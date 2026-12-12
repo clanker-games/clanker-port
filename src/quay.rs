@@ -11,7 +11,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::day::{Day, DayStats};
+use crate::day::{Day, DayStats, Logged};
 use crate::economy::{Bill, Ledger};
 use crate::forklift::{self, Forklift, Pallet, Spot};
 use crate::layout::{BERTHS, LASH_FROM, LASH_TO, LOCKS, PORT_W};
@@ -297,6 +297,8 @@ pub fn step(
     while k < quay.coasters.len() {
         if quay.coasters[k].phase == Phase::Departing && quay.coasters[k].pos.x >= OFFSHORE_X {
             let gone = quay.coasters.remove(k);
+            let paid = gone.served.then(|| bill(&gone, tuning).total);
+            day.stats.log.push(Logged { name: gone.name.clone(), coaster: true, paid });
             if gone.served {
                 let bill = bill(&gone, tuning);
                 events.push(Event::Paid { boat: gone.id, amount: bill.total });
@@ -386,5 +388,19 @@ pub fn lash(
         c.locks[i].misses += 1;
         events.push(Event::LockMissed { coaster: c.id, lock: i });
     }
+    true
+}
+
+/// Moves a coaster waiting at anchor to the head of the queue. False if it is
+/// not waiting or is first already.
+pub fn call_in(quay: &mut Quay, id: u32) -> bool {
+    let coasters = &mut quay.coasters;
+    let Some(first) = coasters.iter().position(|c| c.phase == Phase::Waiting) else { return false };
+    let Some(k) = coasters.iter().position(|c| c.id == id && c.phase == Phase::Waiting) else { return false };
+    if k == first {
+        return false;
+    }
+    let coaster = coasters.remove(k);
+    coasters.insert(first, coaster);
     true
 }

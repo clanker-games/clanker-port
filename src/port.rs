@@ -33,6 +33,14 @@ impl Project {
         }
     }
 
+    /// What it gave the port, once built.
+    pub fn done_text(self) -> &'static str {
+        match self {
+            Project::Quay => "A coaster quay, a yard, a forklift.",
+            Project::Dredge => "Coasters can come alongside.",
+        }
+    }
+
     pub fn days(self, tuning: &Tuning) -> u32 {
         match self {
             Project::Quay => tuning.build.quay_days,

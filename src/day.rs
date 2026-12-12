@@ -33,6 +33,17 @@ pub struct DayStats {
     pub built: i64,
     /// The mastery levels reached today.
     pub mastered: Vec<(Job, u8)>,
+    /// The ships gone today, in the order they left.
+    pub log: Vec<Logged>,
+}
+
+/// A ship that came and went today, for the port board.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Logged {
+    pub name: String,
+    pub coaster: bool,
+    /// What it paid, or None if it gave up.
+    pub paid: Option<i64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,10 +51,8 @@ pub struct DayStats {
 pub enum Stage {
     /// The day is on: boats come in until closing, and are worked.
     Working,
-    /// The day is over and its summary is up, `since` steps ago, on page
-    /// `page` (0 the day and the crew, 1 building), its cursor on the `pick`th
-    /// row.
-    Summary { since: u32, pick: usize, page: usize },
+    /// The day is over and its summary is up, `since` steps ago.
+    Summary { since: u32 },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -88,12 +97,17 @@ impl Day {
 
     /// The time on the port's clock, as "09:40".
     pub fn time_text(&self, tuning: &Tuning) -> String {
-        let share = (self.clock as f32 / Day::length(tuning) as f32).min(1.0);
-        let span = (tuning.day.end_hour - tuning.day.start_hour) as f32 * 60.0;
-        let minutes = tuning.day.start_hour * 60 + (share * span) as u32;
-        // Shown in steps of ten minutes, as a harbor clock is read.
-        format!("{:02}:{:02}", minutes / 60, minutes % 60 / 10 * 10)
+        time_at(self.clock, tuning)
     }
+}
+
+/// The time on the port's clock at step `clock` of the day, as "09:40".
+pub fn time_at(clock: u32, tuning: &Tuning) -> String {
+    let share = (clock as f32 / Day::length(tuning) as f32).min(1.0);
+    let span = (tuning.day.end_hour - tuning.day.start_hour) as f32 * 60.0;
+    let minutes = tuning.day.start_hour * 60 + (share * span) as u32;
+    // Shown in steps of ten minutes, as a harbor clock is read.
+    format!("{:02}:{:02}", minutes / 60, minutes % 60 / 10 * 10)
 }
 
 /// When the day's boats come in: one after another at random gaps, sometimes

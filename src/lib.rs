@@ -5,10 +5,12 @@
 //! `step` calls each system in a fixed order: the day's clock and arrivals, the
 //! quay's coasters, the boats' motion and pay, the tide on the lines, then each worker in turn (you
 //! first, then your hires): their walk and their jobs, mooring, stores, fuel.
-//! `draw` draws the world, then the HUD.
+//! While the port board is open the day waits and `step` works the board
+//! instead. `draw` draws the world, then the HUD and the board.
 //! docs/design.md is the whole game, docs/plan.md the milestones and status.
 
 pub mod autopilot;
+pub mod board;
 pub mod boat;
 pub mod crew;
 pub mod day;
@@ -30,6 +32,7 @@ pub mod worker;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use board::{Act, Board, Tab, Target};
 use boat::{Boat, LineState, Phase};
 use crew::{Hand, Hire};
 use day::{Day, Stage};
@@ -283,6 +286,10 @@ pub enum Event {
     PalletCollected { pallet: u32 },
     Mounted,
     Dismounted,
+    BoardOpened,
+    BoardClosed,
+    /// A ship waiting at anchor moved to the head of the queue.
+    CalledIn { ship: u32 },
 }
 
 /// What the game keeps between launches: the day to play next, the money and
@@ -335,6 +342,9 @@ pub struct World {
     pub port: Port,
     pub quay: Quay,
     pub toast: Option<Toast>,
+    /// The port board, while it is open.
+    #[serde(default)]
+    pub board: Option<Board>,
     /// The input of the last step, for `newly_pressed`.
     pub prev_input: Input,
 }
@@ -358,6 +368,7 @@ impl World {
             port: Port::default(),
             quay: Quay::for_day(number, &Port::default(), &tuning),
             toast: None,
+            board: None,
             prev_input: Input::NONE,
             tuning,
         }
@@ -410,11 +421,6 @@ impl World {
             return 0.0;
         }
         (self.worker.pos.x - layout::SCREEN_W / 2.0).clamp(0.0, layout::PORT_W - layout::SCREEN_W)
-    }
-
-    /// The rows of the summary's page `page`: jobs on page 0, projects on 1.
-    pub fn summary_rows(&self, page: usize) -> usize {
-        if page == 0 { self.port.jobs().len() } else { Project::ALL.len() }
     }
 
     /// Everyone on the pier: you first, then the hires in order.
@@ -616,7 +622,7 @@ impl World {
             self.day.stats.wages = wages;
             events.push(Event::WagesPaid { amount: wages });
         }
-        self.day.stage = Stage::Summary { since: 0, pick: 0, page: 0 };
+        self.day.stage = Stage::Summary { since: 0 };
         events.push(Event::DayEnded { day: self.day.number, earned: self.day.stats.earned });
     }
 
@@ -628,6 +634,93 @@ impl World {
         self.port.morning(events);
         self.quay = Quay::for_day(number, &self.port, &self.tuning);
         events.push(Event::DayStarted { day: number });
+    }
+
+    fn open_board(&mut self, tab: Tab, events: &mut Vec<Event>) {
+        self.board = Some(Board::open(tab));
+        events.push(Event::BoardOpened);
+    }
+
+    /// A step with the board open: the day waits. Left and right turn the
+    /// tab, up and down pick a row, Z presses its button, X or Enter close;
+    /// or the mouse clicks.
+    fn board_step(&mut self, input: &Input, newly: Input, events: &mut Vec<Event>) {
+        let Some(mut board) = self.board else { return };
+        if let Stage::Summary { since } = self.day.stage {
+            self.day.stage = Stage::Summary { since: since + 1 };
+        }
+        let clicked = if newly.mouse_left { board::target_at(self, input.pointer) } else { None };
+        if newly.b || newly.start || clicked == Some(Target::Close) {
+            self.board = None;
+            events.push(Event::BoardClosed);
+            return;
+        }
+        let turn = |tab: Tab, by: usize| Tab::ALL[(tab.index() + by) % Tab::ALL.len()];
+        let mut tab = board.tab;
+        if newly.right {
+            tab = turn(tab, 1);
+        } else if newly.left {
+            tab = turn(tab, Tab::ALL.len() - 1);
+        } else if let Some(Target::Tab(t)) = clicked {
+            tab = t;
+        }
+        if tab != board.tab {
+            board = Board::open(tab);
+        }
+        let rows = board::rows(self, board.tab);
+        let count = rows.len().max(1);
+        if newly.up {
+            board.pick = (board.pick + count - 1) % count;
+        } else if newly.down {
+            board.pick = (board.pick + 1) % count;
+        }
+        // The pointer moved onto a row: that row is picked.
+        if input.pointer != self.prev_input.pointer
+            && let Some(Target::Row(k) | Target::Button(k)) = board::target_at(self, input.pointer)
+        {
+            board.pick = k;
+        }
+        let mut press = None;
+        match clicked {
+            Some(Target::Up) => board.top = board.top.saturating_sub(1),
+            Some(Target::Down) => board.top += 1,
+            Some(Target::Row(k)) => board.pick = k,
+            Some(Target::Button(k)) => {
+                board.pick = k;
+                press = rows.get(k).and_then(|row| row.act);
+            }
+            _ => {}
+        }
+        if newly.a {
+            press = rows.get(board.pick).and_then(|row| row.act);
+        }
+        if matches!(clicked, Some(Target::Up | Target::Down)) {
+            board.top = board.top.min(count.saturating_sub(board::VISIBLE));
+            board.pick = board.pick.clamp(board.top, board.top + board::VISIBLE - 1);
+        }
+        board::settle(&mut board, count);
+        self.board = Some(board);
+        if let Some(act) = press {
+            self.board_act(act, events);
+        }
+    }
+
+    /// What a board button does.
+    fn board_act(&mut self, act: Act, events: &mut Vec<Event>) {
+        match act {
+            Act::CallIn { coaster, id } => {
+                let moved = if coaster { quay::call_in(&mut self.quay, id) } else { boat::call_in(&mut self.boats, id) };
+                if moved {
+                    events.push(Event::CalledIn { ship: id });
+                }
+            }
+            Act::Hire(job) => self.toggle_hire(job, events),
+            Act::Buy(project) => {
+                let before = self.ledger.money;
+                self.port.buy(project, &mut self.ledger.money, &self.tuning, events);
+                self.day.stats.built += before - self.ledger.money;
+            }
+        }
     }
 
     /// A short message for what just happened, if it is news.
@@ -670,6 +763,7 @@ impl World {
 impl Game for World {
     const NAME: &'static str = "port";
     const TITLE: &'static str = "Port";
+    const POINTER: bool = true;
 
     const ASSETS: &'static [AssetFile<'static>] = &[
         AssetFile { name: "palette.txt", bytes: include_bytes!("../assets/palette.txt") },
@@ -692,31 +786,20 @@ impl Game for World {
 
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
         let newly = input.newly_pressed(&self.prev_input);
-        match self.day.stage {
-            Stage::Working => self.work(input, newly, events),
-            Stage::Summary { since, pick, page } => {
-                let (page, pick) = if newly.left || newly.right { (1 - page, 0) } else { (page, pick) };
-                let rows = self.summary_rows(page);
-                let pick = if newly.up {
-                    (pick + rows - 1) % rows
-                } else if newly.down {
-                    (pick + 1) % rows
-                } else {
-                    pick.min(rows - 1)
-                };
-                self.day.stage = Stage::Summary { since: since + 1, pick, page };
-                if since >= seconds(1.0) && newly.b {
-                    if page == 0 {
-                        self.toggle_hire(self.port.jobs()[pick], events);
-                    } else {
-                        let project = Project::ALL[pick];
-                        let before = self.ledger.money;
-                        self.port.buy(project, &mut self.ledger.money, &self.tuning, events);
-                        self.day.stats.built += before - self.ledger.money;
+        if self.board.is_some() {
+            self.board_step(input, newly, events);
+        } else {
+            match self.day.stage {
+                Stage::Working if newly.start => self.open_board(Tab::Ships, events),
+                Stage::Working => self.work(input, newly, events),
+                Stage::Summary { since } => {
+                    self.day.stage = Stage::Summary { since: since + 1 };
+                    let clicked = if newly.mouse_left { board::target_at(self, input.pointer) } else { None };
+                    if newly.start || clicked == Some(Target::OpenBoard) {
+                        self.open_board(Tab::Crew, events);
+                    } else if since >= seconds(1.0) && (newly.a || clicked == Some(Target::NextDay)) {
+                        self.start_day(self.day.number + 1, events);
                     }
-                }
-                if since >= seconds(1.0) && (newly.a || newly.start) {
-                    self.start_day(self.day.number + 1, events);
                 }
             }
         }
@@ -729,6 +812,10 @@ impl Game for World {
         d.clear(self.tuning.bg_color);
         scene::draw(self, d);
         hud::draw(self, d);
+    }
+
+    fn draw_cursor(&self, _seat: u32, pointer: Option<(i32, i32)>, d: &mut DrawList) {
+        board::cursor(pointer, d);
     }
 
     fn set_tuning(&mut self, tuning: Tuning) {
@@ -751,8 +838,14 @@ impl Game for World {
         if nozzles > 1 {
             return Err(format!("{nozzles} workers hold the one nozzle"));
         }
-        if self.hires.len() != self.crew.len() && self.day.working() {
-            return Err(format!("{} hands hired and {} at work", self.crew.len(), self.hires.len()));
+        // Hired or let go during the day takes effect the next morning, so
+        // the crew and those at work may differ; each job has one hand.
+        for job in Job::ALL {
+            let at_work = self.hires.iter().filter(|hire| hire.hand.job == job).count();
+            let hired = self.crew.iter().filter(|hand| hand.job == job).count();
+            if at_work > 1 || hired > 1 {
+                return Err(format!("{} has {hired} hands hired and {at_work} at work", job.name()));
+            }
         }
         let taking = self
             .boats

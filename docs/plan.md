@@ -2,11 +2,11 @@
 
 ## Status (2026-12-12)
 
-M4 is done and tested headless: 89 tests pass and `cargo lint` is clean. `cargo sim run --set start=quay --input "$(cat out/quay.script)" --sheet every:300 --frames 4800` (after `cargo test` writes the script) shows you freeing a coaster's locks and driving its pallets to the yard; `--set start=port_crew` is a whole day with a hand at every job. M1 to M4 are on `main` in msholmesdev/clanker-port.
+M5 is done and tested headless: 102 tests pass and `cargo lint` is clean. `cargo sim run --input "$(cat out/board.script)" --sheet every:60 --frames 900` (after `cargo test` writes the script) opens the port board ten seconds into a day, clicks through its tabs with the mouse and closes it. M1 to M5 are on `main` in msholmesdev/clanker-port.
 
-Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, and whether hires feel worth their wage, and how the forklift's weight feels under real keys. No sound yet.
+Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, and whether hires feel worth their wage, how the forklift's weight feels under real keys, and how the board reads and clicks with a real mouse. No sound yet.
 
-Next: M5.
+Next: M6.
 
 ## Milestones
 
@@ -51,9 +51,15 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Rocks off the end of the pier hide the fishing boats' way in and out.
 - Checks: `tests/quay.rs` (buying and building, money, mornings; no coasters before; locks only free under the light; the derrick waits; the forklift's roll, top speed, braking and turning; gentle and damaged set-downs; trucks; climbing on and off; a full crew works the pier and quay through a day on three seeds; you alone work a coaster day (it writes `out/quay.script`); a coaster nobody works gives up; overtime; the view; the anchorage; old saves load).
 
-### M5, the port board
+### M5, the port board: done
 
 - The mouse-driven board: hires, upgrades, the day's ships.
+- Built: Enter opens the port board at any time in the day, and the day waits while it is open. At the end of a day the summary shows what the day came to and each job's mastery, with two buttons: the board (Enter) and the next day (Z). The summary's pages are gone; the board does their work.
+- Three tabs. Ships: every ship of the day, those in sight first, then those due (with their time), then those gone (with what they paid). A ship waiting at anchor can be called in, to come in next; the first in the queue reads Next. Crew: each job's stars, the hand hired or on offer (care, wage), Hire or Let go. Build: each project's cost and days, Build, Building or Built.
+- The mouse clicks tabs, buttons, Close and the scroll arrows, and the row under the pointer is picked; the keys do the same (left and right turn the tab, up and down pick a row, Z presses its button, X or Enter close). The game draws its own arrow cursor.
+- A hand hired or let go during the day comes or goes the next morning; the day's wages are for those who worked it.
+- The day keeps a log of every ship gone and what it paid.
+- Checks: `tests/board.rs` (the day waits; tabs by keys and clicks; the ships list and calling in; hiring mid-day; building with the mouse; the summary's buttons; scrolling; the day's log adds up to the day's earnings; the board and cursor draw; hints; a day with the board opened in it saves and adds up).
 
 ### M6, the container berth
 

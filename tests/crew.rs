@@ -1,4 +1,4 @@
-//! Hires: a job mastered to the top can be hired out from the day's summary.
+//! Hires: a job mastered to the top can be hired on the port board.
 //! A hire works by the same job rules as you, their care sets how often they
 //! fumble, and they are paid at the end of each day.
 
@@ -83,17 +83,18 @@ fn a_late_press_still_comes() {
 }
 
 #[test]
-fn the_summary_hires_for_a_job_mastered_to_the_top_only() {
+fn the_board_hires_for_a_job_mastered_to_the_top_only() {
     let mut world = at("hiring");
-    // The cursor starts on the linesman, mastered to the top.
-    let events = press(&mut world, B);
+    // The board opens on the crew, the cursor on the linesman, mastered to the top.
+    let events = press(&mut world, A);
     assert_eq!(events, [Event::Hired { job: Job::Lines }]);
     assert_eq!(world.crew, [crew::candidate(Job::Lines, 1, &world.tuning)]);
     // Fuel is at level 2: no one to hire yet.
     press(&mut world, Input { down: true, ..Input::NONE });
     play(&mut world, 1, |_| Input::NONE);
-    assert!(press(&mut world, B).is_empty());
-    // The next morning the linesman is on the pier.
+    assert!(press(&mut world, A).is_empty());
+    // Close the board, and the next morning the linesman is on the pier.
+    assert_eq!(press(&mut world, B), [Event::BoardClosed]);
     play(&mut world, 1, |_| Input::NONE);
     press(&mut world, A);
     assert!(world.day.working());
@@ -102,11 +103,11 @@ fn the_summary_hires_for_a_job_mastered_to_the_top_only() {
 }
 
 #[test]
-fn a_hand_can_be_let_go_at_the_summary() {
+fn a_hand_can_be_let_go_on_the_board() {
     let mut world = at("hiring");
-    press(&mut world, B);
+    press(&mut world, A);
     play(&mut world, 1, |_| Input::NONE);
-    let events = press(&mut world, B);
+    let events = press(&mut world, A);
     assert_eq!(events, [Event::Fired { job: Job::Lines }]);
     assert!(world.crew.is_empty());
 }

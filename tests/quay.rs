@@ -17,6 +17,7 @@ use port::{Event, Tuning, World};
 const B: Input = Input { b: true, ..Input::NONE };
 const A: Input = Input { a: true, ..Input::NONE };
 const DOWN: Input = Input { down: true, ..Input::NONE };
+const UP: Input = Input { up: true, ..Input::NONE };
 
 fn started(events: &[Event], project: Project) -> bool {
     events.contains(&Event::BuildStarted { project })
@@ -29,24 +30,26 @@ fn the_quay_is_bought_at_the_end_of_a_day_and_opens_mornings_later() {
     // The dredge waits on the quay.
     press(&mut world, DOWN);
     press(&mut world, Input::NONE);
-    let events = press(&mut world, B);
+    let events = press(&mut world, A);
     assert!(!started(&events, Project::Dredge));
     assert_eq!(world.ledger.money, 5000);
     // The quay, then the dredge.
-    press(&mut world, DOWN);
-    let events = press(&mut world, B);
+    press(&mut world, UP);
+    let events = press(&mut world, A);
     assert!(started(&events, Project::Quay));
     assert_eq!(world.ledger.money, 5000 - tuning.build.quay_cost);
     press(&mut world, DOWN);
-    let events = press(&mut world, B);
+    let events = press(&mut world, A);
     assert!(started(&events, Project::Dredge));
     assert_eq!(world.ledger.money, 5000 - tuning.build.quay_cost - tuning.build.dredge_cost);
     assert_eq!(world.day.stats.built, tuning.build.quay_cost + tuning.build.dredge_cost);
     // Bought twice is bought once.
-    let events = press(&mut world, B);
+    let events = press(&mut world, A);
     assert!(!started(&events, Project::Dredge));
 
-    // The next morning the dredge is done and the quay is not: no coasters.
+    // Close the board; the next morning the dredge is done and the quay is
+    // not: no coasters.
+    press(&mut world, B);
     press(&mut world, A);
     assert!(world.day.working());
     assert_eq!(world.port.dredge, Build::Done);
@@ -70,7 +73,7 @@ fn the_quay_is_bought_at_the_end_of_a_day_and_opens_mornings_later() {
 fn not_enough_money_builds_nothing() {
     let mut world = at("building");
     world.ledger.money = 100;
-    let events = press(&mut world, B);
+    let events = press(&mut world, A);
     assert!(!started(&events, Project::Quay));
     assert_eq!(world.ledger.money, 100);
     assert_eq!(world.port.quay, Build::Not);
@@ -339,7 +342,7 @@ fn coasters_wait_at_anchor_while_the_berth_is_taken() {
 #[test]
 fn the_save_keeps_what_is_built_and_an_older_save_still_loads() {
     let mut world = at("building");
-    press(&mut world, B);
+    press(&mut world, A);
     let save = world.save().unwrap();
     let loaded = World::load(1, Tuning::default(), &save).unwrap();
     assert_eq!(loaded.port.quay, Build::Building { mornings: world.tuning.build.quay_days });

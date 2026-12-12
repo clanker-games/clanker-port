@@ -5,7 +5,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::day::DayStats;
+use crate::day::{DayStats, Logged};
 use crate::economy::{self, Ledger};
 use crate::layout::{ANCHOR_GAP, ANCHORAGE, BERTH, BERTH_CLEAR, LINE_FROM, OFFSHORE_X};
 use crate::mastery::Mastery;
@@ -293,6 +293,8 @@ pub fn step(
     while i < boats.len() {
         if boats[i].phase == Phase::Departing && boats[i].pos.x >= OFFSHORE_X {
             let gone = boats.remove(i);
+            let paid = gone.served.then(|| economy::bill(&gone, tuning).total);
+            stats.log.push(Logged { name: gone.name.clone(), coaster: false, paid });
             if gone.served {
                 let bill = economy::bill(&gone, tuning);
                 events.push(Event::Paid { boat: gone.id, amount: bill.total });
@@ -321,4 +323,17 @@ fn give_up(b: &mut Boat, stats: &mut DayStats, events: &mut Vec<Event>) {
     b.served = false;
     stats.lost += 1;
     events.push(Event::GaveUp { boat: b.id });
+}
+
+/// Moves a boat waiting at anchor to the head of the queue, so it comes in
+/// next. False if it is not waiting or is first already.
+pub fn call_in(boats: &mut Vec<Boat>, id: u32) -> bool {
+    let Some(first) = boats.iter().position(|b| b.phase == Phase::Waiting) else { return false };
+    let Some(k) = boats.iter().position(|b| b.id == id && b.phase == Phase::Waiting) else { return false };
+    if k == first {
+        return false;
+    }
+    let boat = boats.remove(k);
+    boats.insert(first, boat);
+    true
 }

@@ -10,7 +10,6 @@ use crate::day::Stage;
 use crate::fuel::{self, PUMP_REACH};
 use crate::forklift::{self, Spot};
 use crate::layout::{APRON, BINS, BOLLARDS, HANDOFF, LOCKS, PUMP, QUAY_X, YARD_SLOTS, quay_below};
-use crate::port::{Build, Project};
 use crate::quay::{self, Coaster};
 use crate::mastery::TOP;
 use crate::mooring::{self, in_band, meter};
@@ -26,6 +25,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
     top_bar(world, d);
     if let Stage::Summary { .. } = world.day.stage {
         summary(world, d);
+        if let Some(board) = &world.board {
+            crate::board::draw(world, board, d);
+            hint_bar(world, d);
+        }
         return;
     }
     if on_quay(world) {
@@ -45,6 +48,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
         d.rect(Rect::new(at.x, at.y, w, 12.0), pal::INK).tag("hud", 4);
         d.text(at + vec2(4.0, 2.0), &toast.text, pal::YELLOW).tag("hud", 4);
     }
+    if let Some(board) = &world.board {
+        crate::board::draw(world, board, d);
+    }
+    hint_bar(world, d);
+}
+
+fn hint_bar(world: &World, d: &mut DrawList) {
     let hint = hint(world);
     d.rect(Rect::new(0.0, H - 11.0, W, 11.0), pal::INK).tag("hud", 1);
     d.text(vec2(4.0, H - 9.0), &hint, pal::HULL_LIT).tag("hud", 1);
@@ -185,11 +195,9 @@ fn gauges(world: &World, d: &mut DrawList) {
     }
 }
 
-/// The end of the day: what it came to, then on its first page the mastery
-/// of each job and who is hired for it, on its second what you can build.
-/// Up and down pick a row, X hires or builds, left and right turn the page.
+/// The end of the day: what it came to, and the mastery of each job and who
+/// is hired for it. The port board opens from here for hiring and building.
 fn summary(world: &World, d: &mut DrawList) {
-    let Stage::Summary { pick, page, .. } = world.day.stage else { return };
     let panel = Rect::new(40.0, 14.0, 240.0, 162.0);
     d.rect(Rect::new(0.0, 11.0, W, H - 11.0), pal::INK).blend(Blend::Darker).tag("hud", 6);
     d.rect(panel, pal::INK).tag("hud", 6);
@@ -199,8 +207,6 @@ fn summary(world: &World, d: &mut DrawList) {
     let edge = panel.right() - 12.0;
     let mut y = panel.y + 8.0;
     d.text(vec2(x, y), format!("END OF DAY {}", world.day.number), pal::YELLOW).tag("hud", 6);
-    let tab = if page == 0 { "1/2" } else { "2/2" };
-    d.text(vec2(edge - 24.0, y), tab, pal::YARD_LIT).tag("hud", 6);
     y += 14.0;
     let mut rows = vec![
         ("Boats served", s.served.to_string()),
@@ -227,27 +233,30 @@ fn summary(world: &World, d: &mut DrawList) {
         y += step;
     }
     y += 2.0;
-    let (about, keys) = if page == 0 { crew_page(world, pick, x, edge, y, d) } else { build_page(world, pick, x, edge, y, d) };
-    d.text(vec2(x, panel.bottom() - 26.0), &about, pal::HULL_LIT).tag("hud", 7);
-    let next = format!("{keys}{}Z: day {}", if keys.is_empty() { "" } else { "  " }, world.day.number + 1);
-    d.text(vec2(x, panel.bottom() - 14.0), &next, pal::GREEN).tag("hud", 6);
+    mastery_list(world, x, edge, y, d);
+    if world.board.is_none() {
+        let hover = crate::board::target_at(world, world.prev_input.pointer);
+        let live = crate::board::summary_ready(world);
+        let next = format!("Day {}  Z", world.day.number + 1);
+        let open = hover == Some(crate::board::Target::OpenBoard);
+        crate::board::button(d, crate::board::SUMMARY_BOARD, "Board  Enter", false, true, open, 8);
+        let over = hover == Some(crate::board::Target::NextDay);
+        crate::board::button(d, crate::board::SUMMARY_NEXT, &next, false, live, over, 9);
+    }
 }
 
-/// The jobs, their mastery and who is hired; what X would do for the row.
-fn crew_page(world: &World, pick: usize, x: f32, edge: f32, mut y: f32, d: &mut DrawList) -> (String, &'static str) {
+/// Each job, its mastery, and who is hired for it or how far to the next level.
+fn mastery_list(world: &World, x: f32, edge: f32, mut y: f32, d: &mut DrawList) {
     let s = &world.day.stats;
     d.text(vec2(x, y), "MASTERY", pal::YELLOW).tag("hud", 6);
     d.text(vec2(edge - 8.0 * 5.0, y), "HIRED", pal::YELLOW).tag("hud", 6);
     y += if world.port.quay_open() { 11.0 } else { 12.0 };
     let jobs = world.port.jobs();
     let step = if jobs.len() > 3 { 9.0 } else { 10.0 };
-    for (k, job) in jobs.iter().copied().enumerate() {
+    for job in jobs.iter().copied() {
         let level = world.mastery.level(job, &world.tuning);
         let up = s.mastered.iter().any(|(j, _)| *j == job);
         let color = if up { pal::GREEN } else { pal::HULL_LIT };
-        if k == pick {
-            d.text(vec2(x - 9.0, y), ">", pal::YELLOW).tag("hud", 7);
-        }
         d.text(vec2(x, y), job.name(), color).tag("hud", 6);
         d.text(vec2(x + 80.0, y), stars(level), pal::YELLOW).tag("hud", 6);
         let (right, tone) = match world.crew.iter().find(|hand| hand.job == job) {
@@ -260,52 +269,6 @@ fn crew_page(world: &World, pick: usize, x: f32, edge: f32, mut y: f32, d: &mut 
         d.text(vec2(edge - 8.0 * right.len() as f32, y), &right, tone).tag("hud", 6);
         y += step;
     }
-    let job = jobs[pick.min(jobs.len() - 1)];
-    let hired = world.crew.iter().find(|hand| hand.job == job);
-    let offer = crate::crew::candidate(job, world.day.number, &world.tuning);
-    match hired {
-        Some(hand) => (format!("{}: ${} a day", hand.name, hand.wage), "X: let go"),
-        None if crate::crew::can_hire(world.mastery.level(job, &world.tuning)) => {
-            (format!("{}, care {}%, ${}/day", offer.name, (offer.care * 100.0).round(), offer.wage), "X: hire")
-        }
-        None => (format!("Master {} to hire.", job.name()), ""),
-    }
-}
-
-/// What can be built, its cost and where it stands; what X would do.
-fn build_page(world: &World, pick: usize, x: f32, edge: f32, mut y: f32, d: &mut DrawList) -> (String, &'static str) {
-    d.text(vec2(x, y), "BUILD", pal::YELLOW).tag("hud", 6);
-    d.text(vec2(edge - 8.0 * 4.0, y), "COST", pal::YELLOW).tag("hud", 6);
-    y += 12.0;
-    for (k, project) in Project::ALL.into_iter().enumerate() {
-        if k == pick {
-            d.text(vec2(x - 9.0, y), ">", pal::YELLOW).tag("hud", 7);
-        }
-        let (right, tone) = match world.port.build(project) {
-            Build::Done => ("built".to_string(), pal::GREEN),
-            Build::Building { mornings } => (format!("{mornings} day{}", if mornings == 1 { "" } else { "s" }), pal::YELLOW),
-            Build::Not => (format!("${}", project.cost(&world.tuning)), pal::HULL_LIT),
-        };
-        d.text(vec2(x, y), project.name(), pal::HULL_LIT).tag("hud", 6);
-        d.text(vec2(edge - 8.0 * right.len() as f32, y), &right, tone).tag("hud", 6);
-        y += 10.0;
-    }
-    let project = Project::ALL[pick.min(Project::ALL.len() - 1)];
-    match world.port.cannot_buy(project, world.ledger.money, &world.tuning) {
-        None => {
-            let days = project.days(&world.tuning);
-            (format!("Ready in {days} day{}.", if days == 1 { "" } else { "s" }), "X: build")
-        }
-        Some(why) => {
-            let why = match (project, world.port.build(project)) {
-                (Project::Quay, Build::Not) => why.to_string(),
-                (Project::Quay, _) => "A coaster quay, a yard, a forklift.".to_string(),
-                (Project::Dredge, Build::Done) => "Coasters can come alongside.".to_string(),
-                _ => why.to_string(),
-            };
-            (why, "")
-        }
-    }
 }
 
 /// A level as filled and empty marks: "[##-]".
@@ -316,9 +279,11 @@ pub fn stars(level: u8) -> String {
 
 /// The next thing to do, in a line of at most 39 characters.
 pub fn hint(world: &World) -> String {
-    if let Stage::Summary { page, .. } = world.day.stage {
-        let rows = if page == 0 { "a job" } else { "a build" };
-        return format!("Up/down: {rows}. Left/right: page.");
+    if let Some(board) = &world.board {
+        return crate::board::hint(board);
+    }
+    if let Stage::Summary { .. } = world.day.stage {
+        return "Z: next day. Enter: the port board.".to_string();
     }
     if on_quay(world) {
         return quay_hint(world);

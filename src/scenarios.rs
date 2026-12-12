@@ -7,6 +7,7 @@
 
 use engine::prelude::*;
 
+use crate::board::{Board, Tab};
 use crate::mastery::Job;
 use crate::{World, crew, day, seconds};
 use crate::boat::{self, Boat, LineState, Phase};
@@ -20,7 +21,7 @@ use crate::stores::Item;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 17] = [
+pub const NAMES: [&str; 18] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -38,6 +39,7 @@ pub const NAMES: [&str; 17] = [
     "coaster_unloading",
     "forklift",
     "port_crew",
+    "board",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -82,8 +84,9 @@ pub fn build(world: &mut World, name: &str) {
             world.worker.pos = BOLLARDS[0] + vec2(20.0, 6.0);
             world.boats.push(boat);
         }
-        "two_waiting" => {
-            // One boat at the berth, two more at anchor.
+        "two_waiting" | "board" => {
+            // One boat at the berth, two more at anchor; for "board", the
+            // day's boats still due and the port board open on the ships.
             let boat = berthed(world);
             world.boats.push(boat);
             for k in 0..2 {
@@ -91,6 +94,12 @@ pub fn build(world: &mut World, name: &str) {
                 boat.phase = Phase::Waiting;
                 boat.pos = vec2(ANCHORAGE.x + k as f32 * 58.0, ANCHORAGE.y);
                 world.boats.push(boat);
+            }
+            if name == "board" {
+                world.day.clock = seconds(60.0);
+                world.day.schedule = day::plan(&mut world.rng, &world.tuning);
+                world.day.schedule.retain(|at| *at > seconds(60.0));
+                world.board = Some(Board::open(Tab::Ships));
             }
         }
         "closing" => {
@@ -108,13 +117,14 @@ pub fn build(world: &mut World, name: &str) {
             world.day.stats.lost = 1;
             world.day.stats.earned = 412;
             world.ledger.money = 412;
-            world.day.stage = Stage::Summary { since: 0, pick: 0, page: 0 };
+            world.day.stage = Stage::Summary { since: 0 };
         }
         "hiring" => {
             world.mastery.done[Job::Lines.index()] = world.tuning.mastery.lines[2];
             world.mastery.done[Job::Fuel.index()] = world.tuning.mastery.fuel[1];
             world.day.clock = Day::length(&world.tuning);
-            world.day.stage = Stage::Summary { since: seconds(1.0), pick: 0, page: 0 };
+            world.day.stage = Stage::Summary { since: seconds(1.0) };
+            world.board = Some(Board::open(Tab::Crew));
         }
         // A whole day with a hand at every job, and the boats due as usual.
         "hired" | "careless" => {
@@ -129,11 +139,12 @@ pub fn build(world: &mut World, name: &str) {
             }
             world.hires = crew::turn_out(&world.crew, world.day.number);
         }
-        // The second page of the summary, with money to build.
+        // The board's building tab at the end of a day, with money to build.
         "building" => {
             world.ledger.money = 5000;
             world.day.clock = Day::length(&world.tuning);
-            world.day.stage = Stage::Summary { since: seconds(1.0), pick: 0, page: 1 };
+            world.day.stage = Stage::Summary { since: seconds(1.0) };
+            world.board = Some(Board::open(Tab::Build));
         }
         // The morning the quay opens, its coasters due; no fishing boats.
         "quay" => {
