@@ -403,6 +403,9 @@ pub struct DuskTuning {
     pub lamp_color: Color,
     pub lamp_radius: f32,
     pub lantern_radius: f32,
+    /// The vessels' masthead and bow lights (M23).
+    pub ship_color: Color,
+    pub ship_radius: f32,
     /// Floodlights on their masts.
     pub flood_color: Color,
     pub flood_radius: f32,

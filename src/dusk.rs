@@ -78,6 +78,28 @@ pub fn draw_masts(world: &World, d: &mut DrawList) {
     }
 }
 
+/// Where the vessels' lights are: a masthead light on each boat, coaster and
+/// tug, and a light on the bridge and one at the bow of each box ship, at
+/// either berth or on the channel.
+pub fn vessel_lights(world: &World) -> Vec<Vec2> {
+    let mut at: Vec<Vec2> = world.boats.iter().map(|b| b.pos + vec2(0.0, -3.0)).collect();
+    at.extend(world.quay.coasters.iter().map(|c| c.pos + vec2(0.0, -4.0)));
+    for (t, dx) in [(&world.terminal, 0.0), (&world.east, layout::east::DX)] {
+        for f in &t.feeders {
+            let (sin, cos) = trig::sin_cos(f.heading);
+            let along = vec2(cos, sin) * if f.class.big() { -1.0 } else { 1.0 };
+            let half = f.class.half().x;
+            let pos = f.pos + vec2(dx, 0.0);
+            at.push(pos - along * (half - 14.0));
+            at.push(pos + along * (half - 6.0));
+        }
+        if world.port.panamax() {
+            at.push(t.tug.pos + vec2(dx, -2.0));
+        }
+    }
+    at
+}
+
 /// The light layer over the world, once the light starts to go. Drawn after
 /// everything in the world and before the HUD, which stays unlit.
 pub fn draw(world: &World, d: &mut DrawList) {
@@ -110,6 +132,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
         }
     }
     lamp(d, world.focus(), t.lantern_radius, t.lamp_color, "lantern", 0);
+    // Each vessel's masthead light (M23), and a bow light on the box ships.
+    let ships = vessel_lights(world);
+    for (i, &at) in ships.iter().enumerate() {
+        lamp(d, at, t.ship_radius, t.ship_color, "ship_light", i as u32);
+    }
     if world.port.floodlights() {
         let view = Rect::new(world.camera_x(), world.camera_y(), layout::SCREEN_W, layout::SCREEN_H);
         for (i, foot) in masts(world).into_iter().enumerate() {
@@ -120,6 +147,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
                 continue;
             }
             lamp(d, head, r, t.flood_color, "flood", i as u32);
+        }
+    }
+    // The lamps themselves, drawn after the layer so they burn at full
+    // brightness once the light has gone far enough to show them.
+    if dark > 0.25 {
+        for (i, at) in ships.into_iter().enumerate() {
+            d.rect(Rect::new(at.x.round() - 1.0, at.y.round() - 1.0, 2.0, 2.0), t.ship_color).tag("ship_lamp", i as u32);
         }
     }
 }

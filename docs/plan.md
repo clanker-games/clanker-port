@@ -202,6 +202,12 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - A toast and a coin when the stars change ("Word gets round: 4 stars.", "Your name slips: 2 stars."). Kept in the save; an older save starts at three stars.
 - Checks: `tests/reputation.rs`, 5 tests: the stars, the evening's move, the day's end with its toast and the save, the extra boats, coaster and feeder, and the board's stars. The 44-day run logs the stars each evening: three on day 1, four by day 2, five by day 7 under the autopilot.
 
+### M23, vessels' lights at night: done
+
+- Once the light goes, every vessel shows its lights: a masthead light on each pier boat, coaster and the tug, and a light on the bridge and one at the bow of each feeder and big ship, at either berth or out on the channel. Each glows in the light layer and the lamp itself burns bright once it is properly dark, so ships read at night even away from the floodlights.
+- Checks: `tests/dusk.rs` adds a test: no lights by day, the moored boat's masthead at closing, and two lights per box ship in the late yard, each with its bright lamp.
+- Pictures: `shots-m23/night_pier.png`, `shots-m23/night_yard.png`.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

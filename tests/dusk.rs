@@ -133,3 +133,21 @@ fn floodlights_keep_work_going_longer_after_closing() {
         assert_eq!(settled, !lit, "lit {lit}: a moored boat still waits to be worked");
     }
 }
+
+#[test]
+fn after_dusk_each_vessel_shows_its_lights() {
+    let mut world = at("moored");
+    world.day.clock = seconds(30.0);
+    assert_eq!(drawn(&world).tagged("ship_light").count(), 0);
+    world.day.clock = Day::length(&world.tuning) - seconds(2.0);
+    assert_eq!(world.boats.len(), 1);
+    assert_eq!(drawn(&world).tagged("ship_light").count(), 1, "the boat's masthead");
+
+    let yard = at("night_yard");
+    let feeders = yard.terminal.feeders.len() + yard.east.feeders.len();
+    assert!(feeders > 0, "a box ship at the berth");
+    let lights = dusk::vessel_lights(&yard);
+    assert!(lights.len() >= 2 * feeders, "a bridge and a bow light on each box ship");
+    assert!(drawn(&yard).tagged("ship_light").count() >= 2);
+    assert_eq!(drawn(&yard).tagged("ship_lamp").count(), lights.len(), "each lamp burns bright");
+}
