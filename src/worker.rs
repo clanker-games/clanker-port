@@ -1,0 +1,80 @@
+//! You: a dock worker who walks the quay and the yard and carries one thing.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::Tuning;
+use crate::boat::{Boat, LineState};
+use crate::layout::{PUMP, WALK};
+
+/// What the worker holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Hands {
+    Empty,
+    /// A mooring line of the boat: 0 the bow, 1 the stern.
+    Line { line: usize },
+    /// The fuel pump's nozzle, on its hose.
+    Nozzle,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Worker {
+    /// The point between the feet.
+    pub pos: Vec2,
+    pub facing_left: bool,
+    pub hands: Hands,
+    /// Steps spent walking, for the walk's frames; 0 when standing.
+    pub walked: u32,
+}
+
+impl Worker {
+    pub fn at(pos: Vec2) -> Worker {
+        Worker { pos, facing_left: false, hands: Hands::Empty, walked: 0 }
+    }
+
+    /// Within `reach` of a point.
+    pub fn near(&self, point: Vec2, reach: f32) -> bool {
+        self.pos.distance(point) <= reach
+    }
+}
+
+/// Walks, unless the worker is wrapping a line, and keeps the worker on the
+/// quay and within reach of whatever rope or hose they hold.
+pub fn step(worker: &mut Worker, boat: Option<&Boat>, input: &Input, tuning: &Tuning) {
+    let busy = match (worker.hands, boat) {
+        (Hands::Line { line }, Some(boat)) => {
+            matches!(boat.lines[line].state, LineState::Wrapping { .. })
+        }
+        _ => false,
+    };
+    let way = vec2(input.axis_x(), input.axis_y());
+    if busy || (way.x == 0.0 && way.y == 0.0) {
+        worker.walked = 0;
+        return;
+    }
+    if way.x != 0.0 {
+        worker.facing_left = way.x < 0.0;
+    }
+    worker.pos += way.normalized() * tuning.worker.speed * DT;
+    worker.walked += 1;
+
+    // A leash: the line reaches only so far from the boat, the hose from the pump.
+    let leash = match (worker.hands, boat) {
+        (Hands::Line { line }, Some(boat)) => Some((boat.line_origin(line), tuning.lines.length)),
+        (Hands::Nozzle, _) => Some((PUMP, tuning.fuel.hose)),
+        _ => None,
+    };
+    if let Some((anchor, length)) = leash {
+        let off = worker.pos - anchor;
+        if off.length() > length {
+            worker.pos = anchor + off.normalized() * length;
+        }
+    }
+    worker.pos = clamp_to(worker.pos, WALK);
+}
+
+/// A point held inside a rect.
+pub fn clamp_to(point: Vec2, rect: Rect) -> Vec2 {
+    vec2(point.x.clamp(rect.x, rect.right()), point.y.clamp(rect.y, rect.bottom()))
+}

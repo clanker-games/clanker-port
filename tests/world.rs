@@ -1,0 +1,46 @@
+//! The game: its assets folder is its asset list, and the world clears the
+//! canvas with the tuning's color on every frame.
+
+use std::path::Path;
+
+use engine::assets::check_folder;
+use engine::prelude::*;
+use port::{Tuning, World};
+
+#[test]
+fn the_assets_folder_is_the_asset_list_and_it_loads() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    if let Err(problems) = check_folder(&folder, World::ASSETS) {
+        panic!("assets:\n{problems}");
+    }
+}
+
+#[test]
+fn every_start_draws_the_pier_the_worker_and_the_hud() {
+    for start in ["pier", "lines_waiting", "moored", "fueled"] {
+        let tuning = Tuning { start: start.to_string(), ..Tuning::default() };
+        let world = World::new(1, tuning);
+        let mut list = DrawList::new();
+        world.draw(&mut list);
+        assert_eq!(list.tagged("worker").count(), 1, "{start}");
+        assert_eq!(list.tagged("pump").count(), 1, "{start}");
+        assert_eq!(list.tagged("bollard").count(), 2, "{start}");
+        assert!(list.tagged("hud").count() >= 2, "{start}");
+        let boats = list.tagged("boat").count();
+        assert_eq!(boats, usize::from(start != "pier"), "{start}");
+        // The frame renders, and its top-left is the HUD's dark bar.
+        let frame = render(&world, Overlay::Off);
+        assert_eq!(frame.pixel(0, 0), port::scene::pal::INK, "{start}");
+    }
+}
+
+#[test]
+fn every_hint_fits_on_the_canvas() {
+    let mut world = World::new(3, Tuning::default());
+    for _ in 0..(60 * 120) {
+        let hint = port::hud::hint(&world);
+        assert!(hint.len() <= 39, "{hint:?} is {} characters", hint.len());
+        let input = port::autopilot::next_input(&world);
+        world.step(&input, &mut Vec::new());
+    }
+}

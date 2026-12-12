@@ -1,0 +1,41 @@
+# The numbers a person tunes while watching. Pixels, seconds and dollars.
+
+# Where the game starts: "pier" (a boat on its way in), or a scenario of
+# src/scenarios.rs: "lines_waiting", "moored", "fueled".
+start = "pier"
+bg_color = "#202838"
+
+[worker]
+speed = 70.0           # pixels per second
+reach = 12.0           # how near a thing must be to use it
+
+[boat]
+speed = 40.0           # pixels per second, coming in and going out
+next_after = 3.0       # seconds from one boat leaving to the next coming in
+tank_min = 15.0        # litres in the tank on arrival, at least
+tank_max = 45.0        # and at most
+tank = 100.0           # litres a full tank holds
+
+[lines]
+throw_seconds = 0.6    # a heaving line's flight
+catch_seconds = 0.2    # how early before it lands a press catches it
+catch_radius = 12.0    # how near it must land to the worker to be caught
+length = 70.0          # how far a line reaches from the boat
+wrap_period = 1.0      # seconds for the wrap meter to go across and back
+wrap_band = 0.34       # the share of the meter that counts as a good wrap
+wraps = 3              # wraps that make a line fast
+
+[fuel]
+hose = 140.0           # hose length from the pump
+rate = 30.0            # litres a second
+slow_at = 0.85         # the share of the tank where the pump slows down
+slow_rate = 8.0        # litres a second once it has
+done_at = 0.95         # the share of the tank that counts as full
+
+[pay]
+berth_fee = 20         # every visit
+fuel_price = 2         # a litre sold
+clean_line_tip = 5     # a line caught clean and wrapped with no slip
+quick_seconds = 45.0   # a turnaround at most this long earns the bonus
+quick_bonus = 15
+spill_cost = 4         # a litre spilled

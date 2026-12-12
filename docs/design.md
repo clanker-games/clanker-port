@@ -1,0 +1,152 @@
+# Port: design
+
+A top-down game on Clanker Engine about a small harbor that grows into a deepwater container terminal. You own it, and at first you also work every job on it yourself. Each job is its own small game. When you have mastered a job you can hire someone to do it, which frees you to learn the next one, and the money from a busier port pays for a longer quay, a deeper berth and bigger cranes, which bring bigger ships.
+
+Working title: **Port**. The name is an open question (see the end).
+
+## The idea in one loop
+
+1. A ship arrives and asks for services: lines made fast, fuel, cargo off and on, and so on.
+2. You walk the quay and do each job yourself, or a worker you hired does it.
+3. The ship pays when it leaves: a berth fee, a fee for each service, a bonus for a quick turnaround, a charge back for anything done badly (a fuel spill, a dropped container).
+4. Every job you do earns mastery in that job. At mastery 3 you can hire for it.
+5. Money buys upgrades to the port. Upgrades let bigger ships call, which need new jobs (tugs, cranes, a pilot), which you learn and then hire for.
+6. Late in the game you are mostly the harbor master: you decide which ship takes which berth and who works it, and step in yourself where a job needs your hands.
+
+The feel to aim for is the early game of a farming game: small, hands-on, a little busy, and then slowly yours to run.
+
+## Research: what people do at a real port
+
+The job ladder is drawn from these roles. Each is reduced to the one thing it does that can be a small game seen from above.
+
+| Real role | What it does | In the game |
+|---|---|---|
+| Linesman (mooring gang) | Takes the heaving line from the ship, hauls the mooring rope in and drops its eye over a bollard; lets go when the ship leaves | Catch the line, carry it to the right bollard, wrap it; cast off later |
+| Bunkering (fuel) | Transfers fuel to the ship from a shore line or a fuel barge, under a supervisor, without spills | Drag the hose to the fuel point, fill to the mark, stop before it overflows |
+| Deckhand / longshore laborer | Moves loose cargo, stores, ropes | Carry crates by hand or hand cart, early on |
+| Ship chandler | Sells stores and spare parts to ships in port | A small shop on the quay: fetch what a ship asks for |
+| Lashing gang | Fits and removes twistlocks, lashing bars and turnbuckles that hold containers on deck | A timing game along a row of containers |
+| Reefer technician | Plugs refrigerated containers into power and keeps their temperature right | Plug in, then watch a row of gauges and fix the one that drifts |
+| Reach stacker / forklift driver | Lifts containers in the yard | Drive and stack, a yard puzzle |
+| Terminal tractor (yard truck) driver | Shuttles containers between the crane and the yard | A driving run under the crane at the right moment |
+| Straddle carrier driver | Picks a container up from the quay and stacks it in the yard | Drive over a row and stack to a plan |
+| Quay (ship-to-shore) crane operator | Lifts containers between ship and shore | Move the trolley and hoist; damp the sway; set the box on the truck |
+| Tug captain | Pushes and pulls large ships off and onto the berth | Drive a tug, push at the right spot of the hull to turn and stop the ship |
+| Marine pilot | Boards ships outside the port and guides them in through the channel | Steer a ship up the channel without grounding, with drift and current |
+| Customs / inspection | Checks papers and cargo, collects duties | Compare a manifest with what came off; pick the boxes to inspect |
+| Port security | Keeps people out who should not be in | The gate: check passes |
+| Vessel traffic services | Tracks and directs ship movements by radar and radio | A radar board: hold and clear ships to the channel |
+| Harbor master / dock supervisor | Runs berthing, traffic and safety | The manager's board: berths, schedule, crews |
+| Maintenance engineer | Repairs cranes, vehicles and vessels | Fix a crane that broke down before the ship waits |
+| Dredge operator / port planner | Keeps the channel deep; plans growth | Upgrades: dredging and building, as choices, not minigames |
+
+How ports grow, which sets the upgrades. Ships come in size classes, and what limits a port is mostly the depth of water at the berth and in the channel, the length of the quay, and how far a crane reaches over the ship. A Panamax ship needs about 12 m of water and a Neo-Panamax about 15 to 16 m, and the deep ports cluster at those two depths. Feeder ships carry about 300 to 1,000 containers (TEU), a Panamax about 5,000, a Neo-Panamax up to 14,000, and the largest ships 18,000 to 24,000.
+
+Sources:
+- [Jobs in seaports](https://blog.proseafarers.com/jobs-in-seaports), ProSeafarers: pilot, stevedore, crane and tug operators, harbor master, VTS, bunkering supervisor, customs, chandler and the rest.
+- [Container terminals](https://hsa.ie/your_industry/docks/hazards_in_ports_and_docks/container_terminals/), Health and Safety Authority (Ireland): lashing, straddle carriers, quay cranes, reefers and reefer engineers, terminal tractors, reach stackers, mooring.
+- [Longshoring and marine terminal safety](https://www.osha.gov/sites/default/files/publications/OSHA4182.pdf), OSHA: lashing and unlashing, stevedoring, ro-ro, cranes, yard trucks.
+- [Safe mooring of vessels](https://pla.co.uk/sites/default/files/2024-05/The-Safe-Mooring-of-Vessels-Guide-2016.pdf), Port of London Authority: how lines are passed and made fast.
+- [Terminal depth at selected ports](https://porteconomicsmanagement.org/terminal-depth-selected-ports/), The Geography of Transport Systems: the 12 m and 15 to 16 m depth clusters.
+- [Cargo vessel types and sizes](https://www.dhl.com/us-en/home/global-forwarding/freight-forwarding-education-center/cargo-vessel-types-and-sizes.html), DHL: TEU of each container ship class.
+
+## The view and the controls
+
+- Top-down, the quay along the middle of the screen, the water above it and the land below. Ships come in from the right edge and leave the same way.
+- You are a small figure on the quay. Arrows or WASD walk, `a` (Space or Z) does the job in front of you or picks up and puts down, `b` (X) lets go or cancels, `start` (Enter) opens the port board.
+- Each job is played in the world, on the quay, never on a separate screen, so the port stays busy around you: your hired linesman walks past while you fuel.
+- Later, the port board (mouse) is where you hire, schedule and buy upgrades. The game turns on the mouse (`Game::POINTER`) when the board arrives, in M5.
+- Canvas 320×180 to begin with, the camera following you along a quay longer than the screen once the port grows.
+
+## Ships
+
+| Class | Arrives at | Needs | Services it can ask for |
+|---|---|---|---|
+| Fishing boat / launch | Pier | 2 bollards, 2 m | lines, fuel, ice, stores |
+| Coaster (general cargo) | Small quay | 4 bollards, 5 m | lines, fuel, hand and forklift cargo |
+| Feeder (300 to 1,000 TEU) | Container berth | 6 bollards, 9 m, 1 crane, a tug | lines, bunkers, lashing, crane, yard, reefers |
+| Panamax (about 5,000 TEU) | Deep berth | 8 bollards, 12 m, 2 cranes, 2 tugs, a pilot | all of the above, customs |
+| Neo-Panamax (up to 14,000 TEU) | Deep berth, long quay | 10 bollards, 16 m, 3 big cranes, 3 tugs, pilot | all of the above |
+| Ultra-large (18,000 TEU and up) | Megaberth | the end of the game | all |
+
+A ship's draft must be less than the berth's depth, its length less than the quay's, and its beam within the crane's outreach. The game shows a locked class with what it still needs: "Panamax: dredge to 12 m, 1 more crane".
+
+## The jobs, each a small game
+
+Each job lasts from a few seconds to about a minute, has one skill in it, and has a clean way to do it badly that costs money but never stops the port. Jobs come in by tier, as the port that needs them is built.
+
+**Tier 1: the pier (fishing boats, launches)**
+- **Linesman.** The ship drifts in with a crew figure on deck who throws a heaving line when you stand near. Catch it (`a` as it lands near you), walk it to the bollard the ship marks, and wrap it with three timed presses. Cast off later: walk to each bollard and lift the eye. Badly: the line falls in the water and the crew throws again, slower; a ship that drifts off waits.
+- **Fuel attendant.** Pick up the nozzle at the pump, walk the hose to the boat's fuel point (the hose has a length), hold `a` to fill, and let go on the mark. The pump slows near full to make it fair, and the gauge wobbles a little. Badly: an overflow is a spill, charged back and a mark on the port's safety record.
+- **Ship chandler.** A boat asks for ice, rope or stores. Fetch them from the store shed on a hand cart; heavier loads steer wider.
+
+**Tier 2: the small quay (coasters)**
+- **Forklift.** Lift pallets and small containers off a coaster's deck lane into a marked row in the yard. Turning circle and load height matter.
+- **Lashing.** Walk a row of containers on the deck and lock each twistlock as a marker passes over it, a rhythm game along the bay.
+- **Reefer tech.** Plug in each reefer as it is set down; then a row of temperature gauges drifts and you walk to the one going wrong.
+- **Fuel barge.** Bunkers now come by barge: drive it alongside the ship's fuel point and hold it there while it pumps.
+
+**Tier 3: the container berth (feeders)**
+- **Quay crane operator.** Trolley left and right, hoist up and down, the box swings on its cables. Pick from the bay plan, set on the waiting truck. Damping the swing is the skill.
+- **Yard tractor.** Drive under the crane when it is ready, take the box to its yard row, come back. Timing and traffic.
+- **Straddle carrier.** Stack boxes in the yard to the plan, heavy at the bottom and by departure order, so the next ship's boxes come out without moving others.
+- **Tug captain.** The feeder cannot turn by itself in the basin. Push or pull at the bow or stern to turn it, then push it flat against the fenders, slowly.
+
+**Tier 4: the deep berth (Panamax and up)**
+- **Pilot.** Steer the ship up a channel with current and wind, at a speed it can stop from, without touching the edge of the dredged channel.
+- **Customs inspector.** Compare the manifest with what came off; pick which boxes to open. Too many slows the port, too few lets bad cargo through.
+- **Maintenance.** A crane or a straddle carrier breaks down; reach it and do the repair game before the ship waits.
+- **Harbor master (the board).** Assign incoming ships to berths and crews to ships, as a schedule. This is where the game ends up.
+
+## Mastery and hiring
+
+- Each job has mastery 0 to 3. A job well done (fast, clean) earns a point toward the next level; a sloppy one earns little. Mastery 3 takes about ten good runs of that job.
+- At mastery 3 the job can be hired out. You hire from a short list of people, each with a speed, a care rating and a day wage. A hire does the job on their own, visibly, walking the quay and playing the same small game the way the game's own agent would.
+- A hire is never quite as good as you at your best, and better than you on a bad day. You can always step in and do the job yourself, which a hire then leaves to you.
+- Hires gain experience slowly, and can be trained (money) or promoted to lead a crew (more jobs in parallel).
+- This loop is why the game uses a job's own rule for both the player and the hire: the code that judges a mooring is the same for both, so a hire is just a different source of input.
+
+## Upgrades
+
+Bought with money, each with a build time in days:
+- **Quay length** (bollards): longer ships, more berths.
+- **Dredging** (depth): 2 m, 5 m, 9 m, 12 m, 16 m. Each step is expensive.
+- **Fuel**: a pump, then a fuel line, then a bunker barge.
+- **Cranes**: a jib crane, a quay crane, larger outreach.
+- **Yard**: paved rows, reefer points, straddle carriers.
+- **Tugs and a pilot boat.**
+- **Buildings**: store shed, crew hut (more hires), port office (the board), customs house, workshop.
+
+## Economy
+
+- A ship pays a berth fee by its size and the time it stays, plus a fee per service. A turnaround faster than its target earns a bonus; a ship kept past its target costs a delay charge (real ports call it demurrage).
+- Mistakes are charged back: a spill, a dropped or damaged box, a line that parted.
+- Costs: wages by the day, upkeep of what you built, fuel you buy to resell.
+- Reputation, from on-time and clean service, decides which shipping lines send ships and how many. A bigger class calls only when the port can take it and the reputation is high enough.
+- A day is a few minutes. The game saves at the end of each day.
+
+## Milestones
+
+See docs/plan.md for the status. In short:
+
+1. **M1, a pier and a boat.** One small pier, one small boat at a time. Tie it off at bow and stern, fill its fuel, cast it off, get paid. Money on screen. Tests for each job and for the whole visit.
+2. **M2, a day at the pier.** A schedule of boats, sometimes two at once; days that end and save; mastery for the linesman and the fuel jobs; the chandler job.
+3. **M3, the first hire.** Mastery 3 unlocks hiring; a hired linesman and a hired fuel attendant work the pier alone, by the same job rules.
+4. **M4, the small quay.** The first upgrades (quay length, dredge to 5 m); coasters; the forklift and lashing jobs.
+5. **M5, the port board.** The mouse-driven board: hire, upgrades, the day's ships.
+6. **M6, the container berth.** Feeders; the quay crane, yard tractor and reefer jobs; the tug.
+7. **M7, deep water.** Pilot, customs, Panamax; harbor master scheduling.
+8. **M8, the big ships and the art pass.** Neo-Panamax and ULCV, sound, the look.
+
+## Open questions, with the default taken
+
+| Question | Default for now |
+|---|---|
+| The game's name | "Port", a placeholder |
+| Is your worker one figure, or do you switch between hires and play as any of them? | One figure, yours; you step into a job and a hire steps out |
+| Real time or a day clock that stops while you do a job? | Real time; a day is a few minutes |
+| Does the port lose if money runs out? | No game over; you take a loan and the bank limits upgrades |
+| Can hires fail and be fired? | Yes, by the care rating; firing is free |
+| Co-op on the engine's rollback netcode, as in clanker-naval? | Not planned; single player first, but jobs are written as input so a second player could be added |
+| Container cargo only, or also bulk, tankers and ro-ro? | Containers and small general cargo; tankers, bulk and ro-ro after M8 if wanted |
+| Weather and tides? | Tide moves the boat up and down at the pier in M2; weather after M8 |

@@ -1,0 +1,43 @@
+# Port's colors: KEY NAME #rrggbb, then the ramps, dark to light.
+k ink        #1a1c2c
+K night      #333c57
+D deep       #1d3f6e
+d water      #29598c
+e shallow    #3b7db5
+f foam       #9fd0ee
+P plank_dark #5a3a26
+p plank      #7d5536
+q plank_lit  #a1764a
+G yard_dark  #4f565e
+g yard       #6b737c
+h yard_lit   #8b939b
+H hull_dark  #9aa3b5
+w hull       #d8dee9
+W hull_lit   #f4f6fa
+R red_dark   #8a2a2a
+r red        #c94a3a
+E red_lit    #e8735a
+S skin_dark  #c28569
+s skin       #f4c39b
+O vest_dark  #c96a1a
+o vest       #f29a2e
+B pants_dark #29366f
+b pants      #3b5dc9
+T rope       #d9c28f
+J brass      #b58a1a
+j yellow     #e8c040
+L green      #4fb35a
+M iron_dark  #3a3f4a
+m iron       #5c6370
+N iron_lit   #858d99
+
+ramp water D d e f
+ramp wood  P p q
+ramp yard  G g h
+ramp hull  H w W
+ramp red   R r E
+ramp skin  S s
+ramp vest  O o
+ramp pants B b
+ramp brass J j
+ramp iron  M m N
