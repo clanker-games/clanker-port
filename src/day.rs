@@ -37,6 +37,9 @@ pub struct DayStats {
     pub trucked: u32,
     #[serde(default)]
     pub railed: u32,
+    /// Pallets that left the warehouse by truck.
+    #[serde(default)]
+    pub warehoused: u32,
     /// Paid for building.
     pub built: i64,
     /// The mastery levels reached today.

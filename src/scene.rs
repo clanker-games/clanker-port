@@ -27,6 +27,8 @@ pub mod pal {
     pub const YARD_LIT: Color = Color::hex(0x8b939b);
     pub const HULL_LIT: Color = Color::hex(0xf4f6fa);
     pub const RED: Color = Color::hex(0xc94a3a);
+    pub const RED_DARK: Color = Color::hex(0x8a2a2a);
+    pub const RED_LIT: Color = Color::hex(0xe8735a);
     pub const ROPE: Color = Color::hex(0xd9c28f);
     pub const YELLOW: Color = Color::hex(0xe8c040);
     pub const GREEN: Color = Color::hex(0x4fb35a);
@@ -101,6 +103,10 @@ pub fn draw(world: &World, d: &mut DrawList) {
         quay_scene::coasters(world, d);
         quay_scene::breakwater(world.frame, d);
         quay_scene::yard(world, d);
+        if world.port.warehouse() {
+            quay_scene::warehouse(world, d);
+            quay_scene::dock_truck(world, d);
+        }
     }
     for (i, at) in BOLLARDS.iter().enumerate() {
         d.sprite("bollard", *at).tag("bollard", i as u32);

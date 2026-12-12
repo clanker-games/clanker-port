@@ -1,10 +1,12 @@
 //! The small quay as it is drawn: its concrete and yard, the breakwater
-//! between it and the pier, the coasters, the pallets and the forklift.
+//! between it and the pier, the coasters, the pallets and the forklift; and,
+//! once built, the warehouse south of the yard and the truck at its dock.
 
 use engine::prelude::*;
 
 use crate::World;
 use crate::forklift::{self, FORKS, Spot};
+use crate::layout::warehouse::{DOOR, SHED};
 use crate::layout::{APRON, LOCKS, PORT_W, QUAY_BOTTOM, QUAY_EDGE, SCREEN_W, YARD_SLOTS};
 use crate::quay::{self, Coaster, Phase};
 use crate::scene::{self, pal};
@@ -194,5 +196,53 @@ pub fn load_on_forks(world: &World, d: &mut DrawList) {
         let dir = if f.facing_left { -1.0 } else { 1.0 };
         let p = &world.quay.pallets[k];
         pallet(f.pos + vec2(dir * (FORKS - 3.0), -3.0), p.damaged, p.id, d);
+    }
+}
+
+/// The warehouse from above: its roof, the door on its east wall with a
+/// mark where the forklift sets pallets in, the dock along the road, and a
+/// board on the roof with how full it is.
+pub fn warehouse(world: &World, d: &mut DrawList) {
+    let q = &world.quay;
+    let cap = world.tuning.warehouse.capacity;
+    d.rect(Rect::new(SHED.x + 3.0, SHED.y + 3.0, SHED.w, SHED.h), pal::INK).blend(Blend::Darker);
+    // The dock: a concrete lip along the south wall, by the road.
+    d.rect(Rect::new(SHED.x + 8.0, SHED.bottom(), SHED.w - 16.0, 3.0), pal::YARD_LIT).tag("dock", 0);
+    // The roof, in red sheeting with its ridge along the middle.
+    d.rect(SHED, pal::RED_DARK).tag("warehouse", 0);
+    d.rect(Rect::new(SHED.x + 1.0, SHED.y + 1.0, SHED.w - 2.0, SHED.h / 2.0 - 1.0), pal::RED);
+    let mut x = SHED.x + 3.0;
+    while x < SHED.right() - 1.0 {
+        d.line(vec2(x, SHED.y + 1.0), vec2(x, SHED.bottom() - 2.0), pal::RED_DARK);
+        x += 4.0;
+    }
+    let ridge = SHED.y + SHED.h / 2.0;
+    d.line(vec2(SHED.x, ridge), vec2(SHED.right() - 1.0, ridge), pal::RED_LIT).tag("ridge", 0);
+    d.rect_outline(SHED, pal::INK);
+    // The door, open on the east wall, and the yellow mark before it.
+    d.rect(Rect::centered(vec2(SHED.right() - 1.0, DOOR.y - 2.0), 3.0, 12.0), pal::NIGHT).tag("door", 0);
+    d.rect(Rect::centered(DOOR + vec2(6.0, -2.0), 2.0, 10.0), pal::YELLOW).tag("door_mark", 0);
+    // How full: a board on the roof, a pip a pallet.
+    let board = Rect::new(SHED.x + 6.0, SHED.y + 4.0, 4.0 + cap as f32 * 3.0, 6.0);
+    d.rect(board, pal::INK).tag("stock_board", 0);
+    for k in 0..cap {
+        let color = if k < q.stock.len() { pal::YELLOW } else { pal::NIGHT };
+        d.rect(Rect::new(board.x + 2.0 + k as f32 * 3.0, board.y + 2.0, 2.0, 2.0), color).tag("stock", u32::from(k < q.stock.len()));
+    }
+}
+
+/// The truck at the warehouse's dock, with the pallets on its trailer.
+pub fn dock_truck(world: &World, d: &mut DrawList) {
+    let Some(truck) = &world.quay.dock else {
+        return;
+    };
+    let p = truck.pos;
+    let out = truck.phase == crate::gate::Phase::Out;
+    d.rect(Rect::centered(p + vec2(4.0, 4.0), 40.0, 3.0), pal::INK).blend(Blend::Darker);
+    d.sprite("truck", p).flip_x(out).tag("dock_truck", truck.id);
+    let dir = if out { 1.0 } else { -1.0 };
+    for (k, pl) in truck.pallets.iter().enumerate() {
+        let at = p + vec2(dir * (k as f32 * 7.0 - 10.0) + 2.0 * dir, -2.0);
+        pallet(at, pl.damaged, pl.id, d);
     }
 }

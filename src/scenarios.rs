@@ -25,7 +25,7 @@ use crate::terminal::{Boxed, Class, Feeder, Phase as FeederPhase, Spot as BoxSpo
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 41] = [
+pub const NAMES: [&str; 43] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -67,6 +67,8 @@ pub const NAMES: [&str; 41] = [
     "stacker",
     "rail",
     "rail_crew",
+    "warehouse",
+    "warehouse_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -195,7 +197,7 @@ pub fn build(world: &mut World, name: &str) {
             c.derrick = seconds(world.tuning.coaster.derrick_seconds);
             world.quay.coasters.push(c);
             let id = world.ids.next_id();
-            world.quay.pallets.push(Pallet { id, spot: Spot::Apron, damaged: false });
+            world.quay.pallets.push(Pallet { id, spot: Spot::Apron, damaged: false, paid: false });
             world.worker.pos = world.quay.forklift.pos + vec2(-10.0, -2.0);
         }
         // You on the forklift with a pallet on the forks, near the yard.
@@ -203,7 +205,7 @@ pub fn build(world: &mut World, name: &str) {
             open_quay(world);
             world.quay.due.clear();
             let id = world.ids.next_id();
-            world.quay.pallets.push(Pallet { id, spot: Spot::Forks, damaged: false });
+            world.quay.pallets.push(Pallet { id, spot: Spot::Forks, damaged: false, paid: false });
             world.quay.forklift.pos = vec2(520.0, 140.0);
             world.worker.hands = Hands::Forklift;
             world.worker.pos = world.quay.forklift.pos;
@@ -534,6 +536,43 @@ pub fn build(world: &mut World, name: &str) {
             world.port.rail = Build::Done;
             build(world, "gate_crew");
         }
+        // The warehouse built, three pallets inside and two in the yard; you
+        // on the forklift with a pallet, by the warehouse's door.
+        "warehouse" => {
+            world.port.warehouse = Build::Done;
+            build(world, "gate");
+            world.terminal.trucks.clear();
+            for slot in [1usize, 3] {
+                let id = world.ids.next_id();
+                let spot = Spot::Yard { slot, left: 0 };
+                world.quay.pallets.push(Pallet { id, spot, damaged: false, paid: true });
+            }
+            for _ in 0..3 {
+                let id = world.ids.next_id();
+                world.quay.stock.push(Pallet { id, spot: Spot::Apron, damaged: false, paid: true });
+            }
+            world.quay.next_dock = world.day.clock + seconds(4.0);
+            let id = world.ids.next_id();
+            world.quay.pallets.push(Pallet { id, spot: Spot::Forks, damaged: false, paid: true });
+            world.quay.forklift.pos = vec2(480.0, 198.0);
+            world.quay.forklift.facing_left = true;
+            world.worker.hands = Hands::Forklift;
+            world.worker.pos = world.quay.forklift.pos;
+        }
+        // A whole day of coasters with the warehouse built, a hand at each
+        // of the quay's jobs; the box berth stands idle.
+        "warehouse_crew" => {
+            world.port.warehouse = Build::Done;
+            world.port.gate = Build::Done;
+            open_berth(world);
+            world.terminal.due.clear();
+            world.day.schedule = day::plan(&mut world.rng, &world.tuning);
+            for job in Job::QUAY {
+                world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
+                world.crew.push(crew::candidate(job, 1, &world.tuning));
+            }
+            world.hires = crew::turn_out(&world.crew, world.day.number);
+        }
         other => panic!("no scenario named {other:?}: the starts are \"pier\" and {NAMES:?}"),
     }
     let empty = matches!(
@@ -571,6 +610,8 @@ pub fn build(world: &mut World, name: &str) {
             | "stacker"
             | "rail"
             | "rail_crew"
+            | "warehouse"
+            | "warehouse_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

@@ -127,6 +127,20 @@ pub const YARD_SLOTS: [Vec2; 6] = [
 /// Where the forklift is parked each morning.
 pub const FORKLIFT_HOME: Vec2 = vec2(606.0, 140.0);
 
+/// The warehouse by the small quay, south of its yard, built after the gate.
+pub mod warehouse {
+    use engine::prelude::*;
+
+    /// The shed's walls, from above.
+    pub const SHED: Rect = Rect { x: 360.0, y: 180.0, w: 100.0, h: 34.0 };
+    /// Its door on the east wall, where the forklift sets a pallet in.
+    pub const DOOR: Vec2 = Vec2 { x: 462.0, y: 198.0 };
+    /// Where the dock truck stands on the road, its trailer by the dock.
+    pub const DOCK_X: f32 = 410.0;
+    /// How far down the forklift may drive once the warehouse is built.
+    pub const DRIVE_BOTTOM: f32 = 208.0;
+}
+
 /// The container terminal, right of the small quay.
 pub mod terminal {
     use engine::prelude::*;

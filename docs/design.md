@@ -208,3 +208,5 @@ See docs/plan.md for the status. In short:
 | Where does the railhead go? (M12) | Below the road, along the port's back edge: one siding for the west berth, a second for the east berth once it is open. It needs the gate first |
 | Which boxes go by rail? (M12) | About 4 in 10, chosen when the crane lifts the box and marked with a rail tag; the rest go by road |
 | How often do trains come, and what do they pay? (M12) | First at 15% of the day (the east berth's 10% later), then 60 s after the last left; six wagons, a 45 s stand, $40 a box paid as it leaves |
+| Where does the warehouse go, and what does it do? (M13) | South of the small quay's yard, by the road, after the gate. It holds 12 pallets; with it the yard keeps its pallets for the forklift to take in |
+| Who takes pallets from the warehouse? (M13) | A truck at its dock, 15 s after the last left while pallets are inside; up to 4 a truck, one loaded every 3 s, $20 a pallet. What is left at closing goes overnight, unpaid |

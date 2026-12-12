@@ -18,6 +18,7 @@ pub mod economy;
 pub mod forklift;
 pub mod gate;
 pub mod gate_scene;
+pub mod warehouse;
 pub mod fuel;
 pub mod harbor;
 pub mod hud;
@@ -200,6 +201,8 @@ pub struct BuildTuning {
     pub gate_days: u32,
     pub rail_cost: i64,
     pub rail_days: u32,
+    pub warehouse_cost: i64,
+    pub warehouse_days: u32,
 }
 
 /// Once the east berth is built: how many ships come.
@@ -328,6 +331,24 @@ pub struct GateTuning {
     /// Loaded within this many seconds of parking earns stacker mastery.
     pub quick: f32,
     /// Paid for each box loaded on a truck.
+    pub fee: i64,
+}
+
+/// The warehouse: the forklift stores pallets in it, and trucks take them
+/// from its dock.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WarehouseTuning {
+    /// Pallets it holds.
+    pub capacity: usize,
+    /// Seconds from one dock truck leaving to the next coming, while there
+    /// are pallets inside.
+    pub gap: f32,
+    /// Seconds the warehouse's hands take to load each pallet on it.
+    pub load: f32,
+    /// Pallets a dock truck takes at most.
+    pub per_truck: u32,
+    /// Paid for each pallet a dock truck takes away.
     pub fee: i64,
 }
 
@@ -482,6 +503,7 @@ pub struct Tuning {
     pub gate: GateTuning,
     pub stacker: StackerTuning,
     pub rail: RailTuning,
+    pub warehouse: WarehouseTuning,
 }
 
 impl Default for Tuning {
@@ -597,6 +619,16 @@ pub enum Event {
     WrongWay { container: u32 },
     /// A train left, paid for the boxes it carries.
     TrainLeft { train: u32, boxes: u32, paid: i64 },
+    /// The forklift set a pallet inside the warehouse's door.
+    PalletStored { pallet: u32 },
+    /// The warehouse is full: the pallet stays on the forks.
+    WarehouseFull,
+    /// A truck pulled up at the warehouse's dock.
+    DockTruckArriving { truck: u32 },
+    /// The warehouse's hands put a pallet on the dock truck.
+    DockLoaded { truck: u32 },
+    /// The dock truck left, paid for the pallets it took.
+    DockTruckLeft { truck: u32, pallets: u32, paid: i64 },
 }
 
 /// What the game keeps between launches: the day to play next, the money and
@@ -1076,8 +1108,7 @@ impl World {
         if worker.hands == Hands::Forklift {
             forklift::drive(
                 worker,
-                &mut self.quay.forklift,
-                &mut self.quay.pallets,
+                &mut self.quay,
                 input,
                 newly,
                 &mut self.ledger,
@@ -1428,6 +1459,8 @@ impl World {
                     Some(if rail { "That box goes by train." } else { "That box goes by road." }.to_string())
                 }
                 Event::TrainLeft { boxes: 0, .. } => Some("The train left empty.".to_string()),
+                Event::WarehouseFull => Some("The warehouse is full.".to_string()),
+                Event::DockTruckLeft { pallets: 1.., paid, .. } => Some(format!("Pallets off to town. +${paid}")),
                 Event::TrainLeft { boxes, paid, .. } => Some(format!("The train left with {boxes}. +${paid}")),
                 Event::PanamaxArriving { ship } => {
                     let class = self.terminal.feeders.iter().find(|f| f.id == *ship).map(|f| f.class.name());

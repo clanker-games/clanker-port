@@ -741,6 +741,17 @@ fn quay_hint(world: &World) -> String {
     let t = &world.tuning.forklift;
     let pallets = &world.quay.pallets;
     if w.hands == Hands::Forklift {
+        let store = world.quay.warehouse && crate::warehouse::room(&world.quay, &world.tuning);
+        if forklift::on_forks(pallets).is_some() && store {
+            if lift.forks().distance(crate::layout::warehouse::DOOR) > t.reach {
+                return "Take it in at the warehouse door.".to_string();
+            }
+            return if lift.speed() <= t.gentle {
+                "Z: set it inside.".to_string()
+            } else {
+                "Slow down to set it in gently.".to_string()
+            };
+        }
         if forklift::on_forks(pallets).is_some() {
             let near = YARD_SLOTS
                 .iter()
@@ -760,6 +771,13 @@ fn quay_hint(world: &World) -> String {
                 return "Drive the forks to the pallet.".to_string();
             }
             return if lift.speed() <= t.pick { "Z: lift it.".to_string() } else { "Slow down to lift it.".to_string() };
+        }
+        let yard = pallets.iter().any(|p| matches!(p.spot, forklift::Spot::Yard { .. }));
+        if store && yard {
+            return "Lift a yard pallet for the warehouse.".to_string();
+        }
+        if world.quay.warehouse && yard {
+            return "The warehouse is full. Wait for a truck.".to_string();
         }
         return "Nothing to move. X: climb off.".to_string();
     }

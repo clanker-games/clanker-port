@@ -2,11 +2,11 @@
 
 ## Status (2026-12-12)
 
-M1 to M12 are done and tested headless; M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead; 173 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M12 are on `main` in msholmesdev/clanker-port.
+M1 to M13 are done and tested headless; M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse; 182 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M13 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
-Next: M13, below: the warehouse for the coasters' pallets. Matthew picked the harbor master work on 2026-12-12 and asked for a warehouse with trucks or trains the same day.
+Next: M14, below: a long run that plays many days and buys each project in turn, to check the money and the pace. Matthew picked the harbor master work on 2026-12-12 and asked for a warehouse with trucks or trains the same day.
 
 ## Milestones
 
@@ -126,10 +126,19 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - Checks: `tests/rail.rs` (building it after the gate, setting a rail box on a wagon and the pay as the train leaves, the wrong way refused both ways, trucks only for road boxes, a train running in to its mark, the view down to the sidings and the drawing, a hand setting a rail box back with no train in, and a day with both berths and a full crew sending boxes by road and rail, and its save). `tests/world.rs` draws the two new starts.
 - Starts: `rail` (a train standing with two wagons loaded, you on the stacker with a rail box by an empty wagon) and `rail_crew` (a day with the gate, the railhead and a hand at every job, both berths).
 
-### M13, the warehouse
+### M13, the warehouse: done
 
-- A warehouse by the small quay ("Warehouse"): the coasters' pallets go in by forklift, and trucks take them from its door. Without it the quay's yard empties itself as now.
-- Checks: `tests/warehouse.rs`.
+- Build the warehouse on the board ($6000, 2 days, after the truck gate, whose road reaches it). It stands south of the small quay's yard, by the road: a red-roofed shed with its door on the east wall and a dock along the road. A board on its roof shows how many of its 12 places are full.
+- With the warehouse open, the quay's yard no longer empties itself. The forklift lifts a pallet from the yard (or straight off the apron) and sets it in at the door with Z, nearly stopped; it can drive down to the door, but not through the shed's walls. A pallet straight off the apron is paid for as it goes in, as it would be in the yard. A full warehouse takes no more ("The warehouse is full.").
+- While pallets are inside, a truck comes along the road to the dock, 15 s after the last one left. The warehouse's hands load it a pallet every 3 s, up to 4, and it leaves when full or the warehouse is empty, paying $20 a pallet. What is inside at the end of the day goes overnight, unpaid.
+- A hired forklift driver takes the apron's pallet first, then the yard's in to the warehouse while it has room.
+- Checks: `tests/warehouse.rs` (building it after the gate, setting a pallet in at the door, a pallet off the apron paid as it goes in, the yard keeping its pallets, a dock truck loading and paying, a full warehouse, the walls and the view, a hand taking the yard's pallets in, and a day of coasters with a crew, and its save). `tests/world.rs` draws the two new starts.
+- Starts: `warehouse` (three pallets inside, two in the yard, you on the forklift with a pallet by the door, a truck due) and `warehouse_crew` (a day of coasters with the warehouse and a hand at each of the quay's jobs).
+
+### M14, a long run
+
+- A headless run of many days from the first morning, a good hand at every job and the board's projects bought in order as the money allows, to check that each comes within reach and that no day loses money it should not. What it finds goes into the tuning, and into `docs/design.md`'s table.
+- Checks: `tests/progress.rs`.
 
 ## Open questions
 

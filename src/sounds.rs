@@ -15,6 +15,7 @@ pub fn of(event: &Event) -> Option<&'static str> {
         | Event::WrongItem { .. }
         | Event::WrongRow { .. }
         | Event::WrongWay { .. }
+        | Event::WarehouseFull
         | Event::LockMissed { .. } => "wrong",
         Event::Wrapped { .. } | Event::LineEased { .. } => "wrap",
         Event::Slipped { .. } => "slip",
@@ -47,6 +48,9 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::TruckLoaded { .. } => "box_down",
         Event::TruckArriving { .. } => "truck_horn",
         Event::TrainArriving { .. } | Event::TrainLeft { .. } => "train_horn",
+        Event::PalletStored { .. } | Event::DockLoaded { .. } => "pallet_down",
+        Event::DockTruckArriving { .. } => "truck_horn",
+        Event::DockTruckLeft { pallets: 1.., .. } => "coin",
         Event::WagonLoaded { .. } => "box_down",
         _ => return None,
     })

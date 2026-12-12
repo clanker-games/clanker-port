@@ -104,6 +104,19 @@ pub struct Quay {
     pub forklift: Forklift,
     /// The quay's own luck, so the pier's boats come as they did before it.
     pub rng: Rng,
+    /// The warehouse is open: the yard keeps its pallets for the forklift to
+    /// store.
+    #[serde(default)]
+    pub warehouse: bool,
+    /// The pallets inside the warehouse, oldest first.
+    #[serde(default)]
+    pub stock: Vec<Pallet>,
+    /// The truck at the warehouse's dock, if one is in.
+    #[serde(default)]
+    pub dock: Option<crate::warehouse::DockTruck>,
+    /// The clock the next dock truck may come.
+    #[serde(default)]
+    pub next_dock: u32,
 }
 
 impl Quay {
@@ -112,7 +125,17 @@ impl Quay {
     pub fn for_day(number: u32, port: &Port, tuning: &Tuning) -> Quay {
         let mut rng = Rng::new(u64::from(number) * 2_654_435 + 11);
         let due = if port.coasters() { plan(&mut rng, tuning) } else { Vec::new() };
-        Quay { due, coasters: Vec::new(), pallets: Vec::new(), forklift: Forklift::parked(), rng }
+        Quay {
+            due,
+            coasters: Vec::new(),
+            pallets: Vec::new(),
+            forklift: Forklift::parked(),
+            rng,
+            warehouse: port.warehouse(),
+            stock: Vec::new(),
+            dock: None,
+            next_dock: 0,
+        }
     }
 
     /// The coaster alongside, if any.
@@ -288,10 +311,14 @@ pub fn step(
     }
     if landed.is_some() {
         let id = ids.next_id();
-        quay.pallets.push(Pallet { id, spot: Spot::Apron, damaged: false });
+        quay.pallets.push(Pallet { id, spot: Spot::Apron, damaged: false, paid: false });
         events.push(Event::PalletLanded { pallet: id });
     }
-    forklift::trucks(&mut quay.pallets, events);
+    if quay.warehouse {
+        crate::warehouse::step(quay, day.clock, ids, overtime, ledger, &mut day.stats, tuning, events);
+    } else {
+        forklift::trucks(&mut quay.pallets, events);
+    }
 
     let mut k = 0;
     while k < quay.coasters.len() {

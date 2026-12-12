@@ -1,6 +1,8 @@
 //! The forklift and the pallets it moves. The coaster's derrick lands each
 //! pallet on the apron; the driver lifts it and sets it down in a free slot of
-//! the yard, where a truck takes it a while later.
+//! the yard, where a truck takes it a while later. Once the warehouse is
+//! built, the yard keeps its pallets: the driver lifts them again and sets
+//! them in at the warehouse's door (see `warehouse`).
 //!
 //! The forklift has weight: the arrows push it, it rolls on when let go, and
 //! it has to be nearly stopped to lift or set down. Set a pallet down too fast
@@ -12,13 +14,21 @@ use serde::{Deserialize, Serialize};
 
 use crate::day::DayStats;
 use crate::economy::Ledger;
+use crate::layout::warehouse::{DOOR, DRIVE_BOTTOM, SHED};
 use crate::layout::{APRON, FORKLIFT_HOME, QUAY_X, YARD_SLOTS};
+use crate::quay::Quay;
 use crate::mastery::{Job, Mastery};
 use crate::worker::{Hands, Worker};
 use crate::{Event, Tuning, seconds};
 
 /// Where the forklift may drive: the quay and its yard, right of the pier.
 pub const DRIVE: Rect = Rect::new(QUAY_X + 8.0, 108.0, 290.0, 64.0);
+
+/// Where the forklift may drive, down to the warehouse's door once it is
+/// built.
+pub fn drive_rect(warehouse: bool) -> Rect {
+    if warehouse { Rect::new(DRIVE.x, DRIVE.y, DRIVE.w, DRIVE_BOTTOM - DRIVE.y) } else { DRIVE }
+}
 
 /// How far ahead of the forklift's middle its forks reach.
 pub const FORKS: f32 = 13.0;
@@ -44,6 +54,9 @@ pub struct Pallet {
     pub id: u32,
     pub spot: Spot,
     pub damaged: bool,
+    /// Paid for already, set down in the yard once.
+    #[serde(default)]
+    pub paid: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -72,6 +85,20 @@ impl Forklift {
 /// The pallet on the forks, if any.
 pub fn on_forks(pallets: &[Pallet]) -> Option<usize> {
     pallets.iter().position(|p| p.spot == Spot::Forks)
+}
+
+/// The yard pallet whose slot is within `reach` of `point`, nearest first.
+pub fn in_yard_near(pallets: &[Pallet], point: Vec2, reach: f32) -> Option<usize> {
+    pallets
+        .iter()
+        .enumerate()
+        .filter_map(|(k, p)| match p.spot {
+            Spot::Yard { slot, .. } => Some((k, YARD_SLOTS[slot].distance(point))),
+            _ => None,
+        })
+        .filter(|&(_, d)| d <= reach)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(k, _)| k)
 }
 
 /// The pallet on the apron, if any.
@@ -115,8 +142,7 @@ pub fn mount(worker: &mut Worker, forklift: &Forklift, taken: bool, newly_a: boo
 #[allow(clippy::too_many_arguments)]
 pub fn drive(
     driver: &mut Worker,
-    forklift: &mut Forklift,
-    pallets: &mut [Pallet],
+    quay: &mut Quay,
     input: &Input,
     newly: Input,
     ledger: &mut Ledger,
@@ -126,6 +152,8 @@ pub fn drive(
     events: &mut Vec<Event>,
 ) {
     let t = &tuning.forklift;
+    let warehouse = quay.warehouse;
+    let forklift = &mut quay.forklift;
     let push = vec2(input.axis_x(), input.axis_y());
     if push.x != 0.0 || push.y != 0.0 {
         forklift.vel += push.normalized() * t.accel * DT;
@@ -141,7 +169,7 @@ pub fn drive(
     if push.x != 0.0 && (push.x < 0.0) != forklift.facing_left && forklift.speed() < TURN {
         forklift.facing_left = push.x < 0.0;
     }
-    roll(forklift);
+    roll(forklift, warehouse);
     driver.pos = forklift.pos;
     driver.facing_left = forklift.facing_left;
     driver.walked = u32::from(forklift.speed() > 1.0);
@@ -149,11 +177,16 @@ pub fn drive(
     let slow = forklift.speed() <= t.pick;
     if newly.a && slow {
         let forks = forklift.forks();
+        let speed = forklift.speed();
+        let pallets = &mut quay.pallets;
         match on_forks(pallets) {
             None => {
                 if let Some(k) = on_apron(pallets)
                     && forks.distance(APRON) <= t.reach
                 {
+                    pallets[k].spot = Spot::Forks;
+                    events.push(Event::PalletLifted { pallet: pallets[k].id });
+                } else if warehouse && let Some(k) = in_yard_near(pallets, forks, t.reach) {
                     pallets[k].spot = Spot::Forks;
                     events.push(Event::PalletLifted { pallet: pallets[k].id });
                 }
@@ -164,9 +197,25 @@ pub fn drive(
                     .enumerate()
                     .find(|(s, at)| at.distance(forks) <= t.reach && !slot_taken(pallets, *s))
                     .map(|(s, _)| s);
-                if let Some(slot) = slot {
-                    let damaged = forklift.speed() > t.gentle;
-                    set_down(&mut pallets[k], slot, damaged, ledger, mastery, stats, tuning, events);
+                let damaged = speed > t.gentle;
+                if warehouse && forks.distance(DOOR) <= t.reach {
+                    if quay.stock.len() >= tuning.warehouse.capacity {
+                        events.push(Event::WarehouseFull);
+                    } else {
+                        let mut pallet = pallets.remove(k);
+                        if !pallet.paid {
+                            pay(&mut pallet, damaged, ledger, mastery, stats, tuning, events);
+                        }
+                        events.push(Event::PalletStored { pallet: pallet.id });
+                        quay.stock.push(pallet);
+                    }
+                } else if let Some(slot) = slot {
+                    let pallet = &mut pallets[k];
+                    pallet.spot = Spot::Yard { slot, left: seconds(tuning.forklift.truck_seconds) };
+                    if !pallet.paid {
+                        pay(pallet, damaged, ledger, mastery, stats, tuning, events);
+                    }
+                    events.push(Event::PalletSet { pallet: pallet.id, slot, damaged: pallet.damaged });
                 }
             }
         }
@@ -178,10 +227,21 @@ pub fn drive(
     }
 }
 
-/// Moves the forklift by its speed, stopping it at the edges of its ground.
-fn roll(forklift: &mut Forklift) {
+/// Moves the forklift by its speed, stopping it at the edges of its ground
+/// and at the warehouse's walls.
+fn roll(forklift: &mut Forklift, warehouse: bool) {
     let next = forklift.pos + forklift.vel * DT;
-    let clamped = vec2(next.x.clamp(DRIVE.x, DRIVE.right()), next.y.clamp(DRIVE.y, DRIVE.bottom()));
+    let drive = drive_rect(warehouse);
+    let mut clamped = vec2(next.x.clamp(drive.x, drive.right()), next.y.clamp(drive.y, drive.bottom()));
+    let walls = Rect::new(SHED.x - 10.0, SHED.y - 8.0, SHED.w + 20.0, SHED.h + 16.0);
+    if warehouse && walls.contains(clamped) {
+        if walls.contains(vec2(clamped.x, forklift.pos.y)) {
+            clamped.x = forklift.pos.x;
+        }
+        if walls.contains(vec2(forklift.pos.x, clamped.y)) {
+            clamped.y = forklift.pos.y;
+        }
+    }
     if clamped.x != next.x {
         forklift.vel.x = 0.0;
     }
@@ -191,11 +251,10 @@ fn roll(forklift: &mut Forklift) {
     forklift.pos = clamped;
 }
 
-/// A pallet set down in the yard: paid for, less any damage, and counted.
-#[allow(clippy::too_many_arguments)]
-fn set_down(
+/// A pallet set down for the first time, in the yard or the warehouse: paid
+/// for, less any damage, and counted.
+fn pay(
     pallet: &mut Pallet,
-    slot: usize,
     damaged: bool,
     ledger: &mut Ledger,
     mastery: &mut Mastery,
@@ -203,8 +262,8 @@ fn set_down(
     tuning: &Tuning,
     events: &mut Vec<Event>,
 ) {
-    pallet.spot = Spot::Yard { slot, left: seconds(tuning.forklift.truck_seconds) };
     pallet.damaged = damaged;
+    pallet.paid = true;
     let mut pay = tuning.coaster.pallet_price;
     if damaged {
         pay -= tuning.forklift.damage_cost;
@@ -215,7 +274,6 @@ fn set_down(
     ledger.money += pay;
     stats.earned += pay;
     stats.pallets += 1;
-    events.push(Event::PalletSet { pallet: pallet.id, slot, damaged });
 }
 
 /// Trucks take the pallets whose time in the yard is up.

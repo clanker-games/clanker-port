@@ -14,6 +14,7 @@ use crate::boat::{Boat, LineState, Phase};
 use crate::day::Stage;
 use crate::fuel::PUMP_REACH;
 use crate::forklift::{self, FORKS};
+use crate::layout::warehouse::DOOR;
 use crate::layout::{APRON, BINS, BOLLARDS, FUEL_SPOT, HANDOFF, LOCKS, PUMP, WORKER_START, YARD_SLOTS, quay_below};
 use crate::quay;
 use crate::deep;
@@ -256,7 +257,7 @@ fn quay_work(
     let taken = world.workers().iter().any(|w| w.hands == Hands::Forklift);
     if jobs.contains(&Job::Forklift)
         && !taken
-        && forklift::on_apron(&world.quay.pallets).is_some()
+        && (forklift::on_apron(&world.quay.pallets).is_some() || to_store(world).is_some())
         && !nearer(others, worker, Job::Forklift, lift.pos)
     {
         return Some(arrive(worker.pos, lift.pos, tuning.forklift.mount_reach - 3.0, press));
@@ -264,16 +265,37 @@ fn quay_work(
     None
 }
 
+/// With the warehouse open and room in it, the yard pallet nearest the
+/// forklift's forks, to take in.
+fn to_store(world: &World) -> Option<Vec2> {
+    let q = &world.quay;
+    if !q.warehouse || !crate::warehouse::room(q, &world.tuning) {
+        return None;
+    }
+    let forks = q.forklift.forks();
+    q.pallets
+        .iter()
+        .filter_map(|p| match p.spot {
+            forklift::Spot::Yard { slot, .. } => Some(YARD_SLOTS[slot]),
+            _ => None,
+        })
+        .min_by(|a, b| a.distance(forks).total_cmp(&b.distance(forks)))
+}
+
 /// The driver's next move: lift the pallet off the apron, set it down gently
-/// in the nearest free yard slot, park when there is nothing to move. You
-/// climb off once parked, `leave`, for the other jobs; a hired driver stays on.
+/// in the nearest free yard slot, park when there is nothing to move. With
+/// the warehouse open, take pallets in at its door while it has room, the
+/// apron's first. You climb off once parked, `leave`, for the other jobs; a
+/// hired driver stays on.
 fn forklift_work(world: &World, prev_a: bool, leave: bool, home: Vec2) -> Input {
     let t = &world.tuning.forklift;
     let lift = &world.quay.forklift;
     let pallets = &world.quay.pallets;
+    let store = world.quay.warehouse && crate::warehouse::room(&world.quay, &world.tuning);
     let target = match forklift::on_forks(pallets) {
+        Some(_) if store => Some(DOOR),
         Some(_) => forklift::free_slot_near(pallets, lift.forks()).map(|k| YARD_SLOTS[k]),
-        None => forklift::on_apron(pallets).map(|_| APRON),
+        None => forklift::on_apron(pallets).map(|_| APRON).or_else(|| to_store(world)),
     };
     let Some(target) = target else {
         if leave && lift.speed() <= t.gentle {
@@ -287,8 +309,8 @@ fn forklift_work(world: &World, prev_a: bool, leave: bool, home: Vec2) -> Input 
         return if prev_a { Input::NONE } else { Input { a: true, ..Input::NONE } };
     }
     // Line up beside the target on the side the forklift is on, then roll in
-    // along the row, forks first.
-    let side = if lift.pos.x >= target.x { 1.0 } else { -1.0 };
+    // along the row, forks first; the door only from the east.
+    let side = if target == DOOR || lift.pos.x >= target.x { 1.0 } else { -1.0 };
     let body = target + vec2(side * FORKS, 0.0);
     let standoff = body + vec2(side * 20.0, 0.0);
     let in_lane = (lift.pos.y - target.y).abs() <= 2.5 && (lift.pos.x - target.x) * side >= FORKS - 3.0;

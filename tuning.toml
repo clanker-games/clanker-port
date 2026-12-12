@@ -116,6 +116,8 @@ gate_cost = 8000       # the truck gate: a road and bays below the yards, and a 
 gate_days = 2
 rail_cost = 12000      # the railhead: a siding below the road where trains call, after the gate
 rail_days = 3
+warehouse_cost = 6000  # the warehouse by the small quay, after the gate: trucks take its pallets
+warehouse_days = 2
 
 [coaster]
 per_day = 2            # coasters due a day, once the quay is open and dredged
@@ -292,3 +294,10 @@ gap = 60.0             # seconds from one train leaving to the next coming
 dwell = 45.0           # seconds a train stands at the siding
 speed = 70.0
 fee = 40               # paid for each box on the train when it leaves
+
+[warehouse]
+capacity = 12          # pallets it holds
+gap = 15.0             # seconds from one dock truck leaving to the next, while pallets are inside
+load = 3.0             # seconds to load each pallet on a dock truck
+per_truck = 4          # pallets a dock truck takes at most
+fee = 20               # paid for each pallet a dock truck takes away

@@ -38,10 +38,13 @@ pub enum Project {
     /// A rail siding below the road: trains call for the boxes marked for
     /// rail, and pay for each one on their wagons.
     Rail,
+    /// A warehouse by the small quay: the forklift stores the coasters'
+    /// pallets in it, and trucks take them from its dock for a fee.
+    Warehouse,
 }
 
 impl Project {
-    pub const ALL: [Project; 11] = [
+    pub const ALL: [Project; 12] = [
         Project::Quay,
         Project::Dredge,
         Project::Berth,
@@ -49,6 +52,7 @@ impl Project {
         Project::Reefer,
         Project::Gate,
         Project::Rail,
+        Project::Warehouse,
         Project::Basin,
         Project::Neo,
         Project::East,
@@ -68,6 +72,7 @@ impl Project {
             Project::Mega => "Megaberth",
             Project::Gate => "Truck gate",
             Project::Rail => "Railhead",
+            Project::Warehouse => "Warehouse",
         }
     }
 
@@ -84,6 +89,7 @@ impl Project {
             Project::Mega => tuning.build.mega_cost,
             Project::Gate => tuning.build.gate_cost,
             Project::Rail => tuning.build.rail_cost,
+            Project::Warehouse => tuning.build.warehouse_cost,
         }
     }
 
@@ -101,6 +107,7 @@ impl Project {
             Project::Mega => "17 m at the east berth: ULCVs come.",
             Project::Gate => "Trucks come for the boxes.",
             Project::Rail => "Trains come for rail boxes.",
+            Project::Warehouse => "Trucks take pallets from it.",
         }
     }
 
@@ -117,6 +124,7 @@ impl Project {
             Project::Mega => tuning.build.mega_days,
             Project::Gate => tuning.build.gate_days,
             Project::Rail => tuning.build.rail_days,
+            Project::Warehouse => tuning.build.warehouse_days,
         }
     }
 }
@@ -161,6 +169,9 @@ pub struct Port {
     /// The railhead, its siding below the road.
     #[serde(default)]
     pub rail: Build,
+    /// The warehouse by the small quay.
+    #[serde(default)]
+    pub warehouse: Build,
 }
 
 impl Port {
@@ -177,6 +188,7 @@ impl Port {
             Project::Mega => self.mega,
             Project::Gate => self.gate,
             Project::Rail => self.rail,
+            Project::Warehouse => self.warehouse,
         }
     }
 
@@ -193,6 +205,7 @@ impl Port {
             Project::Mega => &mut self.mega,
             Project::Gate => &mut self.gate,
             Project::Rail => &mut self.rail,
+            Project::Warehouse => &mut self.warehouse,
         }
     }
 
@@ -245,6 +258,11 @@ impl Port {
         self.gate() && self.rail == Build::Done
     }
 
+    /// The warehouse open: built, with the gate's road to reach it.
+    pub fn warehouse(&self) -> bool {
+        self.gate() && self.warehouse == Build::Done
+    }
+
     pub fn gate(&self) -> bool {
         self.terminal_open() && self.gate == Build::Done
     }
@@ -283,6 +301,7 @@ impl Port {
             Build::Not if project == Project::Reefer && self.berth == Build::Not => Some("Build the berth first."),
             Build::Not if project == Project::Gate && self.berth == Build::Not => Some("Build the berth first."),
             Build::Not if project == Project::Rail && self.gate == Build::Not => Some("Build the gate first."),
+            Build::Not if project == Project::Warehouse && self.gate == Build::Not => Some("Build the gate first."),
             Build::Not if project == Project::Neo && self.basin == Build::Not => Some("Dredge to 12 m first."),
             Build::Not if project == Project::East && self.basin == Build::Not => Some("Dredge to 12 m first."),
             Build::Not if project == Project::Mega && self.east == Build::Not => Some("Build the east berth first."),
