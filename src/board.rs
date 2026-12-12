@@ -370,8 +370,8 @@ fn build_rows(world: &World) -> Vec<Row> {
             let plural = |n: u32| if n == 1 { "" } else { "s" };
             let cells = vec![
                 (8.0, project.name().to_string(), pal::HULL_LIT),
-                (120.0, format!("${}", project.cost(tuning)), pal::HULL_LIT),
-                (176.0, format!("{days} day{}", plural(days)), pal::YARD_LIT),
+                (128.0, format!("${}", project.cost(tuning)), pal::HULL_LIT),
+                (184.0, format!("{days} day{}", plural(days)), pal::YARD_LIT),
             ];
             let why = world.port.cannot_buy(project, world.ledger.money, tuning);
             let (label, act, detail) = match (world.port.build(project), why) {
