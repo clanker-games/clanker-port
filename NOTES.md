@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v1 · 2026-12-13
+
+## Gameplay
+
 - A small pier and a fishing boat: catch its lines, wrap them on the bollards, fuel it up and cast it off to get paid.
 - Whole working days, 06:00 to 18:00: boats come on a schedule and wait at anchor when the pier is busy, but not forever.
 - Boats order ice, rope and food from the shed. Hand up the right ones.
@@ -69,7 +77,6 @@ v0.3, dated today, and commits nothing. -->
 ## Interface
 
 - The port is roomier: the quay, crane lane, yard, truck bays, road and rail siding sit further apart, and the view scrolls down to follow you.
-
 - New pixel art all round the port: wooden pier and shed, paved quays, rock breakwaters, a grassy headland with a lighthouse, proper hulls for every ship, a lattice crane, buoys, the tug and the yard tractor, all lit from the top left in one palette.
 
 ## Fixes
