@@ -1,12 +1,12 @@
 # Plan
 
-## Status (2026-12-12)
+## Status (2026-12-14)
 
 M1 to M40 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 324 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M40 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
-M14, the long run, found the pace right and every day paying, and the money piling up once everything was built; M15 gave it three upgrades to buy. See below. Matthew picked the harbor master work on 2026-12-12 and asked for a warehouse with trucks or trains the same day.
+M14, the long run, found the pace right and every day paying, and the money piling up once everything was built; M15 gave it three upgrades to buy. See below. Matthew picked the harbor master work on 2026-12-12 and asked for a warehouse with trucks or trains the same day. On 2026-12-14 he asked for a trainyard as late-game work; M41, the shunting yard, is its first piece and is done. What could follow it is listed after M41.
 
 ## Milestones
 
@@ -345,6 +345,30 @@ Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run lo
 - The evening summary's two job columns sit a pixel closer with 19 jobs; the long run now goes 50 days.
 - Checks: `tests/launch.rs`, 13 tests: the project, driving and the water's edge, a ride ashore with a tip, no tip after a wait, too far or too fast, a ride back out and the yacht leaving, stepping on and off, yachts to free buoys, none without the moorings, a hired boatman's day, missed owners at day end, and the drawing.
 - Pictures: `shots-m40/pickup.png` (you in the launch, the yacht's owner marked), `shots-m40/ride.png` (the boatman running an owner to the stair), `shots-m40/summary.png` (the full port's evening with 19 jobs).
+
+### M41, the shunting yard: done
+
+- Matthew asked on 2026-12-14 for a trainyard down below as late-game work: fixing the train, coal and water, rearranging the cars, a turntable for parking. M41 is its first piece, the yard and its engine alone, because sorting wagons is the one job in that list the game has nothing like yet. The rest could follow it (see "After M41" below).
+- A new project, Shunting yard ($30,000, 4 days, after the railhead). The yard lies on the sidings' own lines: west of the points at x 560 the box siding's track is the lead, the engine's spur curves up to it from the west, the east siding starts at the points (once the east berth is open), and a holding track drops from the points to run east along the bottom to a buffer stop. A signal by the points lights the track they are set for, and a yellow board marks each siding's mark. The port's engine is an old green tank engine. Mainline trains are drawn as before.
+- With the yard, no train runs in by itself. When a berth's train is due, a goods train brings a rake down the lead, once the lead is clear and the engine is on its spur, leaves it and runs back out: the berth's wagons and two more (8, or 12 with long trains) and 2 or 3 vans and tanks, in an order fixed by the day. Each drop takes on whatever stands on the holding track.
+- The shunter: Z at the engine's step climbs on, X climbs off once it has stopped. Left and right drive, slower to pull with wagons on; it couples to what it meets. Up and down throw the points (a lever: once a press, never with a wagon over them). Z lets the front wagon go at the engine's speed, and it rolls on by itself, slowing, into the set track and buffers up. A wagon or the engine meeting others faster than 20 px/s is a rough shunt, $60 and not clean.
+- Each wagon is judged when it comes to rest clear of the points: $25 and a clean wagon on its right track (flats to the berth's siding, vans and tanks to the holding track), nothing on the wrong one. A wagon stopped on the points is pushed on.
+- Delivering: the engine couples to the flats on a siding and pushes them to the mark; stopped there, the cut is set and becomes the berth's train. A cut stands 80 s, longer than a train's 45, because its engine has to come for it; then the mainline engine backs on from the east and takes it, paying for the boxes as before. The berth's next rake is due 30 s after it leaves.
+- A rake nobody has touched 90 s after its drop is taken by the railway's crew, who set its flats as the cut 25 s later, unpaid. No rake comes after closing; at the day's end the yard is cleared.
+- Shunter is the 20th job, there once the yard is built, mastered by clean wagons (12, 36, 72). A hired shunter waits by the engine and works by the autopilot's plan: couple, set the points for the front wagon, push and let it go at a speed worked out from where it must stop, back off, and push the flats to the mark. The Day tab has a Yard row (sorted, rough); the evening summary fits 20 jobs, ten a column. The view shows the whole yard while you drive. The hint line says what to do next; a gauge over the engine turns red above 20 px/s.
+- Sounds: whistle (a rake coming, a cut set), chuff, buffers, buffers_hard, points, in `assets/sounds.toml`. Sprites: `tank_engine`, `van`, `tank_wagon` from `art/make_art.py`.
+- Old saves load with no yard. The last goal counts the yard among all projects. The long run buys it after the Megaberth (day 42) and now runs 56 days, the three upgrades after it taking the extra days; every day still pays.
+- Code: `shunt`, `shunt_scene`, `layout::shunt`, the shunter's plan in `autopilot`; `gate` stands and fetches a cut. Tuning: `[shunt]`, `[build] shunt_cost` and `shunt_days`, `[mastery] shunter`.
+- Checks: `tests/shunt.rs`, 16 tests: built after the railhead and saved; no train runs in, a rake dropped instead and no second while its flats are in; a rake the same for the same day; long trains' longer rakes; the engine's weight and gentle coupling; the points; a wagon rolling in and buffering up; a rough shunt charged once; a wagon stopped on the points and pushed on; the wrong tracks; a rake sorted by the autopilot, its cut set, loaded and taken; the railway's crew; a rake waiting for the lead and the engine; climbing on and off; the view and the drawing; a day with a crew at both berths and its save. `tests/world.rs` draws the new starts; `tests/progress.rs` buys the yard.
+- Starts: `shunt` and `shunt_crew`, in `docs/try-it.md`.
+- Pictures: `out/shots-m41/sorting.png` (letting a tank go for the holding track), `out/shots-m41/cut.png` (the cut set at the box siding's mark), `out/shots-m41/summary.png` (the full port's evening with 20 jobs).
+- Settled while building (`docs/design.md`): the lead is the box siding's line west of the points, long enough for a 15-wagon rake; through wagons pay the same as flats; on a full day the crew start and a hired shunter sorts both berths' rakes with no help from the railway's crew.
+After M41, each its own milestone if the yard plays well:
+
+- Coal and water: the engine's fire burns down as it works and it goes slower on a low fire. A stop at the coal stage and the water crane is time out of a busy day, the engine's upkeep and not a job of its own, so it does not repeat the fuel pump.
+- The turntable and the engine shed: hold to turn, let go as the rails line up; the engine is put away facing out each evening. Part of the shunter's work, not a separate hire.
+- The wheel tapper: walk a rake and tap each wheel, and find the one that rings dull (with a mark to see as well as a note to hear) before the train leaves with a hot box. The yard's second job, or the fitter's work extended to the railway.
+- Harder rakes: one rake for both berths (a three-way sort), vans for the warehouse's pallets, tanks for the bunker barge, and loaded cuts brought back and made up into the outbound train.
 
 ## Open questions
 

@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 73] = [
+pub const NAMES: [&str; 75] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -100,6 +100,8 @@ pub const NAMES: [&str; 73] = [
     "storm_crew",
     "moorings",
     "moorings_crew",
+    "shunt",
+    "shunt_crew",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -627,7 +629,7 @@ pub fn build(world: &mut World, name: &str) {
             open_basin(world);
             world.day.schedule = day::plan(&mut world.rng, &world.tuning);
             world.terminal.big_due = vec![seconds(world.tuning.panamax.first_at * world.tuning.day.seconds)];
-            for job in Job::ALL.into_iter().filter(|job| !matches!(job, Job::Stacker | Job::Clerk)) {
+            for job in Job::ALL.into_iter().filter(|job| !matches!(job, Job::Stacker | Job::Clerk | Job::Shunter)) {
                 world.mastery.done[job.index()] = job.levels(&world.tuning)[2];
                 world.crew.push(crew::candidate(job, 1, &world.tuning));
             }
@@ -874,6 +876,9 @@ pub fn build(world: &mut World, name: &str) {
                 phase: crate::gate::TrainPhase::Standing,
                 since: world.day.clock,
                 wagons,
+                kinds: Vec::new(),
+                cut: false,
+                fetch: 0.0,
             });
             world.terminal.next_train = world.day.clock + seconds(world.tuning.rail.gap);
             world.worker.hands = Hands::Stacker;
@@ -898,6 +903,51 @@ pub fn build(world: &mut World, name: &str) {
         // every job.
         "rail_crew" => {
             world.port.rail = Build::Done;
+            build(world, "gate_crew");
+        }
+        // The shunting yard open (M41): a rake for the box berth just left on
+        // the lead, three rail boxes in the yard, and you on the engine behind
+        // the rake, the points set for the box siding.
+        "shunt" => {
+            world.port.rail = Build::Done;
+            world.port.shunt = Build::Done;
+            build(world, "gate");
+            for k in [0usize, 3, 4] {
+                world.terminal.boxes[k].rail = true;
+            }
+            let tuning = world.tuning.clone();
+            let flats = crate::shunt::flats(&world.terminal, &tuning);
+            let kinds = crate::shunt::rake(world.day.number, 0, 0, flats, &tuning);
+            let rake = world.ids.next_id();
+            let n = kinds.len();
+            for (k, kind) in kinds.into_iter().enumerate() {
+                let x = crate::layout::shunt::DROP_REAR + (n - 1 - k) as f32 * crate::layout::gate::WAGON_PITCH;
+                world.yard.wagons.push(crate::shunt::Wagon {
+                    id: world.ids.next_id(),
+                    kind,
+                    berth: 0,
+                    rake,
+                    x,
+                    v: 0.0,
+                    road: crate::shunt::Road::Lead,
+                    hooked: false,
+                    rough: false,
+                    paid: false,
+                    judged: None,
+                });
+            }
+            world.yard.made = 1;
+            world.yard.rakes.push(crate::shunt::Rake { id: rake, berth: 0, dropped: world.day.clock, touched: false });
+            world.yard.engine.x = crate::layout::shunt::DROP_REAR - crate::layout::shunt::ENGINE_PITCH - 6.0;
+            world.terminal.next_train = world.day.clock + seconds(world.tuning.shunt.gap);
+            world.worker.hands = Hands::Shunter;
+            world.worker.pos = world.yard.engine.pos();
+        }
+        // A whole day with both berths, the gate, the railhead and the yard,
+        // a hand at every job.
+        "shunt_crew" => {
+            world.port.rail = Build::Done;
+            world.port.shunt = Build::Done;
             build(world, "gate_crew");
         }
         // The warehouse built, three pallets inside and two in the yard; you
@@ -1000,6 +1050,8 @@ pub fn build(world: &mut World, name: &str) {
             | "storm_crew"
             | "moorings"
             | "moorings_crew"
+            | "shunt"
+            | "shunt_crew"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

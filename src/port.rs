@@ -62,10 +62,12 @@ pub enum Project {
     /// A ramp at the pier's west end: a car ferry calls and its cars are
     /// driven off and parked (M36).
     Ferry,
+    /// The shunting yard and its engine, west of the sidings (M41).
+    Shunt,
 }
 
 impl Project {
-    pub const ALL: [Project; 21] = [
+    pub const ALL: [Project; 22] = [
         Project::Quay,
         Project::Dredge,
         Project::Berth,
@@ -82,6 +84,7 @@ impl Project {
         Project::Neo,
         Project::East,
         Project::Mega,
+        Project::Shunt,
         Project::Hoists,
         Project::Trains,
         Project::Store,
@@ -118,6 +121,7 @@ impl Project {
             Project::Ferry => "Ferry ramp",
             Project::Market => "Fish market",
             Project::Moorings => "Yacht moorings",
+            Project::Shunt => "Shunting yard",
         }
     }
 
@@ -144,6 +148,7 @@ impl Project {
             Project::Ferry => tuning.build.ferry_cost,
             Project::Market => tuning.build.market_cost,
             Project::Moorings => tuning.build.moorings_cost,
+            Project::Shunt => tuning.build.shunt_cost,
         }
     }
 
@@ -171,6 +176,7 @@ impl Project {
             Project::Ferry => "A car ferry calls twice a day.",
             Project::Market => "Boats bring fish to sell.",
             Project::Moorings => "Yachts call; run their owners.",
+            Project::Shunt => "Sort rakes: longer trains.",
         }
     }
 
@@ -197,6 +203,7 @@ impl Project {
             Project::Ferry => tuning.build.ferry_days,
             Project::Market => tuning.build.market_days,
             Project::Moorings => tuning.build.moorings_days,
+            Project::Shunt => tuning.build.shunt_days,
         }
     }
 }
@@ -269,6 +276,9 @@ pub struct Port {
     /// The yacht moorings and their launch (M40).
     #[serde(default)]
     pub moorings: Build,
+    /// The shunting yard (M41).
+    #[serde(default)]
+    pub shunt: Build,
     /// Goals met so far, in order (M35).
     #[serde(default)]
     pub goals: u32,
@@ -307,6 +317,7 @@ impl Port {
             Project::Ferry => self.ferry,
             Project::Market => self.market,
             Project::Moorings => self.moorings,
+            Project::Shunt => self.shunt,
         }
     }
 
@@ -333,6 +344,7 @@ impl Port {
             Project::Ferry => &mut self.ferry,
             Project::Market => &mut self.market,
             Project::Moorings => &mut self.moorings,
+            Project::Shunt => &mut self.shunt,
         }
     }
 
@@ -425,6 +437,12 @@ impl Port {
         self.moorings == Build::Done
     }
 
+    /// The shunting yard is open beside the railhead (M41): goods trains
+    /// leave rakes on its lead instead of running in to the sidings.
+    pub fn yard(&self) -> bool {
+        self.rail() && self.shunt == Build::Done
+    }
+
     /// The car ferry calls: its ramp is built (M36).
     pub fn ferries(&self) -> bool {
         self.ferry == Build::Done
@@ -463,6 +481,7 @@ impl Port {
                 Job::Ferry => self.ferries(),
                 Job::Fish => self.market(),
                 Job::Launch => self.moorings(),
+                Job::Shunter => self.yard(),
             })
             .collect()
     }
@@ -482,6 +501,7 @@ impl Port {
             Build::Not if project == Project::Rail && self.gate == Build::Not => Some("Build the gate first."),
             Build::Not if project == Project::Warehouse && self.gate == Build::Not => Some("Build the gate first."),
             Build::Not if project == Project::Hoists && self.berth == Build::Not => Some("Build the berth first."),
+            Build::Not if project == Project::Shunt && self.rail == Build::Not => Some("Build the railhead first."),
             Build::Not if project == Project::Trains && self.rail == Build::Not => Some("Build the railhead first."),
             Build::Not if project == Project::Store && self.warehouse == Build::Not => Some("Build the warehouse first."),
             Build::Not if project == Project::Bunker && self.deep == Build::Not => Some("Dredge to 9 m first."),

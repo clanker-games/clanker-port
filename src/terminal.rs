@@ -493,6 +493,10 @@ pub struct Terminal {
     pub fast_hoist: bool,
     #[serde(default)]
     pub long_trains: bool,
+    /// The shunting yard is open (M41): this berth's trains are cuts the
+    /// yard sets at the siding's mark, not trains that run in.
+    #[serde(default)]
+    pub yard: bool,
     /// Today's weather.
     #[serde(default)]
     pub weather: crate::weather::Weather,
@@ -531,6 +535,7 @@ impl Default for Terminal {
             next_train: 0,
             fast_hoist: false,
             long_trains: false,
+            yard: false,
             weather: crate::weather::Weather::Clear,
         }
     }
@@ -570,6 +575,7 @@ impl Terminal {
             rail: port.rail(),
             fast_hoist: port.fast_hoists(),
             long_trains: port.long_trains(),
+            yard: port.yard(),
             ..Terminal::default()
         }
     }

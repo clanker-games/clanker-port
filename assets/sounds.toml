@@ -334,3 +334,98 @@ modes = [[1.0, 1.0, 1.6], [2.0, 0.35, 1.2], [3.0, 0.12, 0.8]]
 attack = 0.15
 hold = 1.4
 release = 0.8
+
+# The shunting yard (M41).
+# The yard engine's steam whistle as a rake comes in: a breathy high note.
+[whistle]
+energy = -31.0
+
+[[whistle.layer]]
+kind = "modes"
+hz = 880
+modes = [[1.0, 1.0, 0.5], [1.5, 0.5, 0.4], [2.0, 0.25, 0.3]]
+attack = 0.05
+hold = 0.55
+release = 0.15
+level = 0.6
+
+[[whistle.layer]]
+kind = "noise"
+filter = "band"
+hz = 2200
+rise = 0.05
+decay = 0.4
+level = 0.35
+
+# One beat of the engine's exhaust: a short, soft, low rush.
+[chuff]
+energy = -40.0
+vary = 0.4
+
+[[chuff.layer]]
+kind = "noise"
+filter = "low"
+hz = 500
+rise = 0.01
+decay = 0.07
+level = 0.8
+
+# Buffers meeting gently: a dull iron knock.
+[buffers]
+energy = -32.0
+vary = 0.5
+
+[[buffers.layer]]
+kind = "thump"
+hz = [120, 70]
+decay = 0.08
+level = 0.6
+
+[[buffers.layer]]
+kind = "modes"
+hz = 260
+modes = [[1.0, 0.6, 0.1], [2.4, 0.4, 0.06], [4.1, 0.2, 0.04]]
+level = 0.4
+
+# Buffers meeting too fast: a hard bang with a rattle after.
+[buffers_hard]
+energy = -24.0
+
+[[buffers_hard.layer]]
+kind = "thump"
+hz = [240, 120]
+decay = 0.18
+level = 0.8
+
+[[buffers_hard.layer]]
+kind = "noise"
+filter = "high"
+hz = 2500
+decay = 0.01
+level = 0.6
+
+[[buffers_hard.layer]]
+kind = "grains"
+over = 0.4
+hz = [400, 1800]
+count = 20
+level = 0.3
+
+# The points thrown: a lever's clack and the blades sliding over.
+[points]
+energy = -33.0
+
+[[points.layer]]
+kind = "modes"
+hz = 700
+modes = [[1.0, 0.7, 0.05], [2.76, 0.4, 0.03]]
+level = 0.25
+
+[[points.layer]]
+at = 0.08
+kind = "noise"
+filter = "band"
+hz = [900, 500]
+glide = "line"
+decay = 0.12
+level = 0.7

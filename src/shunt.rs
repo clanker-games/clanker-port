@@ -1,0 +1,784 @@
+//! The shunting yard (M41). Once it is built, trains no longer run in to the
+//! sidings by themselves: at the times a berth's train used to call, a goods
+//! train drops a rake on the lead, that berth's flats mixed with vans and
+//! tanks bound elsewhere. The yard's engine sorts it: pushed toward the
+//! points and let go one at a time, wagons roll on into whichever track the
+//! points are set for and buffer up there. Flats go to the berth's siding,
+//! vans and tanks to the holding track. Pushed up to the siding's mark, the
+//! flats are a cut, and the cut is the berth's train: the stacker loads it
+//! and a mainline engine takes it away.
+//!
+//! Everything here is in world coordinates, along the yard's tracks: each
+//! wagon and the engine has an x, a speed and the track it is on.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::day::DayStats;
+use crate::economy::Ledger;
+use crate::gate::{Train, TrainPhase};
+use crate::layout::gate::{TRAIN_STOP, WAGON_PITCH, WAGONS};
+use crate::layout::shunt::*;
+use crate::mastery::{Job, Mastery};
+use crate::terminal::Terminal;
+use crate::worker::{Hands, Worker};
+use crate::{Event, Ids, Tuning, seconds};
+
+/// What a wagon is: flats carry the berth's boxes, vans and tanks are bound
+/// elsewhere and go to the holding track.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    #[default]
+    Flat,
+    Van,
+    Tank,
+}
+
+/// A track of the yard: the lead, west of the points, and the three off them.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Road {
+    #[default]
+    Lead,
+    /// The box berth's siding.
+    Box,
+    /// The east berth's siding.
+    East,
+    /// The holding track.
+    Hold,
+}
+
+impl Road {
+    /// The tracks off the points, top to bottom.
+    pub const ROUTES: [Road; 3] = [Road::Box, Road::East, Road::Hold];
+
+    /// Berth `b`'s siding.
+    pub fn siding(b: usize) -> Road {
+        if b == 0 { Road::Box } else { Road::East }
+    }
+
+    /// The berth whose siding this is.
+    pub fn berth(self) -> Option<usize> {
+        match self {
+            Road::Box => Some(0),
+            Road::East => Some(1),
+            _ => None,
+        }
+    }
+
+    /// The track's y at `x`: the lead runs down onto the engine's spur at
+    /// its west end, and the east siding and the holding track come down
+    /// from the points.
+    pub fn y(self, x: f32) -> f32 {
+        let ramp = |x0: f32, x1: f32, y0: f32, y1: f32| y0 + (y1 - y0) * ((x - x0) / (x1 - x0)).clamp(0.0, 1.0);
+        match self {
+            Road::Lead => ramp(SPUR_TURN, SPUR_JOIN, EAST_Y, LEAD_Y),
+            Road::Box => LEAD_Y,
+            Road::East => ramp(POINTS_X, EAST_FROM, LEAD_Y, EAST_Y),
+            Road::Hold => ramp(POINTS_X, HOLD_FROM, LEAD_Y, HOLD_Y),
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Road::Lead => "the lead",
+            Road::Box => "the box siding",
+            Road::East => "the east siding",
+            Road::Hold => "the hold track",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Wagon {
+    pub id: u32,
+    pub kind: Kind,
+    /// The berth a flat is for.
+    pub berth: u8,
+    /// The rake it came in.
+    pub rake: u32,
+    pub x: f32,
+    /// Its speed east, rolling by itself; on the engine it moves with it.
+    pub v: f32,
+    pub road: Road,
+    /// Coupled to the engine.
+    pub hooked: bool,
+    /// It met wagons too fast: it earns nothing.
+    pub rough: bool,
+    /// Paid for, sent to its right track.
+    pub paid: bool,
+    /// The track it was last judged on, standing.
+    pub judged: Option<Road>,
+}
+
+impl Wagon {
+    /// Where a wagon of this kind belongs.
+    pub fn home(&self) -> Road {
+        match self.kind {
+            Kind::Flat => Road::siding(usize::from(self.berth)),
+            Kind::Van | Kind::Tank => Road::Hold,
+        }
+    }
+
+    pub fn pos(&self) -> Vec2 {
+        vec2(self.x, self.road.y(self.x))
+    }
+}
+
+/// The yard's engine: its middle's x, its speed east, its track.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Engine {
+    pub x: f32,
+    pub v: f32,
+    pub road: Road,
+}
+
+impl Default for Engine {
+    fn default() -> Self {
+        Engine { x: ENGINE_HOME, v: 0.0, road: Road::Lead }
+    }
+}
+
+impl Engine {
+    pub fn pos(&self) -> Vec2 {
+        vec2(self.x, self.road.y(self.x))
+    }
+
+    /// Put away on its spur, out of the goods trains' way.
+    pub fn home(&self) -> bool {
+        self.road == Road::Lead && self.x <= SPUR_EAST
+    }
+}
+
+/// A goods train bringing a rake in along the lead, or running back out
+/// once it has left it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Goods {
+    pub berth: u8,
+    pub rake: u32,
+    /// Its engine's middle.
+    pub x: f32,
+    pub leaving: bool,
+    /// The rake's wagons, the front (east) one first.
+    pub kinds: Vec<Kind>,
+}
+
+impl Goods {
+    /// The middle of the rake's wagon `k`, the front one 0.
+    pub fn wagon_x(&self, k: usize) -> f32 {
+        self.x + ENGINE_PITCH + (self.kinds.len() - 1 - k) as f32 * WAGON_PITCH
+    }
+}
+
+/// A rake left on the lead today.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Rake {
+    pub id: u32,
+    pub berth: u8,
+    pub dropped: u32,
+    /// The engine has come against it.
+    pub touched: bool,
+}
+
+/// A rake the railway's crew took off the lead, whose cut they bring to the
+/// berth's siding at `ready`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CrewCut {
+    pub berth: u8,
+    pub ready: u32,
+    pub flats: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Yard {
+    pub engine: Engine,
+    /// The track the points are set for.
+    pub points: Road,
+    pub wagons: Vec<Wagon>,
+    pub goods: Option<Goods>,
+    /// Berths whose rake is due and waits for the lead.
+    pub waiting: Vec<u8>,
+    pub rakes: Vec<Rake>,
+    pub crew: Vec<CrewCut>,
+    /// Rakes made up today, so each is the same for the same day.
+    pub made: u32,
+    /// This step's push on the engine, -1 to 1, from whoever drives it.
+    pub throttle: f32,
+    /// The points lever was held last step.
+    pub lever: bool,
+    /// Pixels run since the last chuff.
+    pub chuff: f32,
+}
+
+impl Default for Yard {
+    fn default() -> Self {
+        Yard {
+            engine: Engine::default(),
+            points: Road::Box,
+            wagons: Vec::new(),
+            goods: None,
+            waiting: Vec::new(),
+            rakes: Vec::new(),
+            crew: Vec::new(),
+            made: 0,
+            throttle: 0.0,
+            lever: false,
+            chuff: 0.0,
+        }
+    }
+}
+
+impl Yard {
+    /// The wagons on the engine, west to east.
+    pub fn hooked(&self) -> Vec<usize> {
+        let mut on: Vec<usize> = (0..self.wagons.len()).filter(|&k| self.wagons[k].hooked).collect();
+        on.sort_by(|a, b| self.wagons[*a].x.total_cmp(&self.wagons[*b].x));
+        on
+    }
+
+    /// The wagon at the front of the engine's string, if any.
+    pub fn front(&self) -> Option<usize> {
+        self.hooked().last().copied()
+    }
+
+    /// The front of the engine's string: its own front, or its front wagon's.
+    pub fn front_face(&self) -> f32 {
+        match self.front() {
+            Some(k) => self.wagons[k].x + WAGON_HALF,
+            None => self.engine.x + ENGINE_HALF,
+        }
+    }
+
+    /// The track the front of the engine's string is on.
+    pub fn front_road(&self) -> Road {
+        self.front().map_or(self.engine.road, |k| self.wagons[k].road)
+    }
+
+    /// Something stands over the points: they cannot be thrown.
+    pub fn points_taken(&self) -> bool {
+        let over = |x: f32, half: f32| x + half > ZONE_W && x - half < ZONE_E;
+        over(self.engine.x, ENGINE_HALF) || self.wagons.iter().any(|w| over(w.x, WAGON_HALF))
+    }
+
+    /// Wagons on the lead, on the engine or not.
+    pub fn on_lead(&self) -> usize {
+        self.wagons.iter().filter(|w| w.road == Road::Lead).count()
+    }
+
+    /// Where to stand to climb on.
+    pub fn step_at(&self) -> Vec2 {
+        let at = self.engine.pos();
+        vec2(at.x, (at.y + 4.0).min(crate::layout::gate::RAIL_DRIVE_BOTTOM))
+    }
+
+    /// The tracks in use: the east siding only once the east berth is.
+    pub fn routes(east: bool) -> Vec<Road> {
+        Road::ROUTES.into_iter().filter(|r| east || *r != Road::East).collect()
+    }
+
+    /// Nothing left to do: no wagon in the yard, no rake coming or waiting.
+    pub fn idle(&self) -> bool {
+        self.wagons.is_empty() && self.goods.is_none() && self.waiting.is_empty() && self.crew.is_empty()
+    }
+
+    /// Berth `b` still has flats to deliver, or a cut coming from the crew:
+    /// its next rake waits for them.
+    fn pending(&self, b: usize) -> bool {
+        let mine = |w: &Wagon| w.kind == Kind::Flat && usize::from(w.berth) == b;
+        self.wagons.iter().any(|w| mine(w) && (w.hooked || w.road == Road::Lead || w.road == Road::siding(b)))
+            || self.crew.iter().any(|c| usize::from(c.berth) == b)
+            || self.goods.as_ref().is_some_and(|g| usize::from(g.berth) == b)
+    }
+}
+
+/// The yard's rakes for berth `b` on day `day`: `flats` flats and a few
+/// vans and tanks, mixed in an order fixed by the day and how many rakes
+/// came before.
+pub fn rake(day: u32, b: usize, made: u32, flats: u32, tuning: &Tuning) -> Vec<Kind> {
+    let t = &tuning.shunt;
+    let mut rng = Rng::new(u64::from(day) * 4_447 + b as u64 * 7_919 + u64::from(made) * 613 + 11);
+    let through = rng.range_i32(t.through_min as i32, t.through_max as i32 + 1) as u32;
+    let mut kinds = vec![Kind::Flat; flats as usize];
+    for _ in 0..through {
+        kinds.push(if rng.chance(0.5) { Kind::Van } else { Kind::Tank });
+    }
+    for k in (1..kinds.len()).rev() {
+        let j = rng.index(k + 1);
+        kinds.swap(k, j);
+    }
+    kinds
+}
+
+/// Flats in a rake for `t`'s berth: its train's wagons and the spares.
+pub fn flats(t: &Terminal, tuning: &Tuning) -> u32 {
+    let wagons = if t.long_trains { tuning.upgrade.long_wagons } else { WAGONS };
+    wagons as u32 + tuning.shunt.spare
+}
+
+/// The berth has a siding in the yard: the railhead and the yard both open.
+fn open(t: &Terminal) -> bool {
+    t.rail && t.yard
+}
+
+/// A step of the yard's day: rakes falling due at the times trains used to
+/// call, goods trains bringing them in when the lead is clear, and the
+/// railway's crew taking a rake nobody has touched.
+#[allow(clippy::too_many_arguments)]
+pub fn step(
+    yard: &mut Yard,
+    ts: [&mut Terminal; 2],
+    day: u32,
+    clock: u32,
+    closing: bool,
+    ids: &mut Ids,
+    tuning: &Tuning,
+    events: &mut Vec<Event>,
+) {
+    let t = &tuning.shunt;
+    for (b, term) in ts.iter().enumerate() {
+        let term = &**term;
+        let due = open(term) && term.train.is_none() && term.next_train > 0 && clock >= term.next_train;
+        if due && !closing && !yard.waiting.contains(&(b as u8)) && !yard.pending(b) {
+            yard.waiting.push(b as u8);
+        }
+    }
+    // A goods train comes once the lead is clear and the engine is put away.
+    if yard.goods.is_none() && !yard.waiting.is_empty() && yard.on_lead() == 0 && yard.engine.home() {
+        let b = yard.waiting.remove(0);
+        let kinds = rake(day, usize::from(b), yard.made, flats(&*ts[usize::from(b)], tuning), tuning);
+        yard.made += 1;
+        let start = -ENGINE_PITCH - kinds.len() as f32 * WAGON_PITCH - 30.0;
+        yard.goods = Some(Goods { berth: b, rake: ids.next_id(), x: start, leaving: false, kinds });
+        events.push(Event::RakeComing { berth: b });
+    }
+    if let Some(g) = yard.goods.as_mut() {
+        let step = t.goods_speed * DT;
+        if g.leaving {
+            g.x -= step;
+            if g.x < -40.0 {
+                yard.goods = None;
+            }
+        } else {
+            // It slows the last stretch in, as a train does at its mark.
+            let to = DROP_REAR - ENGINE_PITCH;
+            let left = to - g.x;
+            g.x += step.min(left).min((left * 2.0 * DT).max(8.0 * DT));
+            if to - g.x < 0.05 {
+                g.x = to;
+                // It takes on whatever stands on the holding track.
+                yard.wagons.retain(|w| w.hooked || w.road != Road::Hold);
+                for k in 0..g.kinds.len() {
+                    yard.wagons.push(Wagon {
+                        id: ids.next_id(),
+                        kind: g.kinds[k],
+                        berth: g.berth,
+                        rake: g.rake,
+                        x: g.wagon_x(k),
+                        v: 0.0,
+                        road: Road::Lead,
+                        hooked: false,
+                        rough: false,
+                        paid: false,
+                        judged: None,
+                    });
+                }
+                yard.rakes.push(Rake { id: g.rake, berth: g.berth, dropped: clock, touched: false });
+                events.push(Event::RakeDropped { berth: g.berth, wagons: g.kinds.len() as u32 });
+                g.leaving = true;
+            }
+        }
+    }
+    // A rake nobody has touched in time: the railway's crew sort it.
+    let after = seconds(t.crew_after);
+    let mut k = 0;
+    while k < yard.rakes.len() {
+        let r = yard.rakes[k].clone();
+        let left = yard.wagons.iter().any(|w| w.rake == r.id);
+        if !left {
+            yard.rakes.remove(k);
+            continue;
+        }
+        if !r.touched && clock >= r.dropped + after {
+            let flats = yard.wagons.iter().filter(|w| w.rake == r.id && w.kind == Kind::Flat).count() as u32;
+            yard.wagons.retain(|w| w.rake != r.id);
+            yard.crew.push(CrewCut { berth: r.berth, ready: clock + seconds(t.crew_takes), flats });
+            events.push(Event::CrewSorting { berth: r.berth });
+            yard.rakes.remove(k);
+            continue;
+        }
+        k += 1;
+    }
+    let mut k = 0;
+    while k < yard.crew.len() {
+        let c = yard.crew[k].clone();
+        let b = usize::from(c.berth);
+        let road = Road::siding(b);
+        let blocked = yard.engine.road == road || yard.wagons.iter().any(|w| w.hooked && w.road == road);
+        if clock >= c.ready && !blocked && ts[b].train.is_none() {
+            // The crew's flats, and whatever already stands on the siding.
+            let mut kinds = vec![Kind::Flat; c.flats as usize];
+            let mut on: Vec<&Wagon> = yard.wagons.iter().filter(|w| w.road == road).collect();
+            on.sort_by(|a, b| b.x.total_cmp(&a.x));
+            kinds.extend(on.iter().map(|w| w.kind));
+            yard.wagons.retain(|w| w.road != road);
+            if !kinds.is_empty() && open(&*ts[b]) {
+                set_cut(&mut *ts[b], kinds, true, clock, ids, c.berth, events);
+            }
+            yard.crew.remove(k);
+            continue;
+        }
+        k += 1;
+    }
+}
+
+/// Makes `kinds` the berth's train, standing at its mark with its engine
+/// still to come.
+fn set_cut(t: &mut Terminal, kinds: Vec<Kind>, crew: bool, clock: u32, ids: &mut Ids, berth: u8, events: &mut Vec<Event>) {
+    let n = kinds.len();
+    t.train = Some(Train {
+        id: ids.next_id(),
+        x: TRAIN_STOP,
+        phase: TrainPhase::Standing,
+        since: clock,
+        wagons: vec![None; n],
+        kinds,
+        cut: true,
+        fetch: FETCH,
+    });
+    events.push(Event::CutSet { berth, wagons: n as u32, crew });
+}
+
+/// How far east the mainline engine comes from to take a cut.
+pub const FETCH: f32 = 160.0;
+
+/// Z at the engine's step climbs on, if nobody has it.
+pub fn mount(worker: &mut Worker, yard: &Yard, taken: bool, newly_a: bool, tuning: &Tuning, events: &mut Vec<Event>) -> bool {
+    if !newly_a || taken || worker.hands != Hands::Empty {
+        return false;
+    }
+    if !worker.near(yard.step_at(), tuning.shunt.mount_reach) || yard.engine.v.abs() > 0.5 {
+        return false;
+    }
+    worker.hands = Hands::Shunter;
+    worker.pos = yard.engine.pos();
+    worker.east = false;
+    events.push(Event::Mounted);
+    true
+}
+
+/// On the engine: left and right drive it, up and down throw the points, Z
+/// lets the front wagon go, X climbs off once it has stopped.
+pub fn drive(driver: &mut Worker, yard: &mut Yard, east: bool, input: &Input, newly: Input, walk: Rect, events: &mut Vec<Event>) {
+    yard.throttle = input.axis_x();
+    if input.axis_x() != 0.0 {
+        driver.facing_left = input.axis_x() < 0.0;
+    }
+    // The lever throws once each time it is pulled.
+    let pulled = input.up != input.down;
+    if pulled && !yard.lever && !yard.points_taken() {
+        let routes = Yard::routes(east);
+        let at = routes.iter().position(|r| *r == yard.points).unwrap_or(0);
+        let to = if input.up { at.saturating_sub(1) } else { (at + 1).min(routes.len() - 1) };
+        if routes[to] != yard.points {
+            yard.points = routes[to];
+            events.push(Event::PointsThrown { road: yard.points });
+        }
+    }
+    yard.lever = pulled;
+    if newly.a
+        && let Some(k) = yard.front()
+    {
+        let w = &mut yard.wagons[k];
+        w.hooked = false;
+        w.v = yard.engine.v.max(0.0);
+        events.push(Event::WagonLet { wagon: w.id });
+    }
+    if newly.b && yard.engine.v.abs() < 0.5 {
+        yard.engine.v = 0.0;
+        yard.throttle = 0.0;
+        driver.hands = Hands::Empty;
+        let at = yard.step_at();
+        driver.pos = vec2(at.x.clamp(walk.x, walk.right()), at.y.clamp(walk.y, walk.bottom()));
+        driver.walked = 0;
+        events.push(Event::Dismounted);
+    }
+}
+
+/// A step of the yard's wagons and engine: the engine under its throttle,
+/// wagons rolling and slowing, buffers meeting and coupling, wagons judged
+/// as they come to rest, and a cut set at a siding's mark.
+#[allow(clippy::too_many_arguments)]
+pub fn roll(
+    yard: &mut Yard,
+    ts: [&mut Terminal; 2],
+    driven: bool,
+    clock: u32,
+    ids: &mut Ids,
+    ledger: &mut Ledger,
+    mastery: &mut Mastery,
+    stats: &mut DayStats,
+    tuning: &Tuning,
+    events: &mut Vec<Event>,
+) {
+    let t = &tuning.shunt;
+    let n = yard.wagons.iter().filter(|w| w.hooked).count() as f32;
+    let weight = 1.0 + t.load * n;
+    let (pull, brake) = (t.accel / weight, t.brake / weight);
+    let e = &mut yard.engine;
+    let th = if driven { yard.throttle } else { 0.0 };
+    let toward_zero = |v: f32, by: f32| if v > 0.0 { (v - by).max(0.0) } else { (v + by).min(0.0) };
+    if th != 0.0 && (e.v == 0.0 || th.signum() == e.v.signum()) {
+        e.v += th * pull * DT;
+    } else if th != 0.0 {
+        e.v = toward_zero(e.v, brake * DT);
+    } else {
+        e.v = toward_zero(e.v, if driven { t.coast } else { brake } * DT);
+    }
+    e.v = e.v.clamp(-t.top, t.top);
+    yard.throttle = 0.0;
+    let points = yard.points;
+    let cross = |road: Road, x: f32| {
+        if road == Road::Lead && x >= POINTS_X {
+            points
+        } else if road != Road::Lead && x < POINTS_X {
+            Road::Lead
+        } else {
+            road
+        }
+    };
+    // The engine, kept to the yard: no further west than its spur's end, on
+    // its spur while a goods train is on the lead, and off the points from
+    // a track they are not set for.
+    let e = &mut yard.engine;
+    e.x += e.v * DT;
+    let mut west = ENGINE_WEST;
+    let mut east = f32::INFINITY;
+    if yard.goods.is_some() {
+        east = SPUR_EAST;
+    }
+    if e.road != Road::Lead && e.road != points {
+        west = ZONE_E + ENGINE_HALF;
+    }
+    if e.x < west || e.x > east {
+        e.x = e.x.clamp(west, east);
+        e.v = 0.0;
+    }
+    e.road = cross(e.road, e.x);
+    yard.chuff += (e.v * DT).abs();
+    if yard.chuff >= 24.0 {
+        yard.chuff -= 24.0;
+        events.push(Event::Chuff);
+    }
+    for w in &mut yard.wagons {
+        if !w.hooked {
+            w.v = (w.v - t.roll * DT).max(0.0);
+            w.x += w.v * DT;
+            w.road = cross(w.road, w.x);
+        }
+    }
+    // Each track's end: the mark, the holding track's buffer stop, or the
+    // berth's train standing on its siding.
+    let ends = Road::ROUTES.map(|road| end_of(road, [&*ts[0], &*ts[1]]));
+    for _ in 0..16 {
+        place_hooked(yard, cross);
+        if !settle(yard, &ends, points, t.rough, t.rough_cost, ledger, stats, events) {
+            break;
+        }
+    }
+    place_hooked(yard, cross);
+    judge(yard, ledger, mastery, stats, tuning, events);
+    // Stopped at a siding's mark with flats on, the cut is set.
+    let Some(k) = yard.front() else { return };
+    let Some(b) = yard.wagons[k].road.berth() else { return };
+    if yard.engine.v != 0.0 || yard.wagons[k].x < MARKS[b] - t.mark_reach || !open(&*ts[b]) || ts[b].train.is_some() {
+        return;
+    }
+    let on = yard.hooked();
+    let mut kinds = Vec::with_capacity(on.len());
+    for &k in on.iter().rev() {
+        let w = &mut yard.wagons[k];
+        if !w.paid && !w.rough && w.home() == w.road {
+            pay(w, ledger, mastery, stats, tuning, events);
+        }
+        kinds.push(w.kind);
+    }
+    yard.wagons.retain(|w| !w.hooked);
+    set_cut(&mut *ts[b], kinds, false, clock, ids, b as u8, events);
+}
+
+/// How far east a wagon's front may go on a track off the points: to the
+/// siding's mark, or the berth's train standing there, or the holding
+/// track's buffer stop.
+pub fn end_of(road: Road, ts: [&Terminal; 2]) -> f32 {
+    let Some(b) = road.berth() else { return HOLD_END };
+    let dx = if b == 1 { crate::layout::east::DX } else { 0.0 };
+    match &ts[b].train {
+        Some(train) if !train.wagons.is_empty() => {
+            train.wagon_at(train.wagons.len() - 1, ts[b].track).x + dx - WAGON_HALF - GAP
+        }
+        _ => MARKS[b] + WAGON_HALF,
+    }
+}
+
+/// The space between buffers.
+const GAP: f32 = WAGON_PITCH - 2.0 * WAGON_HALF;
+
+/// Sets the wagons on the engine in a string east of it, each on the track
+/// it has reached.
+fn place_hooked(yard: &mut Yard, cross: impl Fn(Road, f32) -> Road) {
+    let on = yard.hooked();
+    for (i, &k) in on.iter().enumerate() {
+        let w = &mut yard.wagons[k];
+        w.x = yard.engine.x + ENGINE_PITCH + i as f32 * WAGON_PITCH;
+        w.v = yard.engine.v;
+        w.road = cross(w.road, w.x);
+    }
+}
+
+/// Which line of rails a unit on `road` is on, with the points as they are:
+/// the lead runs on into the track they are set for.
+fn line(road: Road, points: Road) -> Road {
+    if road == Road::Lead { points } else { road }
+}
+
+/// Buffers meeting along each line, east to west: a wagon that runs into
+/// the one ahead stops behind it, the engine's string couples to a wagon it
+/// meets, and nothing goes past a track's end. Returns whether the engine
+/// coupled anything, so the string is set again.
+#[allow(clippy::too_many_arguments)]
+fn settle(
+    yard: &mut Yard,
+    ends: &[f32; 3],
+    points: Road,
+    rough: f32,
+    cost: i64,
+    ledger: &mut Ledger,
+    stats: &mut DayStats,
+    events: &mut Vec<Event>,
+) -> bool {
+    let chain_line = line(yard.front_road(), points);
+    let end = |road: Road| if road == Road::Lead { f32::INFINITY } else { ends[road as usize - 1] };
+    let mut bump = |w: &mut Wagon, events: &mut Vec<Event>| {
+        w.rough = true;
+        ledger.money -= cost;
+        stats.rough += 1;
+        events.push(Event::RoughShunt { wagon: w.id, cost });
+    };
+    for road in Road::ROUTES {
+        let mut free: Vec<usize> =
+            (0..yard.wagons.len()).filter(|&k| !yard.wagons[k].hooked && line(yard.wagons[k].road, points) == road).collect();
+        free.sort_by(|a, b| yard.wagons[*b].x.total_cmp(&yard.wagons[*a].x));
+        let chain_here = chain_line == road;
+        let mut chain_done = !chain_here;
+        // What stands east of the next unit: its west face, speed and wagon.
+        let mut wall = f32::INFINITY;
+        let mut wall_v = 0.0;
+        let mut wall_wagon: Option<usize> = None;
+        let mut iter = free.iter().copied().peekable();
+        loop {
+            let next = iter.peek().copied();
+            let chain_next = !chain_done && next.is_none_or(|k| yard.wagons[k].x < yard.engine.x);
+            if chain_next {
+                chain_done = true;
+                let front = yard.front_face();
+                let limit = end(yard.front_road()).min(wall);
+                if front > limit {
+                    match wall_wagon.filter(|_| wall <= end(yard.front_road())) {
+                        Some(k) => {
+                            // Coupled: the wagon met and every wagon standing
+                            // buffer to buffer beyond it.
+                            yard.engine.x -= front - limit;
+                            let closing = yard.engine.v - yard.wagons[k].v;
+                            let mut joined = vec![k];
+                            let mut ahead: Vec<usize> = free.iter().copied().filter(|&j| yard.wagons[j].x > yard.wagons[k].x).collect();
+                            ahead.sort_by(|a, b| yard.wagons[*a].x.total_cmp(&yard.wagons[*b].x));
+                            let mut last = yard.wagons[k].x;
+                            for j in ahead {
+                                if yard.wagons[j].x - last <= WAGON_PITCH + 0.5 {
+                                    joined.push(j);
+                                    last = yard.wagons[j].x;
+                                } else {
+                                    break;
+                                }
+                            }
+                            for &j in &joined {
+                                yard.wagons[j].hooked = true;
+                                let rake = yard.wagons[j].rake;
+                                if let Some(r) = yard.rakes.iter_mut().find(|r| r.id == rake) {
+                                    r.touched = true;
+                                }
+                            }
+                            if closing > rough {
+                                bump(&mut yard.wagons[k], events);
+                            }
+                            events.push(Event::Coupled { wagon: yard.wagons[k].id });
+                            return true;
+                        }
+                        None => {
+                            yard.engine.x -= front - limit;
+                            if yard.engine.v > rough
+                                && let Some(k) = yard.front()
+                            {
+                                bump(&mut yard.wagons[k], events);
+                            }
+                            yard.engine.v = yard.engine.v.min(0.0);
+                        }
+                    }
+                }
+                wall = yard.engine.x - ENGINE_HALF - GAP;
+                wall_v = yard.engine.v.min(0.0);
+                wall_wagon = None;
+                continue;
+            }
+            let Some(k) = next else { break };
+            iter.next();
+            let w = &mut yard.wagons[k];
+            let road_end = end(w.road);
+            let (limit, limit_v) = if wall < road_end { (wall, wall_v) } else { (road_end, 0.0) };
+            if w.x + WAGON_HALF > limit {
+                let closing = w.v - limit_v;
+                if closing > rough {
+                    bump(w, events);
+                } else if closing > 0.5 {
+                    events.push(Event::Buffered { wagon: w.id });
+                }
+                w.x = limit - WAGON_HALF;
+                w.v = w.v.min(limit_v.max(0.0));
+            }
+            wall = w.x - WAGON_HALF - GAP;
+            wall_v = w.v;
+            wall_wagon = Some(k);
+        }
+    }
+    false
+}
+
+/// Pays for a wagon sent to its right track.
+fn pay(w: &mut Wagon, ledger: &mut Ledger, mastery: &mut Mastery, stats: &mut DayStats, tuning: &Tuning, events: &mut Vec<Event>) {
+    let fee = tuning.shunt.fee;
+    w.paid = true;
+    ledger.money += fee;
+    stats.earned += fee;
+    stats.sorted += 1;
+    mastery.credit(Job::Shunter, 1, tuning, events);
+    events.push(Event::WagonSorted { wagon: w.id, right: true, pay: fee });
+}
+
+/// Each wagon come to rest on a track off the points, clear of them, judged
+/// once there: paid if it is where it belongs and met nothing hard.
+fn judge(yard: &mut Yard, ledger: &mut Ledger, mastery: &mut Mastery, stats: &mut DayStats, tuning: &Tuning, events: &mut Vec<Event>) {
+    for w in &mut yard.wagons {
+        if w.hooked || w.v > 0.0 || w.road == Road::Lead || w.x - WAGON_HALF < ZONE_E || w.judged == Some(w.road) {
+            continue;
+        }
+        w.judged = Some(w.road);
+        if w.home() == w.road {
+            if !w.paid && !w.rough {
+                pay(w, ledger, mastery, stats, tuning, events);
+            }
+        } else {
+            events.push(Event::WagonSorted { wagon: w.id, right: false, pay: 0 });
+        }
+    }
+}

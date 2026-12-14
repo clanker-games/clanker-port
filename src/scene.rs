@@ -52,6 +52,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if gate {
         gate_scene::land(world, d);
     }
+    if world.port.yard() {
+        crate::shunt_scene::ground(world, d);
+    }
     let quay = world.port.quay_open();
     let berth = world.port.terminal_open();
     if quay {
@@ -97,6 +100,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
             at_east(d, &gate_scene::pass);
             gate_scene::trains(world, d);
             at_east(d, &gate_scene::trains);
+        }
+        if world.port.yard() || !world.yard.idle() {
+            crate::shunt_scene::draw(world, d);
         }
     }
     let ferries = world.port.ferries() || !world.ferries.idle();
@@ -698,7 +704,7 @@ fn crane_driver(world: &World, d: &mut DrawList) {
 /// A worker on the pier: you in a yellow hard hat, a hire in white and red.
 /// On the forklift they sit in its cab.
 fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut DrawList) {
-    if matches!(w.hands, Hands::Crane | Hands::Car { .. }) {
+    if matches!(w.hands, Hands::Crane | Hands::Car { .. } | Hands::Shunter) {
         return;
     }
     if w.hands == Hands::Stacker {

@@ -1,4 +1,4 @@
-//! A long run (M14): 50 days from the first morning, a good hand at the
+//! A long run (M14): 56 days from the first morning, a good hand at the
 //! work, hiring each job once it is mastered and buying the board's projects
 //! in order as the money allows, taking the lines' contracts and the
 //! railhead's haulage deals and calling the line's ships in first, to check
@@ -104,7 +104,7 @@ fn bought_by(rows: &[(u32, i64, i64, String)], project: Project) -> Option<u32> 
 
 #[test]
 fn a_long_run_grows_the_port_and_keeps_making_money() {
-    let (world, rows) = run(50);
+    let (world, rows) = run(56);
     for (day, money, net, did) in &rows {
         eprintln!("day {day:2}: ${money:6} net {net:5} {did}");
     }
@@ -115,10 +115,11 @@ fn a_long_run_grows_the_port_and_keeps_making_money() {
     }
     // The small quay comes within the first few days, the box berth in the
     // second week, the Megaberth not before the fourth, and the upgrades
-    // after it, the whole board by day 50.
+    // and the shunting yard after it, the whole board by day 56.
     assert!(bought_by(&rows, Project::Quay).is_some_and(|d| d <= 4), "small quay");
     assert!(bought_by(&rows, Project::Berth).is_some_and(|d| (5..=12).contains(&d)), "box berth");
     assert!(bought_by(&rows, Project::Mega).is_some_and(|d| (22..=38).contains(&d)), "megaberth");
+    assert!(bought_by(&rows, Project::Shunt).is_some_and(|d| d > bought_by(&rows, Project::Mega).unwrap()), "yard");
     for project in Project::ALL {
         assert_eq!(world.port.build(project), Build::Done, "{project:?} built");
     }

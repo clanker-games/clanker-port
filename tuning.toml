@@ -87,6 +87,7 @@ fire = [1, 3, 6]        # yard fires put out before half burnt
 ferry = [4, 12, 24]     # cars parked square in their bay off the ferry
 fish = [6, 18, 36]      # crates of fish brought to the market fresh
 launch = [4, 12, 24]   # yacht owners picked up quickly in the launch
+shunter = [12, 36, 72] # wagons sorted to their right track with no rough shunt
 
 [crew]
 care_min = 0.55        # the least careful hand on offer
@@ -142,6 +143,8 @@ market_days = 1
 moorings_cost = 3000   # three yacht buoys and a launch at a stair on the pier
 moorings_days = 2
 lights_days = 1
+shunt_cost = 30000     # the shunting yard: a lead, points and an engine, after the railhead
+shunt_days = 4
 
 [coaster]
 per_day = 2            # coasters due a day, once the quay is open and dredged
@@ -320,6 +323,27 @@ gap = 60.0             # seconds from one train leaving to the next coming
 dwell = 45.0           # seconds a train stands at the siding
 speed = 70.0
 fee = 40               # paid for each box on the train when it leaves
+
+[shunt]
+accel = 30.0           # the yard engine's pull alone, px/s/s
+brake = 60.0
+load = 0.12            # each wagon on it takes this share of its pull and brake
+coast = 4.0            # how fast it slows with nothing pressed
+top = 40.0
+roll = 0.6             # how fast a wagon let go slows, px/s/s
+rough = 20.0           # wagons meeting faster than this is a rough shunt
+rough_cost = 60
+fee = 25               # paid each wagon sent to its right track, no rough shunt
+through_min = 2        # vans and tanks a rake brings, bound elsewhere
+through_max = 3
+spare = 2              # flats a rake brings over a train's own wagons
+goods_speed = 40.0
+gap = 30.0             # seconds from a cut leaving to the berth's next rake
+dwell = 80.0           # seconds a cut stands at its siding before its engine takes it
+crew_after = 90.0      # seconds a rake lies untouched before the railway's crew sort it
+crew_takes = 25.0      # and how long they take to bring the cut to the siding
+mark_reach = 6.0       # how near the mark the cut's first wagon must stop
+mount_reach = 12.0
 
 [warehouse]
 capacity = 12          # pallets it holds

@@ -578,6 +578,9 @@ fn day_rows(world: &World) -> Vec<Row> {
     if port.moorings() || s.rides > 0 {
         out.push(row("Launch", format!("rides {}", s.rides), format!("missed {}", s.rides_lost), "Yacht owners run to and fro."));
     }
+    if port.yard() || s.sorted + s.rough > 0 {
+        out.push(row("Yard", format!("sorted {}", s.sorted), format!("rough {}", s.rough), "Wagons sent to their right track."));
+    }
     out.push(row("Earned", format!("${}", s.earned), String::new(), "Paid for the day's work."));
     out.push(row("Wages", format!("-${}", s.wages), String::new(), "Paid to the crew at day's end."));
     if s.built > 0 {

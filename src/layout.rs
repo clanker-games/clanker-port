@@ -293,6 +293,61 @@ pub mod gate {
     pub const WAGON_PITCH: f32 = 28.0;
 }
 
+/// The shunting yard (M41), along the port's back edge. The box berth's
+/// track runs on west of the sidings as the lead, where goods trains leave
+/// their rakes; at the points the lead splits three ways: on east as the
+/// box berth's siding, down to the east berth's siding, and down again to
+/// a short holding track. The yard's engine lives on a spur at the lead's
+/// west end. Everything here is in world coordinates.
+pub mod shunt {
+    use super::down;
+    use super::gate::{FIRST_WAGON, TRACKS, TRAIN_STOP};
+    use engine::prelude::*;
+
+    /// The lead's line, and the east berth's siding's.
+    pub const LEAD_Y: f32 = TRACKS[0];
+    pub const EAST_Y: f32 = TRACKS[1];
+    /// The holding track's line, and how far down the port runs with the
+    /// yard built.
+    pub const HOLD_Y: f32 = down(284.0);
+    pub const YARD_BOTTOM: f32 = down(300.0);
+    /// The points: a wagon whose middle passes this x going east takes the
+    /// track they are set for. They cannot be thrown while anything stands
+    /// between `ZONE_W` and `ZONE_E`.
+    pub const POINTS_X: f32 = 560.0;
+    pub const ZONE_W: f32 = POINTS_X - 4.0;
+    pub const ZONE_E: f32 = POINTS_X + 36.0;
+    /// Where the east siding and the holding track have come down to their
+    /// own lines.
+    pub const EAST_FROM: f32 = POINTS_X + 30.0;
+    pub const HOLD_FROM: f32 = POINTS_X + 40.0;
+    /// The holding track's buffer stop: a wagon's front can go no further.
+    pub const HOLD_END: f32 = 1000.0;
+    /// The engine's spur: level from its buffer stop to `SPUR_TURN`, then
+    /// up to the lead by `SPUR_JOIN`. The engine stands at `ENGINE_HOME`
+    /// when put away, and may go no further west than `ENGINE_WEST`.
+    pub const SPUR_X0: f32 = 8.0;
+    pub const SPUR_TURN: f32 = 64.0;
+    pub const SPUR_JOIN: f32 = 88.0;
+    pub const ENGINE_HOME: f32 = 36.0;
+    pub const ENGINE_WEST: f32 = 24.0;
+    /// While a goods train is on the lead the engine keeps to its spur, west
+    /// of this.
+    pub const SPUR_EAST: f32 = 52.0;
+    /// Where the engine's step is, to climb on.
+    pub const STEP: Vec2 = Vec2 { x: ENGINE_HOME, y: EAST_Y + 4.0 };
+    /// The middle of the last wagon of a rake as the goods train leaves it.
+    pub const DROP_REAR: f32 = 118.0;
+    /// Half the length of the engine and of a wagon, buffer to buffer, and
+    /// how far apart the middles of the engine and its first wagon are.
+    pub const ENGINE_HALF: f32 = 14.0;
+    pub const WAGON_HALF: f32 = 13.0;
+    pub const ENGINE_PITCH: f32 = 29.0;
+    /// The middle of a cut's first wagon at each berth's mark: where a
+    /// train's first wagon stands, in world coordinates.
+    pub const MARKS: [f32; 2] = [TRAIN_STOP - FIRST_WAGON, TRAIN_STOP - FIRST_WAGON + super::east::DX];
+}
+
 /// The car ferry's ramp at the pier's west end, and the car park its cars
 /// are driven to (M36). The ferry comes down from the north, stern first,
 /// and lies with its stern on the ramp.

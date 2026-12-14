@@ -14,8 +14,9 @@ use crate::{Tuning, seconds};
 
 /// First names on offer, five for each job so two hires never share one,
 /// and five each for the east berth's crane driver, trucker and stacker
-/// driver; the stacker driver's own five come last.
-pub const NAMES: [&str; 95] = [
+/// driver; the stacker driver's own five come after them, then the
+/// shunter's.
+pub const NAMES: [&str; 100] = [
     "Ana", "Bram", "Cleo", "Dov", "Esme", "Finn", "Gus", "Hana", "Ivo", "Jude", "Kit", "Lev", "Mo",
     "Nell", "Otto", "Pia", "Quin", "Rosa", "Sol", "Tam", "Uma", "Vic", "Wren", "Yan", "Zed",
     "Abe", "Bea", "Cy", "Dot", "Eli", "Fay", "Gil", "Ida", "Jo", "Kai",
@@ -28,6 +29,7 @@ pub const NAMES: [&str; 95] = [
     "Pell", "Rhea", "Tove", "Wes", "Yara",
     "Arlo", "Bree", "Cove", "Dain", "Elsa",
     "Finn", "Gus", "Hana", "Iris", "Joss",
+    "Kes", "Lyle", "Moss", "Nye", "Odo",
 ];
 
 /// A person hired for a job, as the save keeps them.
@@ -89,6 +91,7 @@ pub fn home(job: Job) -> Vec2 {
         Job::Ferry => crate::layout::ferry::RAMP_END + vec2(14.0, 6.0),
         Job::Fish => crate::layout::market::COUNTER + vec2(-14.0, 4.0),
         Job::Launch => crate::layout::launch::STAIR + vec2(12.0, 6.0),
+        Job::Shunter => crate::layout::shunt::STEP + vec2(16.0, 0.0),
     }
 }
 
@@ -113,7 +116,11 @@ pub fn east_jobs(port: &crate::port::Port) -> Vec<Job> {
 pub fn candidate(job: Job, day: u32, tuning: &Tuning) -> Hand {
     let mut rng = Rng::new(u64::from(day) * 7919 + job.index() as u64 * 104_729 + 17);
     // The stacker driver came after the east berth's hands.
-    let pool = if job == Job::Stacker { 70 } else { job.index() * 5 };
+    let pool = match job {
+        Job::Stacker => 70,
+        Job::Shunter => 95,
+        _ => job.index() * 5,
+    };
     let name = NAMES[pool + rng.index(5)].to_string();
     offer(name, job, false, &mut rng, tuning)
 }

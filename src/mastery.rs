@@ -49,10 +49,12 @@ pub enum Job {
     Fish,
     /// The boatman: owners to and from their yachts in the launch (M40).
     Launch,
+    /// The shunter: rakes sorted in the shunting yard (M41).
+    Shunter,
 }
 
 impl Job {
-    pub const ALL: [Job; 19] = [
+    pub const ALL: [Job; 20] = [
         Job::Lines,
         Job::Fuel,
         Job::Stores,
@@ -72,6 +74,7 @@ impl Job {
         Job::Ferry,
         Job::Fish,
         Job::Launch,
+        Job::Shunter,
     ];
 
     /// With the deep basin and no reefer points.
@@ -141,6 +144,7 @@ impl Job {
             Job::Ferry => 16,
             Job::Fish => 17,
             Job::Launch => 18,
+            Job::Shunter => 19,
         }
     }
 
@@ -181,6 +185,7 @@ impl Job {
             Job::Ferry => "Ferry",
             Job::Fish => "Fish",
             Job::Launch => "Launch",
+            Job::Shunter => "Shunter",
         }
     }
 
@@ -206,6 +211,7 @@ impl Job {
             Job::Ferry => "Car driver",
             Job::Fish => "Fish porter",
             Job::Launch => "Boatman",
+            Job::Shunter => "Shunter",
         }
     }
 
@@ -349,6 +355,14 @@ impl Job {
                 "back to the stair and Z to land.",
                 "Counts: each rider landed.",
             ],
+            Job::Shunter => &[
+                "Z at the yard engine's step. Push",
+                "the rake to the points, up/down to",
+                "set them, Z to let a wagon roll on.",
+                "Flats to a siding, vans and tanks to",
+                "the hold. Push flats to the mark.",
+                "Counts: a wagon sorted, no bump.",
+            ],
         }
     }
 
@@ -374,6 +388,7 @@ impl Job {
             Job::Ferry => tuning.mastery.ferry,
             Job::Fish => tuning.mastery.fish,
             Job::Launch => tuning.mastery.launch,
+            Job::Shunter => tuning.mastery.shunter,
         }
     }
 }

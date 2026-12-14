@@ -75,6 +75,12 @@ pub struct DayStats {
     pub rides: u32,
     #[serde(default)]
     pub rides_lost: u32,
+    /// The shunting yard (M41): wagons sent to their right track, and
+    /// rough shunts.
+    #[serde(default)]
+    pub sorted: u32,
+    #[serde(default)]
+    pub rough: u32,
     /// Paid for building.
     pub built: i64,
     /// The mastery levels reached today.

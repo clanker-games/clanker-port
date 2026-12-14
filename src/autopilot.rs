@@ -26,6 +26,9 @@ use crate::terminal::{self, Phase as TermPhase};
 use crate::mastery::Job;
 use crate::mooring::{self, in_band, meter};
 use crate::seconds;
+use crate::layout::gate::WAGON_PITCH;
+use crate::layout::shunt::{ENGINE_HOME, ENGINE_WEST, MARKS, WAGON_HALF, ZONE_E, ZONE_W};
+use crate::shunt::{self, Road, Yard};
 use crate::stores::BIN_REACH;
 use crate::worker::{Hands, Worker};
 
@@ -67,7 +70,7 @@ pub fn berths(hand: &Hand) -> Berths {
 pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, at: Berths) -> Input {
     let east_open = world.port.east_open();
     let mounted =
-        matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } | Hands::Launch);
+        matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } | Hands::Launch | Hands::Shunter);
     if !east_open || (mounted && !worker.east) || (!mounted && at == Berths::West) {
         return work(world, worker, prev_a, jobs, home, false).unwrap_or_else(|| walk_to(worker.pos, home));
     }
@@ -119,6 +122,7 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
         Hands::Stacker => return Some(stacker_work(world, prev_a, jobs.len() > 1)),
         Hands::Barge => return Some(barge_work(world, prev_a, jobs.len() > 1)),
         Hands::Launch => return Some(launch_work(world, prev_a, jobs.len() > 1)),
+        Hands::Shunter => return Some(shunter_work(world, prev_a, jobs.len() > 1)),
         Hands::Extinguisher => return fire_carry(world, worker, prev_a, berth_only),
         Hands::Car { car } => return Some(car_work(world, worker, car, prev_a)),
         _ => {}
@@ -143,6 +147,9 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
             return Some(input);
         }
         if let Some(input) = boatman_work(world, worker, &others, jobs, press) {
+            return Some(input);
+        }
+        if let Some(input) = shunter_walk(world, worker, &others, jobs, press) {
             return Some(input);
         }
     }
@@ -458,7 +465,7 @@ fn pier_work(
             return Some(arrive(worker.pos, BINS[item.index()], BIN_REACH - 3.0, press));
         }
         Hands::Crate { .. } => return Some(arrive(worker.pos, COUNTER, tuning.market.reach - 3.0, press)),
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } | Hands::Launch => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } | Hands::Launch | Hands::Shunter => {}
     }
 
     // A storm called or blowing: double up the lines first (M39).
@@ -1169,6 +1176,206 @@ fn lines_work(
         }
     }
     None
+}
+
+/// The yard has work for its engine (M41): wagons to sort or one on it, a
+/// wagon stopped over the points, a siding's flats to take to the mark, or
+/// the engine to put away for a rake waiting outside.
+fn yard_work(world: &World) -> bool {
+    let y = &world.yard;
+    let lead = y.wagons.iter().any(|w| !w.hooked && w.road == Road::Lead);
+    lead || !y.hooked().is_empty() || stuck(world).is_some() || deliverable(world).is_some() || (!y.engine.home() && !y.waiting.is_empty())
+}
+
+/// A wagon at rest over the points, blocking them.
+fn stuck(world: &World) -> Option<usize> {
+    let y = &world.yard;
+    (0..y.wagons.len()).find(|&k| {
+        let w = &y.wagons[k];
+        !w.hooked && w.v == 0.0 && w.x + WAGON_HALF > ZONE_W && w.x - WAGON_HALF < ZONE_E
+    })
+}
+
+/// A berth whose siding has wagons standing on it and no train: they can
+/// be pushed to the mark as its cut.
+fn deliverable(world: &World) -> Option<usize> {
+    let y = &world.yard;
+    (0..2).find(|&b| {
+        let t = [&world.terminal, &world.east][b];
+        t.rail
+            && t.yard
+            && t.train.is_none()
+            && y.wagons.iter().any(|w| !w.hooked && w.road == Road::siding(b) && w.v == 0.0)
+            && !y.wagons.iter().any(|w| !w.hooked && w.road == Road::siding(b) && w.v > 0.0)
+    })
+}
+
+/// The yard engine, on foot: to its step while the yard has work, and Z.
+fn shunter_walk(
+    world: &World,
+    worker: &Worker,
+    others: &[Other],
+    jobs: &[Job],
+    press: impl Fn(Input) -> Input + Copy,
+) -> Option<Input> {
+    if !world.port.yard() || worker.hands != Hands::Empty || !jobs.contains(&Job::Shunter) {
+        return None;
+    }
+    if on(world, Hands::Shunter) || !yard_work(world) || world.yard.engine.v.abs() > 0.5 {
+        return None;
+    }
+    let step = world.yard.step_at();
+    if nearer(others, worker, Job::Shunter, step) {
+        return None;
+    }
+    Some(arrive(worker.pos, step, world.tuning.shunt.mount_reach - 3.0, press))
+}
+
+/// Where the front wagon is let go from, rolling into the points.
+const LET_GO: f32 = ZONE_W - 10.0;
+
+/// On the yard engine: sort the lead, a wagon at a time; push on any wagon
+/// stopped over the points; take a siding's flats to its mark; then back to
+/// the spur, and off if `leave`.
+fn shunter_work(world: &World, prev_a: bool, leave: bool) -> Input {
+    let y = &world.yard;
+    let t = &world.tuning.shunt;
+    let e = &y.engine;
+    let on = y.hooked();
+    let weight = 1.0 + t.load * on.len() as f32;
+    let (pull, brake) = (t.accel / weight, t.brake / weight);
+    let speed = |want: f32| -> Input {
+        if want > e.v + 0.4 {
+            Input { right: true, ..Input::NONE }
+        } else if want < e.v - 0.4 {
+            Input { left: true, ..Input::NONE }
+        } else {
+            Input::NONE
+        }
+    };
+    let routes = Yard::routes(world.port.east_open());
+    // The lever toward `to`, once it has been let go; stopped first.
+    let lever = |to: Road| -> Input {
+        if e.v.abs() > 0.5 || y.lever {
+            return speed(0.0);
+        }
+        let at = routes.iter().position(|r| *r == y.points).unwrap_or(0);
+        let want = routes.iter().position(|r| *r == to).unwrap_or(0);
+        Input { up: want < at, down: want > at, ..Input::NONE }
+    };
+    let ts = [&world.terminal, &world.east];
+    let front = y.front_face();
+    let line = |road: Road| if road == Road::Lead { y.points } else { road };
+    // A wagon just let go rolls on ahead: hold back.
+    let rolling = y.wagons.iter().any(|w| {
+        !w.hooked && w.v > 0.0 && line(w.road) == line(y.front_road()) && w.x > e.x && w.x - WAGON_HALF - front < 40.0
+    });
+    if rolling && e.v > 0.0 {
+        return speed(0.0);
+    }
+    // Off the lead on a track the points are not set for: set them back to
+    // come off it.
+    let back_to_lead = |e_road: Road| -> Input {
+        if y.points != e_road {
+            return if y.points_taken() { speed(0.0) } else { lever(e_road) };
+        }
+        speed(-20.0)
+    };
+    if let Some(&f) = on.last() {
+        let w = &y.wagons[f];
+        if w.road != Road::Lead {
+            // Through the points: to the mark as a cut, if the lead is done
+            // and the siding's train is away; else let it go there.
+            let lead = y.wagons.iter().any(|v| !v.hooked && v.road == Road::Lead);
+            if let Some(b) = w.road.berth()
+                && !lead
+                && ts[b].train.is_none()
+            {
+                let dist = (MARKS[b] - w.x).max(0.0);
+                return speed(((2.0 * brake * dist).sqrt() * 0.6).clamp(4.0, 20.0));
+            }
+            if w.x - WAGON_HALF > ZONE_E + 2.0 && e.v >= 3.0 {
+                return if prev_a { speed(e.v) } else { Input { a: true, ..speed(e.v) } };
+            }
+            return speed(8.0);
+        }
+        let to = w.home();
+        if y.points != to {
+            if !y.points_taken() {
+                return lever(to);
+            }
+            if stuck(world).is_some() {
+                return speed(8.0);
+            }
+            return if front > ZONE_W { speed(-10.0) } else { speed(0.0) };
+        }
+        // Let go at `LET_GO` fast enough to roll up to the last wagon there.
+        let end = shunt::end_of(to, ts);
+        let tail = y
+            .wagons
+            .iter()
+            .filter(|v| !v.hooked && v.road == to)
+            .map(|v| v.x + v.v * v.v / (2.0 * t.roll))
+            .fold(f32::INFINITY, f32::min);
+        let stop = (tail - WAGON_PITCH).min(end - WAGON_HALF);
+        let roll = (stop - LET_GO - 3.0).max(0.0);
+        let let_go = (2.0 * t.roll * roll).sqrt().clamp(10.5, t.top - 3.0);
+        if w.x >= LET_GO - 0.5 {
+            if e.v >= 0.85 * let_go || w.x + WAGON_HALF > ZONE_W {
+                return if prev_a { speed(e.v) } else { Input { a: true, ..speed(e.v) } };
+            }
+            return speed(-12.0);
+        }
+        let run = let_go * let_go / (2.0 * pull) + 8.0;
+        let need = (let_go * let_go - e.v.max(0.0).powi(2)) / (2.0 * pull);
+        if e.v < -0.5 {
+            return if w.x <= LET_GO - run { speed(0.0) } else { speed(-12.0) };
+        }
+        if need <= LET_GO - w.x || e.x <= ENGINE_WEST + 1.0 {
+            return speed(let_go + 1.0);
+        }
+        return if e.v > 0.5 { speed(0.0) } else { speed(-12.0) };
+    }
+    // Nothing on: couple to the lead's wagons, or one stopped over the
+    // points, then a siding's flats to deliver.
+    let lead_west =
+        y.wagons.iter().filter(|w| !w.hooked && w.road == Road::Lead).map(|w| w.x).fold(f32::INFINITY, f32::min);
+    let target = if lead_west.is_finite() {
+        Some((Road::Lead, lead_west))
+    } else if let Some(k) = stuck(world) {
+        Some((y.wagons[k].road, y.wagons[k].x))
+    } else {
+        deliverable(world).map(|b| {
+            let road = Road::siding(b);
+            let x = y.wagons.iter().filter(|w| w.road == road).map(|w| w.x).fold(f32::INFINITY, f32::min);
+            (road, x)
+        })
+    };
+    if let Some((road, x)) = target {
+        if e.road != Road::Lead && e.road != road {
+            return back_to_lead(e.road);
+        }
+        if road != Road::Lead && y.points != road && e.road == Road::Lead {
+            if y.points_taken() {
+                return if front > ZONE_W { speed(-10.0) } else { speed(0.0) };
+            }
+            return lever(road);
+        }
+        let gap = x - WAGON_HALF - front;
+        return speed(if gap > 30.0 { 20.0 } else { 6.0 });
+    }
+    // Home to the spur.
+    if e.road != Road::Lead {
+        return back_to_lead(e.road);
+    }
+    let dist = e.x - ENGINE_HOME;
+    if dist > 1.5 {
+        return speed(-((2.0 * brake * dist).sqrt() * 0.6).clamp(3.0, 20.0));
+    }
+    if e.v.abs() > 0.5 {
+        return speed(0.0);
+    }
+    if leave && !prev_a { Input { b: true, ..Input::NONE } } else { Input::NONE }
 }
 
 /// Another worker on the pier, and the jobs they do.

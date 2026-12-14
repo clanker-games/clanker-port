@@ -16,6 +16,7 @@ use crate::quay::{self, Coaster};
 use crate::mastery::TOP;
 use crate::mooring::{self, in_band, meter};
 use crate::scene::pal;
+use crate::shunt::{Kind, Road};
 use crate::stores::{BIN_REACH, Item};
 use crate::weather::Weather;
 use crate::worker::Hands;
@@ -51,6 +52,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     d.camera(vec2(world.camera_x(), world.camera_y()));
     gauges(world, d);
     quay_gauges(world, d);
+    shunt_gauge(world, d);
     d.camera(vec2(here.camera_x(), world.camera_y()));
     tractor_gauge(here, d);
     stacker_gauge(here, d);
@@ -219,6 +221,92 @@ fn stacker_gauge(world: &World, d: &mut DrawList) {
     let share = (s.speed() / t.top).clamp(0.0, 1.0);
     let color = if s.speed() <= t.slow { pal::GREEN } else { pal::RED };
     d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
+}
+
+/// The yard engine's speed over it, green while gentle enough to meet
+/// wagons without a rough shunt.
+fn shunt_gauge(world: &World, d: &mut DrawList) {
+    if world.worker.hands != Hands::Shunter {
+        return;
+    }
+    let t = &world.tuning.shunt;
+    let e = &world.yard.engine;
+    let at = e.pos() + vec2(-10.0, -26.0);
+    d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 9);
+    let share = (e.v.abs() / t.top).clamp(0.0, 1.0);
+    let color = if e.v.abs() <= t.rough { pal::GREEN } else { pal::RED };
+    d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
+}
+
+/// What a wagon is, for the hint line.
+fn kind_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Flat => "Flat",
+        Kind::Van => "Van",
+        Kind::Tank => "Tank",
+    }
+}
+
+/// A track, short, for the hint line.
+fn road_name(road: Road) -> &'static str {
+    match road {
+        Road::Lead => "the lead",
+        Road::Box => "box siding",
+        Road::East => "east siding",
+        Road::Hold => "hold track",
+    }
+}
+
+/// The shunting yard (M41): on its engine, what to do with the front
+/// wagon, the points or the cut; on foot by its step, to climb on.
+fn shunt_hint(world: &World) -> Option<String> {
+    if !world.port.yard() {
+        return None;
+    }
+    let w = &world.worker;
+    let y = &world.yard;
+    let t = &world.tuning;
+    let lead = y.wagons.iter().any(|v| !v.hooked && v.road == Road::Lead);
+    let free = |b: usize| [&world.terminal, &world.east][b].train.is_none();
+    if w.hands == Hands::Empty {
+        let work = lead || y.wagons.iter().any(|v| v.road.berth().is_some_and(free));
+        if work && w.near(y.step_at(), t.shunt.mount_reach + 4.0) {
+            return Some("Z: climb on the yard engine.".to_string());
+        }
+        if lead && w.pos.y > crate::layout::gate::ROAD_Y {
+            return Some("A rake waits on the yard's lead.".to_string());
+        }
+        return None;
+    }
+    if w.hands != Hands::Shunter {
+        return None;
+    }
+    let hint = if let Some(f) = y.front() {
+        let v = &y.wagons[f];
+        if v.road != Road::Lead {
+            match v.road.berth() {
+                Some(b) if !lead && free(b) => "Push them to the mark, gently.".to_string(),
+                _ => "Z: let it go clear of the points.".to_string(),
+            }
+        } else if y.points != v.home() {
+            if y.points_taken() {
+                "Back off the points to throw them.".to_string()
+            } else {
+                format!("{} for {}. Up/down: points.", kind_name(v.kind), road_name(v.home()))
+            }
+        } else {
+            format!("Push on, Z to let the {} roll.", kind_name(v.kind).to_lowercase())
+        }
+    } else if lead {
+        "Drive on to couple to the rake.".to_string()
+    } else if y.wagons.iter().any(|v| v.road.berth().is_some_and(free)) {
+        "Couple the flats; push to the mark.".to_string()
+    } else if !y.engine.home() {
+        if y.waiting.is_empty() { "All sorted. Back to the spur." } else { "A rake waits. Back to the spur." }.to_string()
+    } else {
+        "Nothing to shunt. X: climb off.".to_string()
+    };
+    Some(hint)
 }
 
 /// What to do next on the reach stacker.
@@ -948,6 +1036,9 @@ pub fn hint(world: &World) -> String {
     if let Stage::Summary { .. } = world.day.stage {
         return "Z: next day. Enter: the port board.".to_string();
     }
+    if let Some(hint) = shunt_hint(world) {
+        return hint;
+    }
     if let Some(hint) = barge_hint(world) {
         return hint;
     }
@@ -1029,7 +1120,7 @@ pub fn hint(world: &World) -> String {
             }
             return format!("Take the {name} to the crew.");
         }
-        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } | Hands::Crate { .. } | Hands::Launch => {}
+        Hands::Empty | Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Extinguisher | Hands::Car { .. } | Hands::Crate { .. } | Hands::Launch | Hands::Shunter => {}
     }
     let gale = world.gale();
     if gale.near() && boat.moored() {

@@ -1026,6 +1026,83 @@ def loco():
     return c
 
 
+def tank_engine():
+    """The shunting yard's steam tank engine, facing right: 28 by 18, its
+    point 14, 17 on the rail under its middle. The cab at the back, green
+    side tanks, the smokebox and chimney at the front."""
+    c = Canvas(28, 18)
+    # Three coupled wheels and their rod.
+    for cx in (7, 13, 19):
+        c.ellipse(cx + 0.5, 14.5, 2.8, 2.8, "k")
+        c.ellipse(cx + 0.5, 14.5, 1.6, 1.6, "M")
+        c.px(cx, 14, "N")
+    c.hline(7, 20, 13, "N")
+    # The frame and its red buffer beams.
+    box(c, 1, 10, 26, 2, "M", "m", "k")
+    c.rect(0, 10, 2, 2, "r")
+    c.rect(26, 10, 2, 2, "r")
+    c.px(0, 10, "j")
+    c.px(27, 10, "j")
+    # The boiler, the side tank over it, the smokebox at the front.
+    box(c, 10, 3, 13, 4, "M", "m", "k")
+    box(c, 9, 5, 13, 5, "L", "n", "l")
+    c.hline(10, 20, 7, "j")
+    box(c, 22, 3, 3, 7, "M", "m", "k")
+    # The chimney, and the brass dome.
+    box(c, 22, 0, 2, 3, "M", "m", "k")
+    c.rect(15, 1, 3, 2, "J")
+    c.px(15, 1, "j")
+    # The cab: its roof, its window.
+    box(c, 2, 1, 7, 9, "L", "n", "l")
+    c.hline(1, 9, 0, "M")
+    c.rect(4, 3, 3, 3, "K")
+    c.px(6, 3, "w")
+    return c
+
+
+def van():
+    """A closed van, bound elsewhere: 26 by 15, its point 13, 14 on the rail
+    under its middle."""
+    c = Canvas(26, 15)
+    for cx in (3, 7, 18, 22):
+        c.ellipse(cx + 0.5, 12.5, 1.9, 1.9, "k")
+        c.px(cx, 12, "m")
+    box(c, 1, 8, 24, 3, "m", "N", "M")
+    c.rect(0, 9, 1, 1, "M")
+    c.rect(25, 9, 1, 1, "M")
+    # Its planked body, a sliding door, a curved roof.
+    box(c, 2, 1, 22, 7, "p", "q", "P")
+    for x in range(4, 23, 3):
+        c.vline(x, 2, 6, "P")
+    box(c, 10, 2, 6, 6, "P", "p", "k")
+    c.hline(11, 14, 4, "M")
+    c.hline(2, 23, 0, "g")
+    c.hline(3, 22, 0, "h")
+    return c
+
+
+def tank_wagon():
+    """A tank wagon, bound elsewhere: 26 by 15, its point 13, 14 on the rail
+    under its middle."""
+    c = Canvas(26, 15)
+    for cx in (3, 7, 18, 22):
+        c.ellipse(cx + 0.5, 12.5, 1.9, 1.9, "k")
+        c.px(cx, 12, "m")
+    box(c, 1, 8, 24, 3, "m", "N", "M")
+    c.rect(0, 9, 1, 1, "M")
+    c.rect(25, 9, 1, 1, "M")
+    # The black barrel on its cradles, a lit band, the filler dome.
+    c.ellipse(12.5, 5.0, 11.5, 3.6, "k")
+    c.hline(3, 22, 3, "M")
+    c.hline(5, 20, 2, "m")
+    c.rect(11, 0, 3, 2, "M")
+    c.px(11, 0, "m")
+    c.rect(6, 7, 2, 1, "M")
+    c.rect(18, 7, 2, 1, "M")
+    c.hline(4, 21, 5, "j")
+    return c
+
+
 def wagon():
     """A flat wagon for one box, from the side: 26 by 9, its point 13, 8 on
     the rail under its middle. The deck's top is 6 above the rail."""
@@ -1338,6 +1415,9 @@ def build():
     add("gate_booth", gate_booth(), origin=(7, 15), outline="k", comment="The gate house by the road.")
     add("loco", loco(), origin=(15, 15), outline="k", comment="The freight train's engine, facing right.")
     add("wagon", wagon(), origin=(13, 8), outline="k", comment="A flat wagon for one box.")
+    add("tank_engine", tank_engine(), origin=(14, 17), outline="k", comment="The shunting yard's steam tank engine, facing right.")
+    add("van", van(), origin=(13, 14), outline="k", comment="A closed van, bound elsewhere.")
+    add("tank_wagon", tank_wagon(), origin=(13, 14), outline="k", comment="A tank wagon, bound elsewhere.")
     add("feeder", ship("feeder"), origin=(110, 13), outline="k", rotsprite=64, comment="Box ships from above, bow to the right.")
     add("panamax", ship("panamax"), origin=(140, 14), outline="k", rotsprite=64)
     add("neo", ship("neo"), origin=(150, 16), outline="k", rotsprite=64)

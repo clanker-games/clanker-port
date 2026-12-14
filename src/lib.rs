@@ -49,6 +49,8 @@ pub mod terminal;
 pub mod terminal_scene;
 pub mod contracts;
 pub mod storm;
+pub mod shunt;
+pub mod shunt_scene;
 pub mod weather;
 pub mod worker;
 
@@ -200,6 +202,7 @@ pub struct MasteryTuning {
     pub ferry: [u32; 3],
     pub fish: [u32; 3],
     pub launch: [u32; 3],
+    pub shunter: [u32; 3],
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -247,6 +250,8 @@ pub struct BuildTuning {
     pub market_days: u32,
     pub moorings_cost: i64,
     pub moorings_days: u32,
+    pub shunt_cost: i64,
+    pub shunt_days: u32,
 }
 
 /// Once the east berth is built: how many ships come.
@@ -483,6 +488,45 @@ pub struct LaunchTuning {
     pub reach: f32,
     pub mount_reach: f32,
     pub home_reach: f32,
+}
+
+/// The shunting yard (M41).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShuntTuning {
+    /// The engine's pull and brake, pixels a second a second, alone; each
+    /// wagon on it takes `load` of that away again.
+    pub accel: f32,
+    pub brake: f32,
+    pub load: f32,
+    /// How fast it slows with nothing pressed, and its top speed.
+    pub coast: f32,
+    pub top: f32,
+    /// How fast a wagon let go slows, rolling by itself.
+    pub roll: f32,
+    /// Faster than this, wagons meeting is a rough shunt, at `rough_cost`.
+    pub rough: f32,
+    pub rough_cost: i64,
+    /// Paid each wagon sent to its right track.
+    pub fee: i64,
+    /// Through wagons a rake brings, at least and at most, and the flats
+    /// over a train's own wagons.
+    pub through_min: u32,
+    pub through_max: u32,
+    pub spare: u32,
+    /// The goods train's speed bringing a rake in.
+    pub goods_speed: f32,
+    /// Seconds from a berth's cut leaving to its next rake being due.
+    pub gap: f32,
+    /// Seconds a cut stands at its siding before its engine takes it.
+    pub dwell: f32,
+    /// Seconds a rake waits untouched before the railway's crew sort it,
+    /// and how long they take.
+    pub crew_after: f32,
+    pub crew_takes: f32,
+    /// How near the mark a cut's first wagon must stop to be set.
+    pub mark_reach: f32,
+    pub mount_reach: f32,
 }
 
 /// The car ferry (M36).
@@ -838,6 +882,7 @@ pub struct Tuning {
     pub ferry: FerryTuning,
     pub market: MarketTuning,
     pub launch: LaunchTuning,
+    pub shunt: ShuntTuning,
     pub dusk: DuskTuning,
     pub reputation: ReputationTuning,
 }
@@ -1029,6 +1074,25 @@ pub enum Event {
     WrongWay { container: u32 },
     /// A train left, paid for the boxes it carries.
     TrainLeft { train: u32, boxes: u32, paid: i64 },
+    /// The shunting yard (M41): a goods train whistling in with a rake for
+    /// a berth, the rake left on the lead, and the railway's crew taking one
+    /// nobody touched.
+    RakeComing { berth: u8 },
+    RakeDropped { berth: u8, wagons: u32 },
+    CrewSorting { berth: u8 },
+    /// A cut set at a berth's mark as its train, by the engine or the crew.
+    CutSet { berth: u8, wagons: u32, crew: bool },
+    PointsThrown { road: shunt::Road },
+    /// A wagon let go off the engine, coupled to it, buffering up gently
+    /// to others, or meeting them too fast.
+    WagonLet { wagon: u32 },
+    Coupled { wagon: u32 },
+    Buffered { wagon: u32 },
+    RoughShunt { wagon: u32, cost: i64 },
+    /// A wagon come to rest on a track: its right one, paid, or not.
+    WagonSorted { wagon: u32, right: bool, pay: i64 },
+    /// The yard engine's beat as it works.
+    Chuff,
     /// The forklift set a pallet inside the warehouse's door.
     PalletStored { pallet: u32 },
     /// The warehouse is full: the pallet stays on the forks.
@@ -1113,6 +1177,9 @@ pub struct World {
     /// The yachts and the launch (M40).
     #[serde(default)]
     pub moorings: launch::Moorings,
+    /// The shunting yard (M41).
+    #[serde(default)]
+    pub yard: shunt::Yard,
     /// The input of the last step, for `newly_pressed`.
     pub prev_input: Input,
 }
@@ -1143,6 +1210,7 @@ impl World {
             barge: bunker::Barge::default(),
             ferries: ferry::Ferries::default(),
             moorings: launch::Moorings::default(),
+            yard: shunt::Yard::default(),
             prev_input: Input::NONE,
             tuning,
         }
@@ -1249,6 +1317,15 @@ impl World {
         match self.worker.hands {
             Hands::Crane => vec2(t.crane.x + dx, t.crane.trolley),
             Hands::Pilot => deep::underway(t).map_or(self.worker.pos, |ship| ship.pos + vec2(dx, 0.0)),
+            // On the yard engine, the view looks ahead to the string's front
+            // and the points.
+            Hands::Shunter => match self.yard.front() {
+                Some(k) => {
+                    let (e, f) = (self.yard.engine.x, self.yard.wagons[k].x);
+                    vec2(((e + f) / 2.0).max(f - 120.0), self.worker.pos.y)
+                }
+                None => self.worker.pos,
+            },
             // On a tug, a stacker or a tractor you move with it.
             _ => self.worker.pos,
         }
@@ -1260,18 +1337,27 @@ impl World {
         let (t, _) = self.berth_of(&self.worker);
         let y = match self.worker.hands {
             Hands::Crane | Hands::Pilot | Hands::Tug | Hands::Barge | Hands::Launch => return 0.0,
+            // On the yard engine, the whole yard down to the holding track.
+            Hands::Shunter => return (self.bottom() - layout::SCREEN_H).max(0.0),
             Hands::Stacker => t.stacker.pos.y,
             Hands::Tractor => t.tractor.pos.y,
             _ => self.worker.pos.y,
         };
-        let bottom = if self.port.rail() {
+        (y - 130.0).clamp(0.0, self.bottom() - layout::SCREEN_H)
+    }
+
+    /// How far down the port runs: to the road and bays with the gate, the
+    /// sidings with the railhead, and the yard's holding track with the yard.
+    pub fn bottom(&self) -> f32 {
+        if self.port.yard() {
+            layout::shunt::YARD_BOTTOM
+        } else if self.port.rail() {
             layout::gate::RAIL_BOTTOM
         } else if self.port.gate() {
             layout::gate::LAND_BOTTOM
         } else {
             layout::LAND_H
-        };
-        (y - 130.0).clamp(0.0, bottom - layout::SCREEN_H)
+        }
     }
 
     /// The berth whose crane, tractor, ship or tug `worker` is on, and how
@@ -1516,6 +1602,11 @@ impl World {
                 events,
             );
         }
+        if self.port.yard() || !self.yard.idle() {
+            let ts = [&mut self.terminal, &mut self.east];
+            let (day, clock) = (self.day.number, self.day.clock);
+            shunt::step(&mut self.yard, ts, day, clock, closing, &mut self.ids, &self.tuning, events);
+        }
         boat::step(
             &mut self.boats,
             &mut self.ledger,
@@ -1563,6 +1654,19 @@ impl World {
         for worker in std::iter::once(&mut self.worker).chain(self.hires.iter_mut().map(|h| &mut h.worker)) {
             if !matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Tug | Hands::Pilot | Hands::Stacker) {
                 worker.east = false;
+            }
+        }
+        if self.port.yard() || !self.yard.idle() {
+            let driven = self.workers().iter().any(|w| w.hands == Hands::Shunter);
+            let ts = [&mut self.terminal, &mut self.east];
+            let (ledger, mastery, stats) = (&mut self.ledger, &mut self.mastery, &mut self.day.stats);
+            shunt::roll(&mut self.yard, ts, driven, self.day.clock, &mut self.ids, ledger, mastery, stats, &self.tuning, events);
+            // Whoever drives the engine rides on it.
+            let at = self.yard.engine.pos();
+            for worker in std::iter::once(&mut self.worker).chain(self.hires.iter_mut().map(|h| &mut h.worker)) {
+                if worker.hands == Hands::Shunter {
+                    worker.pos = at;
+                }
             }
         }
         if let Some(i) = berth {
@@ -1613,6 +1717,7 @@ impl World {
         let east_open = self.port.east_open();
         let barge_taken = self.workers().iter().any(|w| w.hands == Hands::Barge);
         let launch_taken = self.workers().iter().any(|w| w.hands == Hands::Launch);
+        let shunter_taken = self.workers().iter().any(|w| w.hands == Hands::Shunter);
         let width = self.width();
         let walk = self.walk();
         let gale = self.gale();
@@ -1633,6 +1738,10 @@ impl World {
                 &self.tuning,
                 events,
             );
+            return;
+        }
+        if worker.hands == Hands::Shunter {
+            shunt::drive(worker, &mut self.yard, east_open, input, newly, walk, events);
             return;
         }
         if worker.hands == Hands::Launch {
@@ -1767,6 +1876,9 @@ impl World {
         }
         if !used && self.port.moorings() {
             used = launch::board(worker, &self.moorings, launch_taken, newly.a, &self.tuning, events);
+        }
+        if !used && self.port.yard() {
+            used = shunt::mount(worker, &self.yard, shunter_taken, newly.a, &self.tuning, events);
         }
         if !used && !self.ferries.cars.is_empty() {
             used = ferry::board(worker, &mut self.ferries, newly.a, &self.tuning, events);
@@ -1945,7 +2057,7 @@ impl World {
                 Hands::Nozzle => events.push(Event::NozzleHung),
                 Hands::Item { item } => events.push(Event::ItemReturned { item }),
                 Hands::Crate { .. } => events.push(Event::CrateBack { boat: 0 }),
-                Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } | Hands::Launch => {
+                Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } | Hands::Launch | Hands::Shunter => {
                     events.push(Event::Dismounted)
                 }
                 _ => {}
@@ -1957,6 +2069,7 @@ impl World {
                 Hands::Tug => worker.pos = layout::deep::TUG_STAIR + vec2(dx, 0.0),
                 Hands::Barge => worker.pos = bunker::STAIR,
                 Hands::Launch => worker.pos = layout::launch::STAIR,
+                Hands::Shunter => worker.pos = layout::shunt::STEP,
                 _ => {}
             }
             worker.hands = Hands::Empty;
@@ -1968,6 +2081,9 @@ impl World {
         // ferry's crew; parked ones are fetched overnight.
         self.ferries = ferry::Ferries::default();
         self.moorings = launch::Moorings::default();
+        // The yard's wagons go on with the night's goods trains, and its
+        // engine is put away.
+        self.yard = shunt::Yard::default();
         // The barge is brought home and filled overnight.
         self.barge = bunker::Barge::default();
         self.east.boxes.retain(|b| matches!(b.spot, terminal::Spot::Yard { .. }));
@@ -2289,6 +2405,15 @@ impl World {
                 Event::BoxBurnt { cost, .. } => Some(format!("A box burnt out. -${cost}")),
                 Event::DockTruckLeft { pallets: 1.., paid, .. } => Some(format!("Pallets off to town. +${paid}")),
                 Event::TrainLeft { boxes, paid, .. } => Some(format!("The train left with {boxes}. +${paid}")),
+                Event::RakeComing { berth } => Some(format!("A rake for the {} siding.", if *berth == 0 { "box" } else { "east" })),
+                Event::CrewSorting { .. } => Some("The railway's crew take the rake.".to_string()),
+                Event::CutSet { berth, wagons, crew } => {
+                    let by = if *crew { "Crew's cut" } else { "Cut set" };
+                    Some(format!("{by}: {wagons} for the {} berth.", if *berth == 0 { "box" } else { "east" }))
+                }
+                Event::RoughShunt { cost, .. } => Some(format!("Rough shunt! -${cost}")),
+                Event::WagonSorted { right: true, pay, .. } => Some(format!("Wagon sorted. +${pay}")),
+                Event::WagonSorted { right: false, .. } => Some("Wrong track for that wagon!".to_string()),
                 Event::PanamaxArriving { ship } => {
                     let class = self.terminal.feeders.iter().find(|f| f.id == *ship).map(|f| f.class.name());
                     Some(format!("A {} waits for its pilot.", class.unwrap_or("Panamax")))
@@ -2390,7 +2515,8 @@ impl Game for World {
         let walk = self.walk();
         let workers = self.workers();
         for (k, w) in workers.iter().enumerate() {
-            if w.hands == Hands::Pilot {
+            // The pilot is on a ship's bridge, the shunter on the yard's rails.
+            if matches!(w.hands, Hands::Pilot | Hands::Shunter) {
                 continue;
             }
             let walk = if w.hands == Hands::Tug {
@@ -2410,6 +2536,18 @@ impl Game for World {
                 || w.pos.y > walk.bottom() + 0.01
             {
                 return Err(format!("worker {k} is off the quay at {:.1},{:.1}", w.pos.x, w.pos.y));
+            }
+        }
+        let shunters = workers.iter().filter(|w| w.hands == Hands::Shunter).count();
+        if shunters > 1 {
+            return Err(format!("{shunters} workers drive the one yard engine"));
+        }
+        // No two wagons on a track stand closer than buffer to buffer.
+        for a in &self.yard.wagons {
+            for b in &self.yard.wagons {
+                if a.id < b.id && a.road == b.road && (a.x - b.x).abs() < 2.0 * layout::shunt::WAGON_HALF - 0.5 {
+                    return Err(format!("wagons {} and {} overlap on {:?}", a.id, b.id, a.road));
+                }
             }
         }
         let nozzles = workers.iter().filter(|w| w.hands == Hands::Nozzle).count();

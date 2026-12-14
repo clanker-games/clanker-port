@@ -91,6 +91,11 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 - `ferry`: the ferry at the ramp, a car waiting at its foot; Z, drive to a bay, Z.
 - `ferry_crew`: a whole day at the pier and quay with the ramp built and a hired car driver.
 
+### The shunting yard (M41)
+
+- `shunt`: a rake just left on the yard's lead, you on the engine behind it, the points set for the box siding. Drive right to couple; up and down set the points for the front wagon (the hint names it); push on and Z lets it roll. Gently: over 20 px/s is a rough shunt. Then couple to the flats on the siding and push them to the yellow mark.
+- `shunt_crew`: a whole day with both berths, the railhead and the yard, a hand at every job, the shunter included.
+
 ### Yacht moorings and the launch (M40)
 
 - `moorings`: a yacht on its buoy with its owner waiting, you in the launch at the stair; drive up beside the yacht's stern, stop, Z, then back to the stair, Z.
@@ -114,7 +119,7 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 ### Whole days run by a crew
 
 - `port_crew`, `berth_crew`, `deep_crew`, `east_crew`, `gate_crew`,
-  `rail_crew`, `warehouse_crew`, `ulcv_crew`, `bunker_crew`, `fitter_crew`, `clerk_crew`: a hand at every job; watch,
+  `rail_crew`, `warehouse_crew`, `ulcv_crew`, `bunker_crew`, `fitter_crew`, `clerk_crew`, `shunt_crew`: a hand at every job; watch,
   or step in.
 
 Every name is in `NAMES` in `src/scenarios.rs`, with a line above each

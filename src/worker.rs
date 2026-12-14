@@ -41,6 +41,8 @@ pub enum Hands {
     Crate { since: u32 },
     /// At the launch's helm (M40).
     Launch,
+    /// On the shunting yard's engine (M41).
+    Shunter,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -77,7 +79,7 @@ pub fn step(worker: &mut Worker, boat: Option<&Boat>, input: &Input, walk: Rect,
         _ => false,
     };
     let way = vec2(input.axis_x(), input.axis_y());
-    if matches!(worker.hands, Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } | Hands::Launch) {
+    if matches!(worker.hands, Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } | Hands::Launch | Hands::Shunter) {
         return;
     }
     if busy || (way.x == 0.0 && way.y == 0.0) {

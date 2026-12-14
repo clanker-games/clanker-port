@@ -77,6 +77,14 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::DockTruckArriving { .. } => "truck_horn",
         Event::DockTruckLeft { pallets: 1.., .. } => "coin",
         Event::WagonLoaded { .. } => "box_down",
+        Event::RakeComing { .. } | Event::CutSet { .. } => "whistle",
+        Event::Chuff => "chuff",
+        Event::Coupled { .. } | Event::Buffered { .. } => "buffers",
+        Event::RoughShunt { .. } => "buffers_hard",
+        Event::PointsThrown { .. } => "points",
+        Event::WagonLet { .. } => "clank",
+        Event::WagonSorted { right: true, .. } => "coin",
+        Event::WagonSorted { right: false, .. } => "wrong",
         _ => return None,
     })
 }

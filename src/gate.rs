@@ -102,6 +102,9 @@ pub enum TrainPhase {
     Coming,
     /// Standing at the siding for its boxes.
     Standing,
+    /// A yard's cut, its time up: the mainline engine backing on from the
+    /// east to take it (M41).
+    Fetching,
     /// Running out east.
     Leaving,
 }
@@ -116,6 +119,16 @@ pub struct Train {
     pub since: u32,
     /// What each wagon carries, the first behind the engine first.
     pub wagons: Vec<Option<Boxed>>,
+    /// What each wagon is, when the yard made it up (M41): only flats
+    /// carry boxes. Empty for a train that ran in, all flats.
+    #[serde(default)]
+    pub kinds: Vec<crate::shunt::Kind>,
+    /// Set at the mark by the yard, its engine not yet on: it comes from
+    /// etch px east once the cut's time is up.
+    #[serde(default)]
+    pub cut: bool,
+    #[serde(default)]
+    pub fetch: f32,
 }
 
 impl Train {
@@ -127,7 +140,27 @@ impl Train {
     /// The empty wagons, while it stands.
     pub fn room(&self) -> impl Iterator<Item = usize> + '_ {
         let standing = self.phase == TrainPhase::Standing;
-        (0..self.wagons.len()).filter(move |&k| standing && self.wagons[k].is_none())
+        (0..self.wagons.len()).filter(move |&k| standing && self.wagons[k].is_none() && self.flat(k))
+    }
+
+    /// Whether wagon k is a flat, to carry a box.
+    pub fn flat(&self, k: usize) -> bool {
+        self.kinds.get(k).is_none_or(|kind| *kind == crate::shunt::Kind::Flat)
+    }
+
+    /// Every flat loaded.
+    pub fn full(&self) -> bool {
+        (0..self.wagons.len()).all(|k| self.wagons[k].is_some() || !self.flat(k))
+    }
+
+    /// Where its engine's front is, if it has one in sight: none on a cut
+    /// till its engine backs on.
+    pub fn engine_x(&self) -> Option<f32> {
+        match self.phase {
+            _ if !self.cut => Some(self.x),
+            TrainPhase::Fetching | TrainPhase::Leaving => Some(self.x + self.fetch),
+            _ => None,
+        }
     }
 }
 
@@ -266,7 +299,9 @@ fn rail(
         let at = r.first_at + r.east_later * terminal.track as f32;
         terminal.next_train = seconds(tuning.day.seconds * at).max(1);
     }
-    if terminal.train.is_none() && !overtime && clock >= terminal.next_train {
+    // With the yard open, rakes come to the yard at these times instead
+    // and its cuts are the trains (shunt).
+    if terminal.train.is_none() && !terminal.yard && !overtime && clock >= terminal.next_train {
         let id = ids.next_id();
         terminal.train = Some(Train {
             id,
@@ -274,6 +309,9 @@ fn rail(
             phase: TrainPhase::Coming,
             since: clock,
             wagons: vec![None; if terminal.long_trains { tuning.upgrade.long_wagons } else { WAGONS }],
+            kinds: Vec::new(),
+            cut: false,
+            fetch: 0.0,
         });
         events.push(Event::TrainArriving { train: id });
     }
@@ -293,9 +331,11 @@ fn rail(
             }
         }
         TrainPhase::Standing => {
-            let full = train.wagons.iter().all(Option::is_some);
-            if full || clock.saturating_sub(train.since) >= seconds(r.dwell) {
-                train.phase = TrainPhase::Leaving;
+            // A yard's cut stands longer: its engine has to come for it.
+            let dwell = if train.cut { tuning.shunt.dwell } else { r.dwell };
+            if train.full() || clock.saturating_sub(train.since) >= seconds(dwell) {
+                // A cut waits for its engine; a train that ran in goes.
+                train.phase = if train.cut { TrainPhase::Fetching } else { TrainPhase::Leaving };
                 let boxes = train.wagons.iter().flatten().count() as u32;
                 let paid = r.fee * i64::from(boxes)
                     - train.wagons.iter().flatten().filter(|b| b.damaged).count() as i64 * tuning.crane.damage_cost / 2;
@@ -305,12 +345,20 @@ fn rail(
                 events.push(Event::TrainLeft { train: train.id, boxes, paid });
             }
         }
+        TrainPhase::Fetching => {
+            train.fetch = (train.fetch - step).max(0.0);
+            if train.fetch <= 0.0 {
+                train.phase = TrainPhase::Leaving;
+            }
+        }
         TrainPhase::Leaving => {
             train.x += step;
             let longer = train.wagons.len().saturating_sub(WAGONS) as f32 * WAGON_PITCH;
             if train.x > TRAIN_STOP + 500.0 + longer {
                 terminal.train = None;
-                terminal.next_train = clock + seconds(r.gap);
+                // With the yard, the next rake is made up sooner (M41).
+                let gap = if terminal.yard { tuning.shunt.gap } else { r.gap };
+                terminal.next_train = clock + seconds(gap);
             }
         }
     }

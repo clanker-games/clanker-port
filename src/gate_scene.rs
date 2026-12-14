@@ -7,7 +7,7 @@ use engine::prelude::*;
 use crate::World;
 use crate::gate::{Phase, Train};
 use crate::layout::QUAY_BOTTOM;
-use crate::layout::gate::{BAY_Y, BAYS, GATE_X, LAND_BOTTOM, RAIL_BOTTOM, ROAD_Y, TRACKS};
+use crate::layout::gate::{BAY_Y, BAYS, GATE_X, LAND_BOTTOM, ROAD_Y, TRACKS};
 use crate::scene::{self, pal};
 use crate::terminal_scene::{Look, container};
 
@@ -15,7 +15,7 @@ use crate::terminal_scene::{Look, container};
 /// yards, and the road along the bottom.
 pub fn land(world: &World, d: &mut DrawList) {
     let w = world.width();
-    let bottom = if world.port.rail() { RAIL_BOTTOM } else { LAND_BOTTOM };
+    let bottom = world.bottom();
     // On from the yard's paving, its rows 16 apart from the quay's edge.
     let top = QUAY_BOTTOM + 16.0 * ((crate::layout::LAND_H - QUAY_BOTTOM) / 16.0).ceil();
     scene::paving_to(0.0, w, top, LAND_BOTTOM, d);
@@ -48,15 +48,17 @@ fn sidings(world: &World, d: &mut DrawList) {
     let w = world.width();
     let tracks = if world.port.east_open() { 2 } else { 1 };
     for (k, &y) in TRACKS.iter().take(tracks).enumerate() {
-        let bed = Rect::new(0.0, y - 5.0, w, 8.0);
+        // With the yard, the east siding starts at its points (M41).
+        let x0 = if k == 1 && world.port.yard() { crate::layout::shunt::EAST_FROM } else { 0.0 };
+        let bed = Rect::new(x0, y - 5.0, w - x0, 8.0);
         d.noise(bed, &[pal::YARD_DARK, pal::YARD, pal::IRON], 3, 57 + k as u32).tag("track", k as u32);
-        let mut x = 1.0;
+        let mut x = x0 + 1.0;
         while x < w {
             d.line(vec2(x, y - 3.0), vec2(x, y + 1.0), pal::PLANK_DARK);
             x += 5.0;
         }
-        d.line(vec2(0.0, y - 3.0), vec2(w, y - 3.0), pal::IRON_LIT).tag("siding", k as u32);
-        d.line(vec2(0.0, y), vec2(w, y), pal::HULL_DARK).tag("siding", k as u32);
+        d.line(vec2(x0, y - 3.0), vec2(w, y - 3.0), pal::IRON_LIT).tag("siding", k as u32);
+        d.line(vec2(x0, y), vec2(w, y), pal::HULL_DARK).tag("siding", k as u32);
     }
 }
 
@@ -70,10 +72,14 @@ pub fn trains(world: &World, d: &mut DrawList) {
 /// A train: its engine and wagons, and the boxes it carries.
 fn train(train: &Train, track: usize, d: &mut DrawList) {
     let y = TRACKS[track.min(1)] - 1.0;
-    d.sprite("loco", vec2(train.x - 15.0, y)).tag("train", train.id);
+    // A yard's cut has no engine till the mainline's backs on.
+    if let Some(x) = train.engine_x() {
+        d.sprite("loco", vec2(x - 15.0, y)).tag("train", train.id);
+    }
     for (k, wagon) in train.wagons.iter().enumerate() {
         let at = train.wagon_at(k, track);
-        d.sprite("wagon", vec2(at.x, y)).tag("wagon", k as u32);
+        let kind = train.kinds.get(k).copied().unwrap_or_default();
+        crate::shunt_scene::wagon(kind, vec2(at.x, y + 1.0), k as u32, d);
         if let Some(b) = wagon {
             container(vec2(at.x, y - 10.0), Look::of(b), b.id, d);
         }
