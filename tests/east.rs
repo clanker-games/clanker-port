@@ -126,6 +126,20 @@ fn ships_still_at_anchor_when_overtime_ends_sail_on_unpaid() {
 }
 
 #[test]
+fn the_east_tug_keeps_its_own_mooring_out_of_the_box_berths_water() {
+    use port::layout::east::{TUG_HOME, TUG_STAIR, TUG_WEST};
+    let world = at("east");
+    assert_eq!(world.east.tug.pos, TUG_HOME);
+    assert_eq!(world.east.tug_stair(), TUG_STAIR);
+    assert_eq!(world.east.tug_water().x, TUG_WEST);
+    // The box berth's tug moors further west, and drives further.
+    assert!(world.terminal.tug_home().x < TUG_HOME.x);
+    assert!(world.terminal.tug_water().x < TUG_WEST);
+    // Its stair is east of the box berth's pilot station.
+    const { assert!(TUG_STAIR.x + port::layout::east::DX > port::layout::deep::PILOT_STATION.x + 14.0) };
+}
+
+#[test]
 fn the_pilot_takes_a_panamax_past_a_ship_at_the_east_berth() {
     let mut world = at("east_passing");
     assert!(!world.terminal.beside.is_empty(), "the east berth's feeder lies beside the way");

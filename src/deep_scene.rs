@@ -4,7 +4,7 @@
 use engine::prelude::*;
 
 use crate::World;
-use crate::layout::deep::{CHANNEL_W, CHANNEL_X0, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TUG_STAIR, TURN};
+use crate::layout::deep::{CHANNEL_W, CHANNEL_X0, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TURN};
 use crate::layout::QUAY_EDGE;
 use crate::scene::{self, pal};
 use crate::terminal::Phase;
@@ -114,7 +114,8 @@ pub fn fixtures(world: &World, d: &mut DrawList) {
     // The tug's stair, cut into the quay's edge.
     for k in 0..3 {
         let y = QUAY_EDGE + 1.0 + k as f32 * 2.0;
-        d.line(vec2(TUG_STAIR.x - 4.0, y), vec2(TUG_STAIR.x + 4.0, y), pal::IRON_DARK).tag("tug_stair", 0);
+        let x = world.terminal.tug_stair().x;
+        d.line(vec2(x - 4.0, y), vec2(x + 4.0, y), pal::IRON_DARK).tag("tug_stair", 0);
     }
 }
 

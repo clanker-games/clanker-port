@@ -12,6 +12,7 @@ v0.3, dated today, and commits nothing. -->
 ## Gameplay
 
 - A shunting yard to build once the railhead is in: sort each rake from the yard's steam engine, flats to the berth's siding and vans and tanks to the holding track, then push the flats to the mark as the day's train. A Shunter is the 20th hand to hire.
+- The tug moors a little further west, out of the way of a ship that stops short of its mark, and can drive west into the small quay's water to get round a ship's stern.
 
 ## Interface
 

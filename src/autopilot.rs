@@ -20,7 +20,7 @@ use crate::quay;
 use crate::deep;
 use crate::bunker::{self, Bunker};
 use crate::layout::market::{COUNTER, HATCH};
-use crate::layout::deep::{BASIN_TOP, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TUG_HOME, TUG_STAIR, TURN};
+use crate::layout::deep::{BASIN_TOP, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TURN};
 use crate::layout::terminal::{BAY_Y, CRANE_MAX, GROUND, LANE_Y, slot};
 use crate::terminal::{self, Phase as TermPhase};
 use crate::mastery::Job;
@@ -686,10 +686,10 @@ fn deep_work(
         TermPhase::Turning
             if jobs.contains(&Job::Tug)
                 && !taken(Hands::Tug)
-                && t.tug.pos.distance(TUG_HOME) <= tuning.tug.home_reach
-                && !nearer(others, worker, Job::Tug, TUG_STAIR) =>
+                && t.tug.pos.distance(t.tug_home()) <= tuning.tug.home_reach
+                && !nearer(others, worker, Job::Tug, t.tug_stair()) =>
         {
-            Some(arrive(worker.pos, TUG_STAIR, tuning.tug.mount_reach - 3.0, press))
+            Some(arrive(worker.pos, t.tug_stair(), tuning.tug.mount_reach - 3.0, press))
         }
         _ => None,
     }
@@ -759,10 +759,10 @@ fn tug_work(world: &World, prev_a: bool, leave: bool) -> Input {
     let tuning = &world.tuning;
     let tug = &t.tug;
     let Some(ship) = t.feeders.iter().find(|f| f.phase == TermPhase::Turning) else {
-        if tug.pos.distance(TUG_HOME) <= 2.0 && tug.speed() <= 1.0 {
+        if tug.pos.distance(t.tug_home()) <= 2.0 && tug.speed() <= 1.0 {
             return if leave && !prev_a { Input { b: true, ..Input::NONE } } else { Input::NONE };
         }
-        return steer_body(tug.pos, tug.vel, TUG_HOME, 24.0);
+        return steer_body(tug.pos, tug.vel, t.tug_home(), 24.0);
     };
     let water = t.tug_water();
     let h = ship.class.half();

@@ -460,7 +460,7 @@ fn pilot_gauge(world: &World, d: &mut DrawList) {
 
 /// The next thing to do bringing a Panamax in, if anything.
 fn deep_hint(world: &World) -> Option<String> {
-    use crate::layout::deep::{PILOT_STATION, TUG_HOME, TUG_STAIR, TURN};
+    use crate::layout::deep::{PILOT_STATION, TURN};
     let w = &world.worker;
     let t = &world.terminal;
     let tuning = &world.tuning;
@@ -485,10 +485,10 @@ fn deep_hint(world: &World) -> Option<String> {
         }
         Hands::Tug => {
             let Some(ship) = ship.filter(|s| s.phase == FeederPhase::Turning) else {
-                if t.tug.pos.distance(TUG_HOME) <= tuning.tug.home_reach {
+                if t.tug.pos.distance(t.tug_home()) <= tuning.tug.home_reach {
                     return Some("X: climb off at the stair.".to_string());
                 }
-                return Some("Back to the stair, by the crane.".to_string());
+                return Some("Back to the stair, at the west end.".to_string());
             };
             let near = ship.class.berth().y - ship.pos.y < 12.0;
             if near && ship.vel.y > tuning.tug.fender_ok * 0.7 {
@@ -500,8 +500,8 @@ fn deep_hint(world: &World) -> Option<String> {
             Some("Push the ship flat to the fenders.".to_string())
         }
         Hands::Empty => {
-            let home = t.tug.pos.distance(TUG_HOME) <= tuning.tug.home_reach;
-            if home && world.port.panamax() && w.near(TUG_STAIR, tuning.tug.mount_reach) {
+            let home = t.tug.pos.distance(t.tug_home()) <= tuning.tug.home_reach;
+            if home && world.port.panamax() && w.near(t.tug_stair(), tuning.tug.mount_reach) {
                 return Some("Z: take the tug.".to_string());
             }
             let ship = ship?;
@@ -513,7 +513,7 @@ fn deep_hint(world: &World) -> Option<String> {
                     Some(format!("{} waits. To the pilot post.", ship.name))
                 }
                 _ => {
-                    if w.near(TUG_STAIR, tuning.tug.mount_reach) {
+                    if w.near(t.tug_stair(), tuning.tug.mount_reach) {
                         return Some("Z: take the tug.".to_string());
                     }
                     Some(format!("The {} waits for the tug.", ship.class.name()))

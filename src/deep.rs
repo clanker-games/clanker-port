@@ -13,14 +13,14 @@ use crate::day::DayStats;
 use crate::economy::Ledger;
 use crate::layout::deep::{
     BASIN_BOTTOM, BASIN_TOP, BASIN_WEST, BERTH, CHANNEL_X0, NORTH_BANK, PILOT_STATION, SOUTH_BANK, TUG_HOME,
-    TUG_STAIR, TUG_WATER, TURN,
+    TUG_WATER, TURN,
 };
 use crate::mastery::{Job, Mastery};
 use crate::terminal::{Feeder, Phase, Terminal, Water};
 use crate::worker::{Hands, Worker};
 use crate::{Event, Tuning};
 
-/// The harbor tug, moored by its stair at the berth's west end.
+/// The harbor tug, moored by its stair at the basin's west end.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Tug {
     pub pos: Vec2,
@@ -30,11 +30,16 @@ pub struct Tug {
 
 impl Default for Tug {
     fn default() -> Self {
-        Tug { pos: TUG_HOME, vel: Vec2::ZERO, facing_left: false }
+        Tug::at(TUG_HOME)
     }
 }
 
 impl Tug {
+    /// Moored at `home`.
+    pub fn at(home: Vec2) -> Self {
+        Tug { pos: home, vel: Vec2::ZERO, facing_left: false }
+    }
+
     pub fn speed(&self) -> f32 {
         self.vel.length()
     }
@@ -71,8 +76,8 @@ pub fn mount(
         return true;
     }
     if !tug_taken
-        && worker.near(TUG_STAIR, tuning.tug.mount_reach)
-        && terminal.tug.pos.distance(TUG_HOME) <= tuning.tug.home_reach
+        && worker.near(terminal.tug_stair(), tuning.tug.mount_reach)
+        && terminal.tug.pos.distance(terminal.tug_home()) <= tuning.tug.home_reach
     {
         worker.hands = Hands::Tug;
         worker.pos = terminal.tug.pos;
@@ -114,6 +119,7 @@ fn ashore(worker: &mut Worker, at: Vec2, events: &mut Vec<Event>) {
 pub fn tow(skipper: &mut Worker, terminal: &mut Terminal, input: &Input, newly: Input, tuning: &Tuning, events: &mut Vec<Event>) {
     let t = &tuning.tug;
     let water = terminal.tug_water();
+    let (home, stair) = (terminal.tug_home(), terminal.tug_stair());
     let tug = &mut terminal.tug;
     let way = vec2(input.axis_x(), input.axis_y());
     let thrust = if way == Vec2::ZERO { Vec2::ZERO } else { way.normalized() * t.accel };
@@ -144,10 +150,10 @@ pub fn tow(skipper: &mut Worker, terminal: &mut Terminal, input: &Input, newly: 
     skipper.pos = tug.pos;
     skipper.facing_left = tug.facing_left;
     skipper.walked = u32::from(tug.speed() > 1.0);
-    if newly.b && tug.speed() <= 2.0 && tug.pos.distance(TUG_HOME) <= t.home_reach {
-        tug.pos = TUG_HOME;
+    if newly.b && tug.speed() <= 2.0 && tug.pos.distance(home) <= t.home_reach {
+        tug.pos = home;
         tug.vel = Vec2::ZERO;
-        ashore(skipper, TUG_STAIR, events);
+        ashore(skipper, stair, events);
     }
 }
 

@@ -500,6 +500,9 @@ pub struct Terminal {
     /// Today's weather.
     #[serde(default)]
     pub weather: crate::weather::Weather,
+    /// This is the east berth: its tug keeps its own mooring.
+    #[serde(default)]
+    pub east: bool,
     #[serde(default)]
     pub train: Option<crate::gate::Train>,
     /// The clock the next train is due, once set.
@@ -537,6 +540,7 @@ impl Default for Terminal {
             long_trains: false,
             yard: false,
             weather: crate::weather::Weather::Clear,
+            east: false,
         }
     }
 }
@@ -593,7 +597,8 @@ impl Terminal {
             return Terminal::default();
         }
         let rng = Rng::new(u64::from(number) * 5_120_917 + 71);
-        Terminal { rng, reefers: port.reefers(), track: 1, ..Terminal::upgraded(port) }
+        let tug = crate::deep::Tug::at(crate::layout::east::TUG_HOME);
+        Terminal { rng, reefers: port.reefers(), track: 1, east: true, tug, ..Terminal::upgraded(port) }
     }
 
     /// Where the channel starts, from the west: further east past the east
@@ -608,10 +613,22 @@ impl Terminal {
     }
 
     /// The water the tug may drive in: up to the east berth's basin once
-    /// it is open, where the east berth's own tug works.
+    /// it is open, where the east berth's own tug works; the east berth's
+    /// tug keeps out of the box berth's water to its west.
     pub fn tug_water(&self) -> Rect {
         let w = crate::layout::deep::TUG_WATER;
-        if self.outer { Rect::new(w.x, w.y, crate::layout::deep::CHANNEL_X0 - 2.0 - w.x, w.h) } else { w }
+        let x = if self.east { crate::layout::east::TUG_WEST } else { w.x };
+        let right = if self.outer { crate::layout::deep::CHANNEL_X0 - 2.0 } else { w.right() };
+        Rect::new(x, w.y, right - x, w.h)
+    }
+
+    /// Where the tug moors, and the stair down to it.
+    pub fn tug_home(&self) -> Vec2 {
+        if self.east { crate::layout::east::TUG_HOME } else { crate::layout::deep::TUG_HOME }
+    }
+
+    pub fn tug_stair(&self) -> Vec2 {
+        if self.east { crate::layout::east::TUG_STAIR } else { crate::layout::deep::TUG_STAIR }
     }
 
     /// Nothing here and nothing coming: a berth the harbor master can send

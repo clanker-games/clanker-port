@@ -7,7 +7,7 @@ use common::{A, B, at, play, play_until, press};
 use engine::prelude::*;
 use port::autopilot;
 use port::day::{Day, Stage};
-use port::layout::deep::{BERTH, CHANNEL_W, MOUTH, PILOT_STATION, TUG_HOME, TUG_STAIR, TURN};
+use port::layout::deep::{BASIN_WEST, BERTH, CHANNEL_W, MOUTH, PILOT_STATION, TUG_HOME, TUG_STAIR, TURN};
 use port::mastery::Job;
 use port::port::{Build, Project};
 use port::terminal::{self, Class, Feeder, Phase, Terminal};
@@ -342,6 +342,25 @@ fn the_tug_is_taken_and_left_at_its_stair() {
     play_until(&mut world, 900, autopilot::next_input, |w| w.worker.hands == Hands::Empty);
     assert_eq!(world.worker.pos, TUG_STAIR);
     assert_eq!(world.terminal.tug.pos, TUG_HOME);
+}
+
+#[test]
+fn the_tug_rounds_the_stern_of_a_ship_stopped_short() {
+    let mut world = at("turning");
+    assert_eq!(world.worker.hands, Hands::Tug);
+    let r = world.tuning.tug.radius;
+    // Moored west of the basin, no ship can come down on it.
+    assert!(TUG_HOME.x + r < BASIN_WEST);
+    // A ship stopped as far west as the basin lets it, lying straight.
+    let h = ship(&world).class.half();
+    let s = &mut world.terminal.feeders[0];
+    (s.pos, s.heading, s.vel, s.spin) = (vec2(BASIN_WEST + h.x, TURN.y), 0.0, Vec2::ZERO, 0.0);
+    // West into the small quay's water, then up past its stern.
+    play(&mut world, 90, |_| LEFT);
+    assert!(world.terminal.tug.pos.x < BASIN_WEST - 30.0, "{:?}", world.terminal.tug.pos);
+    play(&mut world, 120, |_| UP);
+    let (tug, ship) = (world.terminal.tug.pos, ship(&world));
+    assert!(tug.y < ship.pos.y - h.y, "the tug is north of the hull: {tug:?}, ship {:?}", ship.pos);
 }
 
 #[test]

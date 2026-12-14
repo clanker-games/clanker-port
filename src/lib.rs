@@ -2066,7 +2066,10 @@ impl World {
             let dx = if worker.east { layout::east::DX } else { 0.0 };
             match worker.hands {
                 Hands::Pilot => worker.pos = layout::deep::PILOT_STATION + vec2(dx, 0.0),
-                Hands::Tug => worker.pos = layout::deep::TUG_STAIR + vec2(dx, 0.0),
+                Hands::Tug => {
+                    let berth = if worker.east { &self.east } else { &self.terminal };
+                    worker.pos = berth.tug_stair() + vec2(dx, 0.0);
+                }
                 Hands::Barge => worker.pos = bunker::STAIR,
                 Hands::Launch => worker.pos = layout::launch::STAIR,
                 Hands::Shunter => worker.pos = layout::shunt::STEP,
@@ -2076,7 +2079,7 @@ impl World {
             worker.east = false;
         }
         self.terminal.tug = deep::Tug::default();
-        self.east.tug = deep::Tug::default();
+        self.east.tug = deep::Tug::at(self.east.tug_home());
         // Cars left at the wheel or on the ramp are driven off by the
         // ferry's crew; parked ones are fetched overnight.
         self.ferries = ferry::Ferries::default();

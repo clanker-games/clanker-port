@@ -240,11 +240,14 @@ pub mod deep {
     pub const BERTH: Vec2 = Vec2 { x: 810.0, y: 80.0 };
     /// Where the pilot boards from, on the quay's east end.
     pub const PILOT_STATION: Vec2 = Vec2 { x: 944.0, y: 112.0 };
-    /// The tug's mooring, and the stair down to it.
-    pub const TUG_HOME: Vec2 = Vec2 { x: 652.0, y: 92.0 };
-    pub const TUG_STAIR: Vec2 = Vec2 { x: 652.0, y: 110.0 };
-    /// The water the tug may drive in.
-    pub const TUG_WATER: Rect = Rect::new(646.0, 24.0, 628.0, 70.0);
+    /// The tug's mooring, and the stair down to it: at the small quay's east
+    /// end, west of `BASIN_WEST`, so a ship stopped short of its mark never
+    /// comes down on it.
+    pub const TUG_HOME: Vec2 = Vec2 { x: 630.0, y: 92.0 };
+    pub const TUG_STAIR: Vec2 = Vec2 { x: 630.0, y: 110.0 };
+    /// The water the tug may drive in: west into the small quay's water, room
+    /// to round the stern of a ship stopped short.
+    pub const TUG_WATER: Rect = Rect::new(590.0, 24.0, 684.0, 70.0);
 }
 
 /// The truck gate, once built: a strip of land below the yards, where the
@@ -422,8 +425,13 @@ pub mod east {
     pub const QUAY_X1: f32 = 1280.0;
     /// Where workers may stand.
     pub const WALK: Rect = super::spread(Rect::new(6.0, 106.0, 1268.0, 68.0));
-    /// The water the tug may drive in.
-    pub const TUG_WATER: Rect = Rect::new(646.0, 24.0, 948.0, 70.0);
+    /// The east berth's tug, in its own (the box berth's) coordinates: its
+    /// mooring and stair, and how far west it may drive. West of that lies
+    /// the box berth's water and its pilot station, so it keeps the berth's
+    /// first spots.
+    pub const TUG_HOME: Vec2 = Vec2 { x: 652.0, y: 92.0 };
+    pub const TUG_STAIR: Vec2 = Vec2 { x: 652.0, y: 110.0 };
+    pub const TUG_WEST: f32 = 646.0;
     /// The line a big ship leaving the box berth runs out along, north of a
     /// ship at the east berth, and where it turns for the mouth.
     pub const OUT_Y: f32 = 44.0;
