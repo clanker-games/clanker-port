@@ -255,6 +255,7 @@ spin_drag = 0.8
 wind = 0.4             # pixels a second it sets the ship off the quay
 fender_ok = 5.0        # the speed it may touch the quay at
 hit_cost = 400
+warp = 6.0            # pixels a second its lines warp a ship along the fenders to its berth
 mount_reach = 14.0
 home_reach = 20.0      # the tug must be this near its mooring to get off
 

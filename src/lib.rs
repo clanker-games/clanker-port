@@ -785,6 +785,8 @@ pub struct TugTuning {
     pub wind: f32,
     pub fender_ok: f32,
     pub hit_cost: i64,
+    /// How fast its lines warp a ship along the fenders to its berth.
+    pub warp: f32,
     pub mount_reach: f32,
     pub home_reach: f32,
 }

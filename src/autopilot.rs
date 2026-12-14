@@ -743,7 +743,8 @@ fn pilot_work(world: &World) -> Input {
 }
 
 /// The tug skipper's next move: round the ship's nearer end to its seaward
-/// side, then push at its high end until it lies flat, then amidships,
+/// side, or the far end when the near one lies too close to the tug's water
+/// to pass, then push at its high end until it lies flat, then amidships,
 /// easing off as it nears the fenders. With no ship to push the tug goes
 /// home, and you climb off, `leave`.
 fn tug_work(world: &World, prev_a: bool, leave: bool) -> Input {
@@ -756,27 +757,54 @@ fn tug_work(world: &World, prev_a: bool, leave: bool) -> Input {
         }
         return steer_body(tug.pos, tug.vel, TUG_HOME, 24.0);
     };
+    let water = t.tug_water();
     let h = ship.class.half();
     let r = tuning.tug.radius;
     let (along, across) = ship.axes();
     let off = tug.pos - ship.pos;
     let (s_tug, d_tug) = (off.dot(along), off.dot(across));
-    let seaward = d_tug < -(h.y + r - 1.5);
-    let s = if ship.heading.abs() > 0.03 {
+    // Pinned against the top of its water over the hull, the tug is on the
+    // seaward side too: a high end lies too near the top to get past it, and
+    // pushing from there brings it down.
+    let on_top = tug.pos.y <= water.y + 1.0 && d_tug < 0.0;
+    let seaward = d_tug < -(h.y + r - 1.5) || on_top;
+    let mut s = if ship.heading.abs() > 0.03 {
         -ship.heading.signum() * 0.75 * h.x
     } else {
         (-ship.heading * 20.0).clamp(-0.3, 0.3) * h.x
     };
-    if !seaward {
-        let end = if s_tug < 0.0 { -1.0 } else { 1.0 };
-        let target = if s_tug.abs() < h.x + 10.0 {
-            ship.at(vec2(end * (h.x + 14.0), d_tug))
-        } else {
-            ship.at(vec2(end * (h.x + 14.0), -(h.y + 10.0)))
-        };
-        return steer_body(tug.pos, tug.vel, target, 30.0);
+    // A high end lifted past the top of the tug's water: push nearer the
+    // middle, where the hull's side is low enough to reach.
+    let depth = h.y + r + 0.5;
+    let (sin, cos) = trig::sin_cos(ship.heading);
+    if sin.abs() > 0.001 {
+        let reach = (water.y + 1.0 - ship.pos.y + cos * depth) / sin;
+        s = if sin > 0.0 { s.max(reach.min(0.0)) } else { s.min(reach.max(0.0)) };
     }
-    let contact = ship.at(vec2(s, -(h.y + r + 0.5)));
+    let contact = ship.at(vec2(s, -depth));
+    let clamp = |p: Vec2| vec2(p.x.clamp(water.x, water.right()), p.y.clamp(water.y, water.bottom()));
+    if !seaward {
+        // Which end to round: one with room to pass on both sides of the
+        // hull, best; else one with room only beside it, landward, up to
+        // the top of the water. Nearer first, all else equal. The skipper
+        // goes along just off the landward side, so the choice holds.
+        let under = h.y + r + 6.0;
+        let room = |end: f32| {
+            let x = end * (h.x + r + 4.0);
+            let (low, high) = (ship.at(vec2(x, h.y + r)), ship.at(vec2(x, -(h.y + r))));
+            let beside = water.contains(low) && high.x >= water.x && high.x <= water.right();
+            u8::from(beside) + u8::from(beside && water.contains(high))
+        };
+        let near = if s_tug < 0.0 { -1.0 } else { 1.0 };
+        let end = if room(-near) > room(near) { -near } else { near };
+        // Past it, up to its seaward side, or as near as the water goes.
+        let target = if end * s_tug < h.x + r + 2.0 {
+            ship.at(vec2(end * (h.x + 14.0), d_tug.max(under)))
+        } else {
+            ship.at(vec2(end * (h.x + 14.0), -(h.y + r + 2.0)))
+        };
+        return steer_body(tug.pos, tug.vel, clamp(target), 30.0);
+    }
     let mut input = steer_body(tug.pos, tug.vel, contact, 30.0);
     if tug.pos.distance(contact) <= 4.0 {
         let to_go = ship.class.berth().y - ship.pos.y;

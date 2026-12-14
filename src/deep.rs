@@ -241,6 +241,12 @@ pub fn sail(
         Phase::Turning => {
             quay(ship, ledger, stats, tuning, events);
             let berth = ship.class.berth();
+            // At the fenders, its lines warp it along to its berth: the tug
+            // only pushes across, and it may have stopped short or long.
+            if ship.contact || (ship.pos.y - berth.y).abs() <= 3.0 {
+                let step = tuning.tug.warp * DT;
+                ship.pos.x += (berth.x - ship.pos.x).clamp(-step, step);
+            }
             let flat = (ship.pos.y - berth.y).abs() <= 3.0
                 && ship.heading.abs() <= 0.03
                 && ship.vel.length() <= 3.0

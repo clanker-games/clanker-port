@@ -15,6 +15,9 @@ v0.3, dated today, and commits nothing. -->
 
 ## Fixes
 
+- A hired tug skipper no longer gets stuck under a big ship whose bow lies near the basin's west end: they go round the other end.
+- A big ship pushed to the fenders a little off its berth is warped along by its lines and berths, instead of waiting there forever.
+
 # v3 · 2026-12-14
 
 ## Gameplay

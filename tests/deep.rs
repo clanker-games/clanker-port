@@ -10,7 +10,7 @@ use port::day::{Day, Stage};
 use port::layout::deep::{BERTH, CHANNEL_W, MOUTH, PILOT_STATION, TUG_HOME, TUG_STAIR, TURN};
 use port::mastery::Job;
 use port::port::{Build, Project};
-use port::terminal::{Class, Feeder, Phase, Terminal};
+use port::terminal::{self, Class, Feeder, Phase, Terminal};
 use port::worker::Hands;
 use port::{Event, Tuning, World};
 
@@ -257,6 +257,71 @@ fn coming_against_the_quay_fast_is_a_hard_hit() {
     assert_eq!(ship(&world).phase, Phase::Alongside);
     assert_eq!(ship(&world).pos, BERTH);
     assert_eq!(world.mastery.done[Job::Tug.index()], 1);
+
+    // Stopped well off its berth, its lines warp it along the fenders to it:
+    // the tug only pushes across.
+    let mut world = at("turning");
+    let s = &mut world.terminal.feeders[0];
+    s.heading = 0.0;
+    s.spin = 0.0;
+    s.pos = vec2(BERTH.x + 40.0, BERTH.y - 2.0);
+    s.vel = vec2(0.0, 1.5);
+    play(&mut world, 60, |_| Input::NONE);
+    assert_eq!(ship(&world).phase, Phase::Turning, "too far along to berth yet");
+    assert!(ship(&world).pos.x < BERTH.x + 39.0, "warped toward it: {}", ship(&world).pos.x);
+    let events = play(&mut world, 60 * 5, |_| Input::NONE);
+    assert_eq!(count(&events, |e| matches!(e, Event::QuayHit { .. })), 0);
+    assert!(events.iter().any(|e| matches!(e, Event::FeederBerthed { .. })));
+}
+
+/// The tug's skipper, you on the autopilot or a hire, berths every big ship
+/// wherever the pilot may hand it over: off the mark either way, angled
+/// either way, as far as the banks let it lie. A long ship stopped west has
+/// its west end too near the tug's water to pass, and the skipper goes round
+/// the east end instead; a high end too near the top to round is pushed down
+/// from on top. The box berth is tried with its water whole and cut short by
+/// the east berth, and the ULCV at the east berth, where it goes.
+#[test]
+fn the_tug_skipper_berths_a_big_ship_stopped_anywhere_off_the_mark() {
+    let cases = [(Class::Panamax, false), (Class::Panamax, true), (Class::Neo, false), (Class::Neo, true), (Class::Ulcv, false)];
+    for (class, outer) in cases {
+        for dx in [-36.0, -18.0, 0.0, 18.0, 36.0] {
+            for heading in [-0.06, -0.03, 0.0, 0.03, 0.06] {
+                let east = class == Class::Ulcv;
+                let mut world = if east { at("ulcv") } else { at("turning") };
+                if east {
+                    world.harbor.due.clear();
+                    let mut rng = Rng::new(5);
+                    let mut s = terminal::make(&mut rng, &mut world.ids, class, false, &world.tuning);
+                    s.phase = Phase::Turning;
+                    world.east.feeders.push(s);
+                    world.worker.hands = Hands::Tug;
+                    world.worker.east = true;
+                    world.worker.pos = world.east.tug.pos + vec2(port::layout::east::DX, 0.0);
+                }
+                world.terminal.outer = outer;
+                let t = if east { &mut world.east } else { &mut world.terminal };
+                let s = &mut t.feeders[0];
+                s.class = class;
+                s.pos = TURN + vec2(dx, 0.0);
+                s.heading = heading;
+                let case = format!("{class:?} {dx} off the mark at {heading}, outer {outer}");
+                let berth = |w: &World| if east { w.east.clone() } else { w.terminal.clone() };
+                let mut events = Vec::new();
+                for _ in 0..120 {
+                    if berth(&world).feeders[0].phase == Phase::Alongside {
+                        break;
+                    }
+                    events.extend(play(&mut world, 60, autopilot::next_input));
+                }
+                let t = berth(&world);
+                let (s, tug) = (&t.feeders[0], t.tug.pos);
+                assert_eq!(s.phase, Phase::Alongside, "{case}: the ship at {:?} {}, the tug at {tug:?}", s.pos, s.heading);
+                assert_eq!(count(&events, |e| matches!(e, Event::QuayHit { .. })), 0, "{case}");
+                assert_eq!(world.mastery.done[Job::Tug.index()], 1, "{case}");
+            }
+        }
+    }
 }
 
 #[test]
