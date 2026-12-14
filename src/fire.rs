@@ -5,6 +5,7 @@
 //! beside the burning box puts the fire out, X puts the extinguisher back.
 //! While it burns, nobody may lift it and no truck takes it.
 
+use crate::Place;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -121,12 +122,12 @@ pub fn act(
     match worker.hands {
         Hands::Empty if newly_a && worker.near(CABINET, f.reach) => {
             worker.hands = Hands::Extinguisher;
-            events.push(Event::ExtinguisherTaken);
+            events.push(Event::ExtinguisherTaken { at: Place::NONE });
             true
         }
         Hands::Extinguisher if newly_b => {
             worker.hands = Hands::Empty;
-            events.push(Event::ExtinguisherBack);
+            events.push(Event::ExtinguisherBack { at: Place::NONE });
             true
         }
         Hands::Extinguisher if held_a => {

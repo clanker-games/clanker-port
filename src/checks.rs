@@ -9,6 +9,7 @@
 //! Without the gate checks built, trucks come and go as before, with no
 //! passes and no forged ones.
 
+use crate::Place;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -148,7 +149,7 @@ pub fn press(
     if right {
         mastery.credit(Job::Clerk, 1, tuning, events);
     }
-    events.push(Event::PassChecked { truck: truck.id, waved, right });
+    events.push(Event::PassChecked { truck: truck.id, waved, right, at: Place::NONE });
     true
 }
 

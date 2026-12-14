@@ -6,6 +6,7 @@
 //! the green wastes a part, costs money and starts the sweep again. A fix
 //! with no part wasted counts toward the fitter's mastery.
 
+use crate::Place;
 use serde::{Deserialize, Serialize};
 
 use crate::day::DayStats;
@@ -99,12 +100,12 @@ pub fn press(
             events.push(Event::CraneFixed { east, clean });
             return true;
         }
-        events.push(Event::RepairStep { step: fault.steps });
+        events.push(Event::RepairStep { step: fault.steps, at: Place::NONE });
     } else {
         fault.missed += 1;
         ledger.money -= r.part_cost;
         stats.earned -= r.part_cost;
-        events.push(Event::PartWasted { cost: r.part_cost });
+        events.push(Event::PartWasted { cost: r.part_cost, at: Place::NONE });
     }
     fault.since = frame;
     terminal.crane.fault = Some(fault);

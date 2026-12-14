@@ -10,7 +10,7 @@ use port::day::{Day, Stage};
 use port::fire::{self, CABINET};
 use port::mastery::Job;
 use port::worker::Hands;
-use port::{Event, Tuning, World, seconds};
+use port::{Event, Place, Tuning, World, seconds};
 
 fn burning(world: &World) -> Vec2 {
     fire::burning_at(&world.terminal).expect("a box on fire")
@@ -39,10 +39,10 @@ fn the_extinguisher_comes_from_the_cabinet_and_goes_back_with_x() {
     let mut world = at("yard_fire");
     assert!(world.port.jobs().contains(&Job::Fire));
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::ExtinguisherTaken));
+    assert!(events.iter().any(|e| e.unplaced() == Event::ExtinguisherTaken { at: Place::NONE }));
     assert_eq!(world.worker.hands, Hands::Extinguisher);
     let events = press(&mut world, B);
-    assert!(events.contains(&Event::ExtinguisherBack));
+    assert!(events.iter().any(|e| e.unplaced() == Event::ExtinguisherBack { at: Place::NONE }));
     assert_eq!(world.worker.hands, Hands::Empty);
 }
 

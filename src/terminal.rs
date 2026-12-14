@@ -14,6 +14,7 @@
 //! for row A or row B; in the right row a truck takes it a while later and
 //! the box is paid for.
 
+use crate::Place;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -839,7 +840,7 @@ pub fn plug(
     ledger.money += pay;
     stats.earned += pay;
     mastery.credit(Job::Reefer, 1, tuning, events);
-    events.push(Event::ReeferPlugged { container: b.id });
+    events.push(Event::ReeferPlugged { container: b.id, at: Place::NONE });
     true
 }
 
@@ -870,7 +871,7 @@ pub fn inspect(
         ledger.money += fee;
         stats.earned += fee;
         mastery.credit(Job::Customs, 1, tuning, events);
-        events.push(Event::CustomsCleared { container: b.id });
+        events.push(Event::CustomsCleared { container: b.id, at: Place::NONE });
     }
     true
 }
@@ -1078,13 +1079,13 @@ pub fn mount(
     if !crane_taken && worker.near(terminal.crane.ladder(), tuning.crane.mount_reach) {
         worker.hands = Hands::Crane;
         worker.pos = terminal.crane.ladder();
-        events.push(Event::Mounted);
+        events.push(Event::Mounted { at: Place::NONE });
         return true;
     }
     if !tractor_taken && worker.near(terminal.tractor.pos, tuning.tractor.mount_reach) {
         worker.hands = Hands::Tractor;
         worker.pos = terminal.tractor.pos;
-        events.push(Event::Mounted);
+        events.push(Event::Mounted { at: Place::NONE });
         return true;
     }
     false
@@ -1162,7 +1163,7 @@ pub fn drive(
     let crane = &terminal.crane;
     if newly.b && crane.hoist == 0 && crane.vx.abs() < 1.0 && crane.tv.abs() < 1.0 {
         driver.hands = Hands::Empty;
-        events.push(Event::Dismounted);
+        events.push(Event::Dismounted { at: Place::NONE });
     }
 }
 
@@ -1172,7 +1173,7 @@ fn pick(terminal: &mut Terminal, ids: &mut Ids, tuning: &Tuning, events: &mut Ve
         return;
     };
     if !terminal.crane.steady(tuning) {
-        events.push(Event::Swinging);
+        events.push(Event::Swinging { at: Place::NONE });
         return;
     }
     let Some(bay_box) = terminal.feeders.iter_mut().find(|f| f.phase == Phase::Alongside).and_then(|f| f.bays[bay].pop())
@@ -1185,7 +1186,7 @@ fn pick(terminal: &mut Terminal, ids: &mut Ids, tuning: &Tuning, events: &mut Ve
     container.rail = terminal.rail && terminal.rng.range_f32(0.0, 1.0) < tuning.rail.share;
     terminal.boxes.push(container);
     terminal.crane.hoist = terminal.hoist_steps(tuning);
-    events.push(Event::BoxPicked { container: id });
+    events.push(Event::BoxPicked { container: id, at: Place::NONE });
 }
 
 /// The box comes off the spreader: onto the trailer if the tractor waits in
@@ -1227,7 +1228,7 @@ fn set_down(
     } else {
         mastery.credit(Job::Crane, 1, tuning, events);
     }
-    events.push(Event::BoxSet { container: container.id, on_trailer, damaged });
+    events.push(Event::BoxSet { container: container.id, on_trailer, damaged, at: Place::NONE });
 }
 
 /// A step of the tractor under its driver: the arrows push it, `a` takes a
@@ -1283,7 +1284,7 @@ pub fn tow(
                     .find(|&(g, _)| vec2(GROUND[g], LANE_Y).distance(at) <= t.reach);
                 if let Some((_, k)) = ground {
                     terminal.boxes[k].spot = Spot::Trailer;
-                    events.push(Event::BoxLoaded { container: terminal.boxes[k].id });
+                    events.push(Event::BoxLoaded { container: terminal.boxes[k].id, at: Place::NONE });
                 }
             }
             Some(k) => {
@@ -1295,7 +1296,7 @@ pub fn tow(
                     Some((r, s)) if r == row => {
                         stack(&mut terminal.boxes[k], s, ledger, mastery, stats, tuning, events);
                     }
-                    Some(_) => events.push(Event::WrongRow { row }),
+                    Some(_) => events.push(Event::WrongRow { row, at: Place::NONE }),
                     None => {}
                 }
             }
@@ -1304,7 +1305,7 @@ pub fn tow(
     if newly.b && slow {
         driver.hands = Hands::Empty;
         driver.walked = 0;
-        events.push(Event::Dismounted);
+        events.push(Event::Dismounted { at: Place::NONE });
     }
 }
 
@@ -1329,7 +1330,7 @@ fn stack(
     ledger.money += pay;
     stats.earned += pay;
     stats.boxes += 1;
-    events.push(Event::BoxStacked { container: container.id, row: container.row, slot: s });
+    events.push(Event::BoxStacked { container: container.id, row: container.row, slot: s, at: Place::NONE });
 }
 
 /// Where a box is drawn now.

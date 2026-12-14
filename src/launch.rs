@@ -5,6 +5,7 @@
 //! stair takes it; the arrows drive; Z beside a yacht or at the stair, slow,
 //! takes someone aboard or lets them off. Picked up quickly, a rider tips.
 
+use crate::Place;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -239,7 +240,7 @@ pub fn board(worker: &mut Worker, m: &Moorings, taken: bool, newly_a: bool, tuni
     }
     worker.hands = Hands::Launch;
     worker.pos = m.launch.pos;
-    events.push(Event::Mounted);
+    events.push(Event::Mounted { at: Place::NONE });
     true
 }
 
@@ -336,6 +337,6 @@ pub fn drive(
         boatman.hands = Hands::Empty;
         boatman.pos = STAIR;
         boatman.walked = 0;
-        events.push(Event::Dismounted);
+        events.push(Event::Dismounted { at: Place::NONE });
     }
 }

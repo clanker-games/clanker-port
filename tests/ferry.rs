@@ -14,7 +14,7 @@ use port::layout::ferry::{BAYS, RAMP_END};
 use port::mastery::Job;
 use port::port::{Build, Project};
 use port::worker::Hands;
-use port::{Event, Tuning, World, seconds};
+use port::{Event, Place, Tuning, World, seconds};
 
 /// Drives the car you are in to `bay`, as the car driver would: across above
 /// it, then straight down into it.
@@ -78,7 +78,7 @@ fn z_at_the_ramps_foot_gets_in_the_waiting_car() {
     assert_eq!(port::hud::hint(&world), "Z: drive the car off.");
     let id = world.ferries.on_ramp().unwrap().id;
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::CarTaken { car: id }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::CarTaken { car: id, at: Place::NONE }), "{events:?}");
     assert_eq!(world.worker.hands, Hands::Car { car: id });
     assert!(world.ferries.on_ramp().is_none());
     assert_eq!(port::hud::hint(&world), "Park it in a free bay, Z.");
@@ -95,7 +95,7 @@ fn a_car_parked_square_in_its_bay_is_paid_tipped_and_teaches_the_job() {
     let events = press(&mut world, A);
     let t = &world.tuning.ferry;
     let pay = t.pay + t.tip;
-    assert!(events.contains(&Event::CarParked { car: id, clean: true, pay }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::CarParked { car: id, clean: true, pay, at: Place::NONE }), "{events:?}");
     assert_eq!(world.ledger.money, money + pay);
     assert_eq!(world.worker.hands, Hands::Empty);
     let car = world.ferries.cars.iter().find(|c| c.id == id).unwrap();
@@ -117,7 +117,7 @@ fn a_car_left_crooked_is_paid_without_the_tip() {
     play_until(&mut world, seconds(10.0), |w| port::autopilot::walk_to(w.worker.pos, target), |w| w.worker.pos.distance(target) <= 1.0);
     let events = press(&mut world, A);
     let pay = world.tuning.ferry.pay;
-    assert!(events.contains(&Event::CarParked { car: id, clean: false, pay }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::CarParked { car: id, clean: false, pay, at: Place::NONE }), "{events:?}");
     assert_eq!(world.mastery.done[Job::Ferry.index()], 0);
 }
 

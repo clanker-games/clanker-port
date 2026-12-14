@@ -8,7 +8,7 @@ use common::{at, play};
 use engine::prelude::*;
 use port::day::Stage;
 use port::weather::Weather;
-use port::{Event, Tuning, World};
+use port::{Event, Place, Tuning, World};
 
 #[test]
 fn the_first_days_are_clear_and_each_day_keeps_its_weather() {
@@ -213,7 +213,7 @@ fn wind_at_the_quay_narrows_the_lashing_light() {
             off > windy + 0.1 && off <= calm
         });
         let events = common::press(&mut world, common::A);
-        let freed = events.contains(&Event::LockFreed { coaster: c.id, lock: 0, clean: true });
+        let freed = events.iter().any(|e| e.unplaced() == Event::LockFreed { coaster: c.id, lock: 0, clean: true, at: Place::NONE });
         assert_eq!(freed, weather == Weather::Clear, "{weather:?}: {events:?}");
     }
 }

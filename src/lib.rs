@@ -40,6 +40,7 @@ pub mod quay_scene;
 pub mod reputation;
 pub mod scenarios;
 pub mod sounds;
+pub use sounds::Place;
 pub mod scene;
 pub mod stores;
 pub mod deep;
@@ -904,33 +905,33 @@ impl Default for Tuning {
 pub enum Event {
     BoatArriving { boat: u32 },
     BoatBerthed { boat: u32 },
-    LineThrown { boat: u32, line: usize },
-    LineCaught { boat: u32, line: usize },
-    LineLanded { boat: u32, line: usize },
-    LinePickedUp { boat: u32, line: usize },
-    LineDropped { boat: u32, line: usize },
-    WrongBollard { boat: u32, line: usize },
-    Wrapped { boat: u32, line: usize, wraps: u32 },
-    Slipped { boat: u32, line: usize },
-    LineFast { boat: u32, line: usize },
+    LineThrown { boat: u32, line: usize, at: Place },
+    LineCaught { boat: u32, line: usize, at: Place },
+    LineLanded { boat: u32, line: usize, at: Place },
+    LinePickedUp { boat: u32, line: usize, at: Place },
+    LineDropped { boat: u32, line: usize, at: Place },
+    WrongBollard { boat: u32, line: usize, at: Place },
+    Wrapped { boat: u32, line: usize, wraps: u32, at: Place },
+    Slipped { boat: u32, line: usize, at: Place },
+    LineFast { boat: u32, line: usize, at: Place },
     Moored { boat: u32 },
-    NozzleTaken,
-    NozzleHung,
-    FuelStarted { boat: u32 },
-    Spilled { boat: u32 },
+    NozzleTaken { at: Place },
+    NozzleHung { at: Place },
+    FuelStarted { boat: u32, at: Place },
+    Spilled { boat: u32, at: Place },
     Fueled { boat: u32, litres: u32 },
-    CastOff { boat: u32, line: usize },
+    CastOff { boat: u32, line: usize, at: Place },
     BoatLeaving { boat: u32 },
     Paid { boat: u32, amount: i64 },
     BoatWaiting { boat: u32 },
     GaveUp { boat: u32 },
-    LineTaut { boat: u32, line: usize },
-    LineEased { boat: u32, line: usize },
+    LineTaut { boat: u32, line: usize, at: Place },
+    LineEased { boat: u32, line: usize, at: Place },
     LineParted { boat: u32, line: usize },
-    ItemTaken { item: Item },
-    ItemReturned { item: Item },
-    Delivered { boat: u32, item: Item },
-    WrongItem { boat: u32, item: Item },
+    ItemTaken { item: Item, at: Place },
+    ItemReturned { item: Item, at: Place },
+    Delivered { boat: u32, item: Item, at: Place },
+    WrongItem { boat: u32, item: Item, at: Place },
     MasteryUp { job: Job, level: u8 },
     DayStarted { day: u32 },
     /// The day broke foggy: a horn sounds out in the channel.
@@ -964,53 +965,53 @@ pub enum Event {
     CoasterWaiting { coaster: u32 },
     CoasterBerthed { coaster: u32 },
     CoasterLeaving { coaster: u32 },
-    LockFreed { coaster: u32, lock: usize, clean: bool },
-    LockMissed { coaster: u32, lock: usize },
-    PalletLanded { pallet: u32 },
-    PalletLifted { pallet: u32 },
-    PalletSet { pallet: u32, slot: usize, damaged: bool },
+    LockFreed { coaster: u32, lock: usize, clean: bool, at: Place },
+    LockMissed { coaster: u32, lock: usize, at: Place },
+    PalletLanded { pallet: u32, at: Place },
+    PalletLifted { pallet: u32, at: Place },
+    PalletSet { pallet: u32, slot: usize, damaged: bool, at: Place },
     PalletCollected { pallet: u32 },
-    Mounted,
-    Dismounted,
+    Mounted { at: Place },
+    Dismounted { at: Place },
     /// The barge's hose went on a ship's manifold.
-    HoseOn,
+    HoseOn { at: Place },
     /// A ship fuelled from the barge, and paid.
-    Bunkered { ship: u32, pay: i64, clean: bool },
+    Bunkered { ship: u32, pay: i64, clean: bool, at: Place },
     /// The barge touched a hull too hard.
-    BargeBumped { cost: i64 },
+    BargeBumped { cost: i64, at: Place },
     /// The barge filled again at its mooring.
-    BargeFilled,
+    BargeFilled { at: Place },
     /// A quay crane broke down (M31), and was fixed.
     CraneBroke { east: bool },
     CraneFixed { east: bool, clean: bool },
-    RepairStep { step: u8 },
-    PartWasted { cost: i64 },
+    RepairStep { step: u8, at: Place },
+    PartWasted { cost: i64, at: Place },
     /// A truck's pass checked at the gate house (M33): waved in or turned
     /// away, rightly or not; and a forged truck off with a box.
-    PassChecked { truck: u32, waved: bool, right: bool },
+    PassChecked { truck: u32, waved: bool, right: bool, at: Place },
     BoxStolen { truck: u32, cost: i64 },
     /// A fire in a berth's yard (M34): started, put out, or the box lost;
     /// the extinguisher taken and put back.
     FireStarted { east: bool },
     FireOut { east: bool, clean: bool },
     BoxBurnt { east: bool, cost: i64 },
-    ExtinguisherTaken,
-    ExtinguisherBack,
+    ExtinguisherTaken { at: Place },
+    ExtinguisherBack { at: Place },
     /// The car ferry (M36): one in sight, on the ramp, a car rolled onto the
     /// ramp, a driver in it, a car parked (tipped if `clean`), a parked car
     /// fetched, and the ferry gone, paid.
     FerryArriving { ferry: u32 },
     FerryDocked { ferry: u32 },
     CarRolled { car: u32 },
-    CarTaken { car: u32 },
-    CarParked { car: u32, clean: bool, pay: i64 },
+    CarTaken { car: u32, at: Place },
+    CarParked { car: u32, clean: bool, pay: i64, at: Place },
     CarFetched { car: u32 },
     FerryLeaving { ferry: u32, paid: i64, quick: bool },
     /// The fish market (M37): a crate up from a boat's hold, sold at the
     /// counter, or put back.
-    CrateTaken { boat: u32 },
-    CrateSold { fresh: bool, pay: i64 },
-    CrateBack { boat: u32 },
+    CrateTaken { boat: u32, at: Place },
+    CrateSold { fresh: bool, pay: i64, at: Place },
+    CrateBack { boat: u32, at: Place },
     /// A storm's squall is called, comes, and passes (M39).
     YachtComing { yacht: u32 },
     YachtMoored { yacht: u32 },
@@ -1032,46 +1033,46 @@ pub enum Event {
     FeederArriving { feeder: u32 },
     FeederBerthed { feeder: u32 },
     FeederLeaving { feeder: u32, paid: i64 },
-    BoxPicked { container: u32 },
-    BoxSet { container: u32, on_trailer: bool, damaged: bool },
-    BoxLoaded { container: u32 },
-    BoxStacked { container: u32, row: usize, slot: usize },
+    BoxPicked { container: u32, at: Place },
+    BoxSet { container: u32, on_trailer: bool, damaged: bool, at: Place },
+    BoxLoaded { container: u32, at: Place },
+    BoxStacked { container: u32, row: usize, slot: usize, at: Place },
     BoxCollected { container: u32 },
     /// The tractor tried to set a box in the other row.
-    WrongRow { row: usize },
+    WrongRow { row: usize, at: Place },
     /// The crane tried to pick a box with the spreader swinging.
-    Swinging,
+    Swinging { at: Place },
     /// A Panamax is at the channel's mouth, waiting for a pilot.
     PanamaxArriving { ship: u32 },
     /// The ship's hull touched a bank of the channel or the basin.
-    BankTouched { ship: u32, cost: i64 },
+    BankTouched { ship: u32, cost: i64, at: Place },
     /// The pilot stopped the ship off its berth, for the tug.
     ShipTurned { ship: u32, clean: bool },
     /// The ship came against the quay too fast.
-    QuayHit { ship: u32, cost: i64 },
+    QuayHit { ship: u32, cost: i64, at: Place },
     /// A reefer in the yard was plugged in.
-    ReeferPlugged { container: u32 },
+    ReeferPlugged { container: u32, at: Place },
     /// A reefer stood unplugged too long and its cargo spoiled.
     ReeferSpoiled { container: u32, cost: i64 },
     /// Customs cleared a box it had flagged.
-    CustomsCleared { container: u32 },
+    CustomsCleared { container: u32, at: Place },
     /// A ship came to the outer anchorage, to wait for a berth.
     ShipAnchored { ship: u32 },
     /// A truck came through the gate for a box.
     TruckArriving { truck: u32 },
     /// The reach stacker lifted a box from the yard.
-    BoxLifted { container: u32 },
+    BoxLifted { container: u32, at: Place },
     /// The reach stacker set a box on a truck; `quick` if soon after it parked.
-    TruckLoaded { truck: u32, container: u32, quick: bool },
+    TruckLoaded { truck: u32, container: u32, quick: bool, at: Place },
     /// A truck went out through the gate, empty if nobody loaded it in time.
     TruckLeft { truck: u32, empty: bool },
     /// A train came onto the siding for the boxes marked for rail.
     TrainArriving { train: u32 },
     /// The reach stacker set a box on a wagon.
-    WagonLoaded { train: u32, container: u32 },
+    WagonLoaded { train: u32, container: u32, at: Place },
     /// A box went to the wrong way out: a rail box to a truck, or a road box
     /// to a wagon.
-    WrongWay { container: u32 },
+    WrongWay { container: u32, at: Place },
     /// A train left, paid for the boxes it carries.
     TrainLeft { train: u32, boxes: u32, paid: i64 },
     /// The shunting yard (M41): a goods train whistling in with a rake for
@@ -1081,26 +1082,26 @@ pub enum Event {
     RakeDropped { berth: u8, wagons: u32 },
     CrewSorting { berth: u8 },
     /// A cut set at a berth's mark as its train, by the engine or the crew.
-    CutSet { berth: u8, wagons: u32, crew: bool },
-    PointsThrown { road: shunt::Road },
+    CutSet { berth: u8, wagons: u32, crew: bool, at: Place },
+    PointsThrown { road: shunt::Road, at: Place },
     /// A wagon let go off the engine, coupled to it, buffering up gently
     /// to others, or meeting them too fast.
-    WagonLet { wagon: u32 },
-    Coupled { wagon: u32 },
-    Buffered { wagon: u32 },
-    RoughShunt { wagon: u32, cost: i64 },
+    WagonLet { wagon: u32, at: Place },
+    Coupled { wagon: u32, at: Place },
+    Buffered { wagon: u32, at: Place },
+    RoughShunt { wagon: u32, cost: i64, at: Place },
     /// A wagon come to rest on a track: its right one, paid, or not.
-    WagonSorted { wagon: u32, right: bool, pay: i64 },
+    WagonSorted { wagon: u32, right: bool, pay: i64, at: Place },
     /// The yard engine's beat as it works.
-    Chuff,
+    Chuff { at: Place },
     /// The forklift set a pallet inside the warehouse's door.
-    PalletStored { pallet: u32 },
+    PalletStored { pallet: u32, at: Place },
     /// The warehouse is full: the pallet stays on the forks.
-    WarehouseFull,
+    WarehouseFull { at: Place },
     /// A truck pulled up at the warehouse's dock.
     DockTruckArriving { truck: u32 },
     /// The warehouse's hands put a pallet on the dock truck.
-    DockLoaded { truck: u32 },
+    DockLoaded { truck: u32, at: Place },
     /// The dock truck left, paid for the pallets it took.
     DockTruckLeft { truck: u32, pallets: u32, paid: i64 },
 }
@@ -1313,22 +1314,34 @@ impl World {
     /// Where you are, or what you drive, in world coordinates: what the view
     /// follows, and what you can see in fog.
     pub fn focus(&self) -> Vec2 {
-        let (t, dx) = self.berth_of(&self.worker);
-        match self.worker.hands {
-            Hands::Crane => vec2(t.crane.x + dx, t.crane.trolley),
-            Hands::Pilot => deep::underway(t).map_or(self.worker.pos, |ship| ship.pos + vec2(dx, 0.0)),
+        match (self.worker.hands, self.yard.front()) {
             // On the yard engine, the view looks ahead to the string's front
             // and the points.
-            Hands::Shunter => match self.yard.front() {
-                Some(k) => {
-                    let (e, f) = (self.yard.engine.x, self.yard.wagons[k].x);
-                    vec2(((e + f) / 2.0).max(f - 120.0), self.worker.pos.y)
-                }
-                None => self.worker.pos,
-            },
-            // On a tug, a stacker or a tractor you move with it.
-            _ => self.worker.pos,
+            (Hands::Shunter, Some(k)) => {
+                let (e, f) = (self.yard.engine.x, self.yard.wagons[k].x);
+                vec2(((e + f) / 2.0).max(f - 120.0), self.worker.pos.y)
+            }
+            _ => self.spot(&self.worker),
         }
+    }
+
+    /// Where `worker` works in world coordinates: the crane's trolley, the
+    /// ship they pilot, or where they stand or drive. Their work's sounds are
+    /// heard from here.
+    pub fn spot(&self, worker: &Worker) -> Vec2 {
+        let (t, dx) = self.berth_of(worker);
+        match worker.hands {
+            Hands::Crane => vec2(t.crane.x + dx, t.crane.trolley),
+            Hands::Pilot => deep::underway(t).map_or(worker.pos, |ship| ship.pos + vec2(dx, 0.0)),
+            // On a tug, a stacker, a tractor or the yard engine you move
+            // with it.
+            _ => worker.pos,
+        }
+    }
+
+    /// Where each seat hears from: the middle of the view.
+    pub fn ear(&self) -> Vec2 {
+        vec2(self.camera_x() + layout::SCREEN_W / 2.0, self.camera_y() + layout::SCREEN_H / 2.0)
     }
 
     /// How far down the view is scrolled: it follows you down the yard
@@ -1526,6 +1539,11 @@ impl World {
                 &self.tuning,
                 events,
             );
+            // A pallet lands on the apron, and goes onto the dock truck.
+            sounds::place_by(&mut events[first..], |e| match e {
+                Event::DockLoaded { .. } => Some(vec2(layout::warehouse::DOCK_X, layout::warehouse::DOOR.y)),
+                _ => Some(layout::APRON),
+            });
         }
         let sent_from = events.len();
         let at_anchor: Vec<u32> = self.harbor.anchored.iter().map(|s| s.id).collect();
@@ -1576,6 +1594,7 @@ impl World {
             let (ledger, stats) = (&mut self.ledger, &mut self.day.stats);
             fire::burn(&mut self.east, at, self.day.clock, true, ledger, stats, &self.tuning, events);
         }
+        let from = events.len();
         if self.port.east_open() || !self.east.feeders.is_empty() || !self.east.boxes.is_empty() {
             terminal::step(
                 &mut self.east,
@@ -1588,7 +1607,9 @@ impl World {
                 &self.tuning,
                 events,
             );
+            Self::place_at_berth(&self.east, layout::east::DX, &mut events[from..]);
         }
+        let from = events.len();
         if self.port.feeders() || !self.terminal.feeders.is_empty() || !self.terminal.boxes.is_empty() {
             terminal::step(
                 &mut self.terminal,
@@ -1601,11 +1622,14 @@ impl World {
                 &self.tuning,
                 events,
             );
+            Self::place_at_berth(&self.terminal, 0.0, &mut events[from..]);
         }
         if self.port.yard() || !self.yard.idle() {
+            let from = events.len();
             let ts = [&mut self.terminal, &mut self.east];
             let (day, clock) = (self.day.number, self.day.clock);
             shunt::step(&mut self.yard, ts, day, clock, closing, &mut self.ids, &self.tuning, events);
+            self.place_in_yard(&mut events[from..]);
         }
         boat::step(
             &mut self.boats,
@@ -1623,8 +1647,14 @@ impl World {
         let tide = self.tide();
         let berth = self.berth();
         if let Some(i) = berth {
+            let from = events.len();
             mooring::fly(&mut self.boats[i], events);
             mooring::strain(&mut self.boats[i], tide, gale, &self.tuning, events);
+            // A taut line calls you from anywhere, unless a hand is on the
+            // lines to ease it.
+            let eased = self.hires.iter().any(|hire| hire.hand.job == Job::Lines);
+            let at = self.boats[i].pos;
+            sounds::place_by(&mut events[from..], |e| (eased || !matches!(e, Event::LineTaut { .. })).then_some(at));
         }
 
         // Each hire's input is what a good hand at their job would do, now
@@ -1645,10 +1675,15 @@ impl World {
             hire_inputs.push((input, newly));
         }
 
+        // Each worker's work is heard from where they are.
         let mut holding = None;
+        let from = events.len();
         self.act(Who::You, input, newly, tide, events, &mut holding);
+        sounds::place(&mut events[from..], self.spot(&self.worker));
         for (k, (input, newly)) in hire_inputs.iter().enumerate() {
+            let from = events.len();
             self.act(Who::Hire(k), input, *newly, tide, events, &mut holding);
+            sounds::place(&mut events[from..], self.spot(&self.hires[k].worker));
         }
         // On foot, nobody is on a machine of either berth.
         for worker in std::iter::once(&mut self.worker).chain(self.hires.iter_mut().map(|h| &mut h.worker)) {
@@ -1660,7 +1695,9 @@ impl World {
             let driven = self.workers().iter().any(|w| w.hands == Hands::Shunter);
             let ts = [&mut self.terminal, &mut self.east];
             let (ledger, mastery, stats) = (&mut self.ledger, &mut self.mastery, &mut self.day.stats);
+            let from = events.len();
             shunt::roll(&mut self.yard, ts, driven, self.day.clock, &mut self.ids, ledger, mastery, stats, &self.tuning, events);
+            self.place_in_yard(&mut events[from..]);
             // Whoever drives the engine rides on it.
             let at = self.yard.engine.pos();
             for worker in std::iter::once(&mut self.worker).chain(self.hires.iter_mut().map(|h| &mut h.worker)) {
@@ -1670,11 +1707,14 @@ impl World {
             }
         }
         if let Some(i) = berth {
+            let from = events.len();
             let holder = self.nozzle_holder().cloned();
+            let at = holder.as_ref().map_or(self.boats[i].pos, |worker| self.spot(worker));
             match holder {
                 Some(worker) => fuel::pump(&worker, &mut self.boats[i], holding.unwrap_or(false), &self.tuning, events),
                 None => fuel::pump(&self.worker, &mut self.boats[i], false, &self.tuning, events),
             }
+            sounds::place(&mut events[from..], at);
         }
 
         for event in &events[first..] {
@@ -1688,6 +1728,37 @@ impl World {
         if closing && self.boats.is_empty() && self.quay.coasters.is_empty() && terminal_done && self.ferries.idle() && self.moorings.idle() {
             self.end_day(events);
         }
+    }
+
+    /// Places what a berth's own step made: a ship touching a bank or the
+    /// quay where the ship is, the rest at the crane. `dx` is how far east of
+    /// the box berth its coordinates lie.
+    fn place_at_berth(t: &Terminal, dx: f32, events: &mut [Event]) {
+        let crane = vec2(t.crane.x + dx, t.crane.trolley);
+        sounds::place_by(events, |e| {
+            let ship = match *e {
+                Event::BankTouched { ship, .. } | Event::QuayHit { ship, .. } => t.feeders.iter().find(|f| f.id == ship),
+                _ => None,
+            };
+            Some(ship.map_or(crane, |f| f.pos + vec2(dx, 0.0)))
+        });
+    }
+
+    /// Places what the shunting yard made: at the wagon it is about, or the
+    /// yard engine.
+    fn place_in_yard(&self, events: &mut [Event]) {
+        let yard = &self.yard;
+        sounds::place_by(events, |e| {
+            let wagon = match *e {
+                Event::Coupled { wagon, .. }
+                | Event::Buffered { wagon, .. }
+                | Event::RoughShunt { wagon, .. }
+                | Event::WagonSorted { wagon, .. }
+                | Event::WagonLet { wagon, .. } => yard.wagons.iter().find(|w| w.id == wagon),
+                _ => None,
+            };
+            Some(wagon.map_or(yard.engine.pos(), |w| w.pos()))
+        });
     }
 
     /// One worker's step: their walk, then their presses for each job in turn.
@@ -2054,11 +2125,11 @@ impl World {
         all.extend(self.hires.iter_mut().map(|hire| &mut hire.worker));
         for worker in all {
             match worker.hands {
-                Hands::Nozzle => events.push(Event::NozzleHung),
-                Hands::Item { item } => events.push(Event::ItemReturned { item }),
-                Hands::Crate { .. } => events.push(Event::CrateBack { boat: 0 }),
+                Hands::Nozzle => events.push(Event::NozzleHung { at: Place::NONE }),
+                Hands::Item { item } => events.push(Event::ItemReturned { item, at: Place::NONE }),
+                Hands::Crate { .. } => events.push(Event::CrateBack { boat: 0, at: Place::NONE }),
                 Hands::Forklift | Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } | Hands::Launch | Hands::Shunter => {
-                    events.push(Event::Dismounted)
+                    events.push(Event::Dismounted { at: Place::NONE })
                 }
                 _ => {}
             }
@@ -2353,17 +2424,17 @@ impl World {
                 Event::BoxSet { damaged: true, .. } => {
                     Some(format!("It swung! Damaged. -${}", self.tuning.crane.damage_cost))
                 }
-                Event::WrongRow { row } => {
+                Event::WrongRow { row, .. } => {
                     Some(format!("That box goes in row {}.", terminal::ROW_NAMES[(*row).min(1)]))
                 }
-                Event::Swinging => Some("Steady the spreader first.".to_string()),
+                Event::Swinging { .. } => Some("Steady the spreader first.".to_string()),
                 Event::TrainArriving { .. } => Some("A train is coming in to the siding.".to_string()),
-                Event::WrongWay { container } => {
+                Event::WrongWay { container, .. } => {
                     let rail = self.terminal.boxes.iter().chain(&self.east.boxes).any(|b| b.id == *container && b.rail);
                     Some(if rail { "That box goes by train." } else { "That box goes by road." }.to_string())
                 }
                 Event::TrainLeft { boxes: 0, .. } => Some("The train left empty.".to_string()),
-                Event::WarehouseFull => Some("The warehouse is full.".to_string()),
+                Event::WarehouseFull { .. } => Some("The warehouse is full.".to_string()),
                 Event::ContractTaken => Some("From tomorrow: the line's ships on time.".to_string()),
                 Event::ContractLost { forfeit } => Some(format!("Contract lost. -${forfeit}")),
                 Event::FreightTaken => {
@@ -2373,12 +2444,12 @@ impl World {
                 Event::FreightLost { forfeit } => Some(format!("Too few boxes by rail. -${forfeit}")),
                 Event::FreightKept { bonus } => Some(format!("Haulage deal kept! +${bonus}")),
                 Event::Bunkered { pay, .. } => Some(format!("Fuelled from the barge. +${pay}")),
-                Event::BargeBumped { cost } => Some(format!("Bumped the hull! -${cost}")),
-                Event::BargeFilled => Some("The barge is full again.".to_string()),
+                Event::BargeBumped { cost, .. } => Some(format!("Bumped the hull! -${cost}")),
+                Event::BargeFilled { .. } => Some("The barge is full again.".to_string()),
                 Event::CraneBroke { east: false } => Some("The crane has broken down!".to_string()),
                 Event::CraneBroke { east: true } => Some("The east crane has broken down!".to_string()),
                 Event::CraneFixed { .. } => Some("The crane is working again.".to_string()),
-                Event::PartWasted { cost } => Some(format!("A part wasted. -${cost}")),
+                Event::PartWasted { cost, .. } => Some(format!("A part wasted. -${cost}")),
                 Event::PassChecked { waved: true, right: true, .. } => Some(format!("Pass good, waved in. +${}", self.tuning.checks.fee)),
                 Event::PassChecked { waved: false, right: true, .. } => Some(format!("A forged pass, turned away! +${}", self.tuning.checks.reward)),
                 Event::PassChecked { waved: false, right: false, .. } => Some("That pass was good. The truck went off empty.".to_string()),
@@ -2395,7 +2466,7 @@ impl World {
                 Event::StormBlowing => Some("The storm is here. Hold on!".to_string()),
                 Event::StormPassed => Some("The storm has passed.".to_string()),
                 Event::LineDoubled { .. } => Some("Line doubled up.".to_string()),
-                Event::CrateSold { fresh: true, pay } => Some(format!("Fresh fish! +${pay}")),
+                Event::CrateSold { fresh: true, pay, .. } => Some(format!("Fresh fish! +${pay}")),
                 Event::CrateSold { pay, .. } => Some(format!("Fish sold. +${pay}")),
                 Event::FerryDocked { .. } => Some("The ferry is in. Drive the cars off!".to_string()),
                 Event::CarParked { clean: true, pay, .. } => Some(format!("Neatly parked. +${pay}")),
@@ -2410,7 +2481,7 @@ impl World {
                 Event::TrainLeft { boxes, paid, .. } => Some(format!("The train left with {boxes}. +${paid}")),
                 Event::RakeComing { berth } => Some(format!("A rake for the {} siding.", if *berth == 0 { "box" } else { "east" })),
                 Event::CrewSorting { .. } => Some("The railway's crew take the rake.".to_string()),
-                Event::CutSet { berth, wagons, crew } => {
+                Event::CutSet { berth, wagons, crew, .. } => {
                     let by = if *crew { "Crew's cut" } else { "Cut set" };
                     Some(format!("{by}: {wagons} for the {} berth.", if *berth == 0 { "box" } else { "east" }))
                 }
@@ -2461,6 +2532,19 @@ impl Game for World {
 
     fn sound(event: &Event) -> Option<&'static str> {
         sounds::of(event)
+    }
+
+    /// Work is heard where it happens: at the edge of the view at half its
+    /// level, and not at all half a screen past it.
+    const HEARING: f32 = layout::SCREEN_W;
+
+    fn sound_at(event: &Event) -> Option<(f32, f32)> {
+        sounds::at(event)
+    }
+
+    fn ear(&self, _seat: u32) -> Option<(f32, f32)> {
+        let ear = self.ear();
+        Some((ear.x, ear.y))
     }
 
     fn new(seed: u64, tuning: Tuning) -> Self {

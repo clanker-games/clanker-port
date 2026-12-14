@@ -9,7 +9,7 @@ use port::boat::LineState;
 use port::layout::{BOLLARDS, quay_below};
 use port::mooring::{in_band, meter};
 use port::worker::Hands;
-use port::{Event, World, seconds};
+use port::{Event, Place, World, seconds};
 
 fn line(world: &World, i: usize) -> LineState {
     world.boat().unwrap().lines[i].state
@@ -19,7 +19,7 @@ fn line(world: &World, i: usize) -> LineState {
 fn a_press_under_the_bow_calls_for_its_line_and_the_crew_throws_it_to_you() {
     let mut world = at("lines_waiting");
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::LineThrown { boat: 0, line: 0 }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::LineThrown { boat: 0, line: 0, at: Place::NONE }), "{events:?}");
     let LineState::Thrown { to, .. } = line(&world, 0) else { panic!("{:?}", line(&world, 0)) };
     assert!(to.distance(world.worker.pos) < 6.0, "it comes to {to:?}, the worker is at {:?}", world.worker.pos);
 }
@@ -34,7 +34,7 @@ fn a_press_as_the_line_comes_down_catches_it_clean() {
         matches!(line(w, 0), LineState::Thrown { left, .. } if left <= catch + 1)
     });
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::LineCaught { boat: 0, line: 0 }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::LineCaught { boat: 0, line: 0, at: Place::NONE }), "{events:?}");
     assert_eq!(world.worker.hands, Hands::Line { line: 0 });
     assert!(world.boat().unwrap().lines[0].clean);
 }
@@ -45,14 +45,14 @@ fn a_press_too_early_does_not_catch_and_the_line_lands_on_the_quay() {
     press(&mut world, A);
     play(&mut world, 2, |_| Input::NONE);
     let early = press(&mut world, A);
-    assert!(!early.contains(&Event::LineCaught { boat: 0, line: 0 }), "{early:?}");
+    assert!(!early.iter().any(|e| e.unplaced() == Event::LineCaught { boat: 0, line: 0, at: Place::NONE }), "{early:?}");
     let landed = play(&mut world, 60, |_| Input::NONE);
-    assert!(landed.contains(&Event::LineLanded { boat: 0, line: 0 }), "{landed:?}");
+    assert!(landed.iter().any(|e| e.unplaced() == Event::LineLanded { boat: 0, line: 0, at: Place::NONE }), "{landed:?}");
     assert!(matches!(line(&world, 0), LineState::OnQuay { .. }));
 
     // It can still be picked up, though not clean.
     let picked = play(&mut world, 2, |w| if w.prev_input.a { Input::NONE } else { A });
-    assert!(picked.contains(&Event::LinePickedUp { boat: 0, line: 0 }), "{picked:?}");
+    assert!(picked.iter().any(|e| e.unplaced() == Event::LinePickedUp { boat: 0, line: 0, at: Place::NONE }), "{picked:?}");
     assert!(!world.boat().unwrap().lines[0].clean);
 }
 
@@ -101,7 +101,7 @@ fn wraps_in_the_green_make_the_line_fast_and_a_wrap_outside_it_slips() {
     press(&mut world, Input::NONE);
     play_until(&mut world, 120, |_| Input::NONE, |w| !in_band(meter(w.frame, since, &w.tuning), w.tuning.lines.wrap_band));
     let slip = press(&mut world, A);
-    assert!(slip.contains(&Event::Slipped { boat: 0, line: 0 }), "{slip:?}");
+    assert!(slip.iter().any(|e| e.unplaced() == Event::Slipped { boat: 0, line: 0, at: Place::NONE }), "{slip:?}");
 
     // Then three in the band.
     let mut fast = Vec::new();
@@ -111,7 +111,7 @@ fn wraps_in_the_green_make_the_line_fast_and_a_wrap_outside_it_slips() {
         fast = press(&mut world, A);
         assert!(fast.iter().any(|e| matches!(e, Event::Wrapped { .. })), "{fast:?}");
     }
-    assert!(fast.contains(&Event::LineFast { boat: 0, line: 0 }), "{fast:?}");
+    assert!(fast.iter().any(|e| e.unplaced() == Event::LineFast { boat: 0, line: 0, at: Place::NONE }), "{fast:?}");
     assert_eq!(line(&world, 0), LineState::Fast);
     assert_eq!(world.worker.hands, Hands::Empty);
     assert_eq!(world.boat().unwrap().lines[0].slips, 1);
@@ -134,7 +134,7 @@ fn x_drops_a_carried_line_on_the_quay() {
     let mut world = at("lines_waiting");
     play_until(&mut world, 600, port::autopilot::next_input, |w| w.worker.hands == Hands::Line { line: 0 });
     let events = press(&mut world, B);
-    assert!(events.contains(&Event::LineDropped { boat: 0, line: 0 }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::LineDropped { boat: 0, line: 0, at: Place::NONE }), "{events:?}");
     assert!(matches!(line(&world, 0), LineState::OnQuay { .. }));
 }
 
@@ -162,8 +162,8 @@ fn casting_off_both_lines_sends_the_fueled_boat_away() {
     let events = play_until(&mut world, 900, port::autopilot::next_input, |w| {
         w.boat().is_none()
     });
-    assert!(events.contains(&Event::CastOff { boat: 0, line: 0 }), "{events:?}");
-    assert!(events.contains(&Event::CastOff { boat: 0, line: 1 }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::CastOff { boat: 0, line: 0, at: Place::NONE }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::CastOff { boat: 0, line: 1, at: Place::NONE }), "{events:?}");
     assert!(events.contains(&Event::BoatLeaving { boat: 0 }), "{events:?}");
 }
 

@@ -2,6 +2,7 @@
 //! from its bin at the shed and hands it up to the crew at the quay's edge.
 //! Ice is heavy and provisions bulky, so the worker walks slower with them.
 
+use crate::Place;
 use serde::{Deserialize, Serialize};
 
 use crate::boat::Boat;
@@ -64,7 +65,7 @@ pub fn press(
             for item in Item::ALL {
                 if worker.near(BINS[item.index()], BIN_REACH) {
                     worker.hands = Hands::Item { item };
-                    events.push(Event::ItemTaken { item });
+                    events.push(Event::ItemTaken { item, at: Place::NONE });
                     return true;
                 }
             }
@@ -74,7 +75,7 @@ pub fn press(
             // Z at its own bin, or X anywhere, puts it back in stock.
             if b || (a && worker.near(BINS[item.index()], BIN_REACH)) {
                 worker.hands = Hands::Empty;
-                events.push(Event::ItemReturned { item });
+                events.push(Event::ItemReturned { item, at: Place::NONE });
                 return true;
             }
             if !a || !worker.near(HANDOFF, BIN_REACH + 4.0) {
@@ -87,10 +88,10 @@ pub fn press(
             if boat.still_wants(item) {
                 boat.delivered.push(item);
                 worker.hands = Hands::Empty;
-                events.push(Event::Delivered { boat: boat.id, item });
+                events.push(Event::Delivered { boat: boat.id, item, at: Place::NONE });
             } else {
                 boat.wrong_items += 1;
-                events.push(Event::WrongItem { boat: boat.id, item });
+                events.push(Event::WrongItem { boat: boat.id, item, at: Place::NONE });
             }
             true
         }

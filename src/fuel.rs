@@ -2,6 +2,7 @@
 //! the boat's fuel point, hold the trigger until the tank is full and no
 //! further, and hang the nozzle up again.
 
+use crate::Place;
 use engine::prelude::*;
 
 use crate::boat::Boat;
@@ -17,12 +18,12 @@ pub fn press(worker: &mut Worker, a: bool, b: bool, events: &mut Vec<Event>) -> 
     match worker.hands {
         Hands::Empty if a && worker.near(PUMP, PUMP_REACH) => {
             worker.hands = Hands::Nozzle;
-            events.push(Event::NozzleTaken);
+            events.push(Event::NozzleTaken { at: Place::NONE });
             true
         }
         Hands::Nozzle if b || (a && worker.near(PUMP, PUMP_REACH)) => {
             worker.hands = Hands::Empty;
-            events.push(Event::NozzleHung);
+            events.push(Event::NozzleHung { at: Place::NONE });
             true
         }
         _ => false,
@@ -40,7 +41,7 @@ pub fn pump(worker: &Worker, boat: &mut Boat, holding: bool, tuning: &Tuning, ev
     boat.filling = holding && at_fuel_point(worker, boat, tuning);
     if boat.filling {
         if !was {
-            events.push(Event::FuelStarted { boat: boat.id });
+            events.push(Event::FuelStarted { boat: boat.id, at: Place::NONE });
         }
         let fuel = &tuning.fuel;
         let rate = if boat.tank < fuel.slow_at * boat.tank_full { fuel.rate } else { fuel.slow_rate };
@@ -52,7 +53,7 @@ pub fn pump(worker: &Worker, boat: &mut Boat, holding: bool, tuning: &Tuning, ev
         let over = amount - into;
         if over > 0.0 {
             if boat.spilled == 0.0 {
-                events.push(Event::Spilled { boat: boat.id });
+                events.push(Event::Spilled { boat: boat.id, at: Place::NONE });
             }
             boat.spilled += over;
         }

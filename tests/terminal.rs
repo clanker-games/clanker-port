@@ -12,7 +12,7 @@ use port::mastery::Job;
 use port::port::{Build, Project};
 use port::terminal::{Boxed, Spot};
 use port::worker::Hands;
-use port::{Event, Tuning, World};
+use port::{Event, Place, Tuning, World};
 
 const RIGHT: Input = Input { right: true, ..Input::NONE };
 
@@ -98,7 +98,7 @@ fn the_spreader_picks_only_when_still_and_over_a_bay() {
     world.terminal.crane.sv = Vec2::ZERO;
     press(&mut world, Input::NONE);
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::Swinging));
+    assert!(events.iter().any(|e| e.unplaced() == Event::Swinging { at: Place::NONE }));
     assert!(world.terminal.on_spreader().is_none());
     // Still: picked, the bay's top box.
     world.terminal.crane.swing = Vec2::ZERO;
@@ -164,14 +164,14 @@ fn the_tractor_sets_a_box_only_in_its_row_and_a_truck_takes_it() {
     world.terminal.tractor.pos = slot(0, 3);
     world.worker.pos = world.terminal.tractor.pos;
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::WrongRow { row: 1 }));
+    assert!(events.iter().any(|e| e.unplaced() == Event::WrongRow { row: 1, at: Place::NONE }));
     assert!(world.terminal.on_trailer().is_some());
 
     world.terminal.tractor.pos = slot(1, 3);
     press(&mut world, Input::NONE);
     let money = world.ledger.money;
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::BoxStacked { container: id, row: 1, slot: 3 }));
+    assert!(events.iter().any(|e| e.unplaced() == Event::BoxStacked { container: id, row: 1, slot: 3, at: Place::NONE }));
     assert_eq!(world.ledger.money - money, tuning.feeder.box_price);
     assert_eq!(world.day.stats.boxes, 1);
     assert_eq!(world.mastery.done[Job::Tractor.index()], 1);
@@ -192,12 +192,12 @@ fn the_tractor_loads_a_box_off_the_ground_only_when_slow() {
     world.terminal.tractor.vel = vec2(40.0, 0.0);
     world.worker.pos = world.terminal.tractor.pos;
     let events = press(&mut world, A);
-    assert!(!events.contains(&Event::BoxLoaded { container: id }));
+    assert!(!events.iter().any(|e| e.unplaced() == Event::BoxLoaded { container: id, at: Place::NONE }));
     world.terminal.tractor.pos = ground;
     world.terminal.tractor.vel = Vec2::ZERO;
     press(&mut world, Input::NONE);
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::BoxLoaded { container: id }));
+    assert!(events.iter().any(|e| e.unplaced() == Event::BoxLoaded { container: id, at: Place::NONE }));
     assert_eq!(world.terminal.on_trailer(), Some(0));
 }
 

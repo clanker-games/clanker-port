@@ -9,7 +9,7 @@ use engine::prelude::*;
 use port::boat::LineState;
 use port::layout::BOLLARDS;
 use port::mooring::taut;
-use port::{Event, Tuning, World, seconds};
+use port::{Event, Place, Tuning, World, seconds};
 
 #[test]
 fn the_tide_runs_through_its_range_over_a_day() {
@@ -36,7 +36,7 @@ fn days_start_at_different_tides() {
 fn a_line_made_fast_away_from_the_water_goes_taut() {
     let mut world = at("taut");
     let events = press(&mut world, Input::NONE);
-    assert!(events.contains(&Event::LineTaut { boat: 0, line: 0 }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::LineTaut { boat: 0, line: 0, at: Place::NONE }), "{events:?}");
     assert!(taut(world.boat().unwrap(), 0));
     assert!(!taut(world.boat().unwrap(), 1));
 }

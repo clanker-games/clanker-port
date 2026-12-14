@@ -133,12 +133,12 @@ fn an_owner_ashore_comes_back_to_the_stair_and_is_run_home() {
 fn x_at_the_stair_steps_ashore_and_z_there_takes_the_launch_again() {
     let mut world = at("moorings");
     let events = press(&mut world, B);
-    assert!(events.iter().any(|e| matches!(e, Event::Dismounted)));
+    assert!(events.iter().any(|e| matches!(e, Event::Dismounted { .. })));
     assert_eq!(world.worker.hands, Hands::Empty);
     assert_eq!(world.worker.pos, STAIR);
     assert_eq!(port::hud::hint(&world).as_str(), "Z: take the launch.");
     let events = press(&mut world, A);
-    assert!(events.iter().any(|e| matches!(e, Event::Mounted)));
+    assert!(events.iter().any(|e| matches!(e, Event::Mounted { .. })));
     assert_eq!(world.worker.hands, Hands::Launch);
 }
 

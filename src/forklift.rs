@@ -9,6 +9,7 @@
 //! and it is damaged: it still counts, less the cost of the damage, and earns
 //! no mastery.
 
+use crate::Place;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -133,7 +134,7 @@ pub fn mount(worker: &mut Worker, forklift: &Forklift, taken: bool, newly_a: boo
     }
     worker.hands = Hands::Forklift;
     worker.pos = forklift.pos;
-    events.push(Event::Mounted);
+    events.push(Event::Mounted { at: Place::NONE });
     true
 }
 
@@ -186,10 +187,10 @@ pub fn drive(
                     && forks.distance(APRON) <= t.reach
                 {
                     pallets[k].spot = Spot::Forks;
-                    events.push(Event::PalletLifted { pallet: pallets[k].id });
+                    events.push(Event::PalletLifted { pallet: pallets[k].id, at: Place::NONE });
                 } else if warehouse && let Some(k) = in_yard_near(pallets, forks, t.reach) {
                     pallets[k].spot = Spot::Forks;
-                    events.push(Event::PalletLifted { pallet: pallets[k].id });
+                    events.push(Event::PalletLifted { pallet: pallets[k].id, at: Place::NONE });
                 }
             }
             Some(k) => {
@@ -201,13 +202,13 @@ pub fn drive(
                 let damaged = speed > t.gentle;
                 if warehouse && forks.distance(DOOR) <= t.reach {
                     if quay.stock.len() >= capacity {
-                        events.push(Event::WarehouseFull);
+                        events.push(Event::WarehouseFull { at: Place::NONE });
                     } else {
                         let mut pallet = pallets.remove(k);
                         if !pallet.paid {
                             pay(&mut pallet, damaged, ledger, mastery, stats, tuning, events);
                         }
-                        events.push(Event::PalletStored { pallet: pallet.id });
+                        events.push(Event::PalletStored { pallet: pallet.id, at: Place::NONE });
                         quay.stock.push(pallet);
                     }
                 } else if let Some(slot) = slot {
@@ -216,7 +217,7 @@ pub fn drive(
                     if !pallet.paid {
                         pay(pallet, damaged, ledger, mastery, stats, tuning, events);
                     }
-                    events.push(Event::PalletSet { pallet: pallet.id, slot, damaged: pallet.damaged });
+                    events.push(Event::PalletSet { pallet: pallet.id, slot, damaged: pallet.damaged, at: Place::NONE });
                 }
             }
         }
@@ -224,7 +225,7 @@ pub fn drive(
     if newly.b && slow {
         driver.hands = Hands::Empty;
         driver.walked = 0;
-        events.push(Event::Dismounted);
+        events.push(Event::Dismounted { at: Place::NONE });
     }
 }
 

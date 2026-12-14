@@ -3,6 +3,7 @@
 //!
 //! The rules here judge a line the same whoever works it: you now, a hire later.
 
+use crate::Place;
 use engine::prelude::*;
 
 use crate::boat::{Boat, Line, LineState, Phase};
@@ -41,7 +42,7 @@ pub fn fly(boat: &mut Boat, events: &mut Vec<Event>) {
         if let LineState::Thrown { to, left } = line.state {
             if left <= 1 {
                 line.state = LineState::OnQuay { at: to };
-                events.push(Event::LineLanded { boat: boat.id, line: i });
+                events.push(Event::LineLanded { boat: boat.id, line: i, at: Place::NONE });
             } else {
                 line.state = LineState::Thrown { to, left: left - 1 };
             }
@@ -81,13 +82,13 @@ pub fn press(
                 }
                 if in_band(meter(frame, since, tuning), band(weather, tuning)) {
                     let wraps = wraps + 1;
-                    events.push(Event::Wrapped { boat: boat.id, line: i, wraps });
+                    events.push(Event::Wrapped { boat: boat.id, line: i, wraps, at: Place::NONE });
                     if wraps >= tuning.lines.wraps {
                         boat.lines[i].state = LineState::Fast;
                         boat.lines[i].tide_at = tide;
                         boat.lines[i].taut = 0;
                         worker.hands = Hands::Empty;
-                        events.push(Event::LineFast { boat: boat.id, line: i });
+                        events.push(Event::LineFast { boat: boat.id, line: i, at: Place::NONE });
                         if boat.moored() {
                             events.push(Event::Moored { boat: boat.id });
                         }
@@ -96,14 +97,14 @@ pub fn press(
                     }
                 } else {
                     boat.lines[i].slips += 1;
-                    events.push(Event::Slipped { boat: boat.id, line: i });
+                    events.push(Event::Slipped { boat: boat.id, line: i, at: Place::NONE });
                 }
                 return true;
             }
             if b {
                 boat.lines[i].state = LineState::OnQuay { at: worker.pos };
                 worker.hands = Hands::Empty;
-                events.push(Event::LineDropped { boat: boat.id, line: i });
+                events.push(Event::LineDropped { boat: boat.id, line: i, at: Place::NONE });
                 return true;
             }
             if !a {
@@ -114,7 +115,7 @@ pub fn press(
                 return true;
             }
             if worker.near(BOLLARDS[1 - i], reach) {
-                events.push(Event::WrongBollard { boat: boat.id, line: i });
+                events.push(Event::WrongBollard { boat: boat.id, line: i, at: Place::NONE });
                 return true;
             }
             false
@@ -134,7 +135,7 @@ pub fn press(
                             boat.lines[i].state = LineState::Carried;
                             boat.lines[i].clean = true;
                             worker.hands = Hands::Line { line: i };
-                            events.push(Event::LineCaught { boat: boat.id, line: i });
+                            events.push(Event::LineCaught { boat: boat.id, line: i, at: Place::NONE });
                             return true;
                         }
                     }
@@ -142,7 +143,7 @@ pub fn press(
                         if worker.near(at, reach) {
                             boat.lines[i].state = LineState::Carried;
                             worker.hands = Hands::Line { line: i };
-                            events.push(Event::LinePickedUp { boat: boat.id, line: i });
+                            events.push(Event::LinePickedUp { boat: boat.id, line: i, at: Place::NONE });
                             return true;
                         }
                     }
@@ -161,12 +162,12 @@ pub fn press(
                     LineState::Fast if boat.lines[i].taut > 0 && worker.near(BOLLARDS[i], reach) => {
                         boat.lines[i].tide_at = tide;
                         boat.lines[i].taut = 0;
-                        events.push(Event::LineEased { boat: boat.id, line: i });
+                        events.push(Event::LineEased { boat: boat.id, line: i, at: Place::NONE });
                         return true;
                     }
                     LineState::Fast if boat.ready_to_go() && gale != Gale::Blowing && worker.near(BOLLARDS[i], reach) => {
                         boat.lines[i].state = LineState::Released;
-                        events.push(Event::CastOff { boat: boat.id, line: i });
+                        events.push(Event::CastOff { boat: boat.id, line: i, at: Place::NONE });
                         if boat.lines.iter().all(|line| line.state == LineState::Released) {
                             boat.phase = Phase::Departing;
                             boat.cast_off_at = frame;
@@ -190,7 +191,7 @@ pub fn press(
                     let to = crate::worker::clamp_to(worker.pos + wobble, crate::layout::WALK);
                     let left = seconds(tuning.lines.throw_seconds).max(2);
                     boat.lines[i].state = LineState::Thrown { to, left };
-                    events.push(Event::LineThrown { boat: boat.id, line: i });
+                    events.push(Event::LineThrown { boat: boat.id, line: i, at: Place::NONE });
                     return true;
                 }
             }
@@ -220,7 +221,7 @@ pub fn strain(boat: &mut Boat, tide: f32, gale: Gale, tuning: &Tuning, events: &
         }
         line.taut += 1;
         if line.taut == 1 {
-            events.push(Event::LineTaut { boat: boat.id, line: i });
+            events.push(Event::LineTaut { boat: boat.id, line: i, at: Place::NONE });
         }
         let holds = if gusts { tuning.storm.strain } else { tuning.tide.strain };
         if line.taut > seconds(holds) {

@@ -11,7 +11,7 @@ use port::day::Day;
 use port::mastery::Job;
 use port::repair::{self, Fault};
 use port::worker::Hands;
-use port::{Event, Tuning, World};
+use port::{Event, Place, Tuning, World};
 
 /// Waits for the needle to be in (or, if `inside` is false, well out of)
 /// the green, then presses Z once.
@@ -60,7 +60,7 @@ fn three_presses_in_the_green_fix_the_crane() {
     let before = world.mastery.done[Job::Fitter.index()];
     for step in 1..=2u8 {
         let events = press_when(&mut world, true);
-        assert!(events.iter().any(|e| matches!(e, Event::RepairStep { step: s } if *s == step)), "{events:?}");
+        assert!(events.iter().any(|e| matches!(e, Event::RepairStep { step: s, .. } if *s == step)), "{events:?}");
         assert_eq!(world.worker.hands, Hands::Empty, "the press went to the repair, not the ladder");
     }
     let events = press_when(&mut world, true);
@@ -82,7 +82,7 @@ fn a_press_out_of_the_green_wastes_a_part() {
     let before = world.mastery.done[Job::Fitter.index()];
     let events = press_when(&mut world, false);
     let cost = world.tuning.repair.part_cost;
-    assert!(events.contains(&Event::PartWasted { cost }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::PartWasted { cost, at: Place::NONE }), "{events:?}");
     assert_eq!(world.ledger.money, money - cost);
     let fault = world.terminal.crane.fault.unwrap();
     assert_eq!((fault.steps, fault.missed), (0, 1));

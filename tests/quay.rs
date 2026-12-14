@@ -12,7 +12,7 @@ use port::mastery::Job;
 use port::port::{Build, Project};
 use port::quay::{self, Phase};
 use port::worker::Hands;
-use port::{Event, Tuning, World};
+use port::{Event, Place, Tuning, World};
 
 const B: Input = Input { b: true, ..Input::NONE };
 const A: Input = Input { a: true, ..Input::NONE };
@@ -97,14 +97,14 @@ fn a_lock_is_freed_only_while_the_light_is_on_it() {
         (quay::light(w.frame, c.berthed_at, &tuning) - LOCKS[0].x).abs() > 30.0
     });
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::LockMissed { coaster: c.id, lock: 0 }));
+    assert!(events.iter().any(|e| e.unplaced() == Event::LockMissed { coaster: c.id, lock: 0, at: Place::NONE }));
     assert!(!world.quay.coaster().unwrap().locks[0].free);
     // Wait for it to come over, and press: freed, but not clean.
     play_until(&mut world, 600, |_| Input::NONE, |w| {
         (quay::light(w.frame + 1, c.berthed_at, &tuning) - LOCKS[0].x).abs() <= 1.5
     });
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::LockFreed { coaster: c.id, lock: 0, clean: false }));
+    assert!(events.iter().any(|e| e.unplaced() == Event::LockFreed { coaster: c.id, lock: 0, clean: false, at: Place::NONE }));
     assert_eq!(world.mastery.done[Job::Lashing.index()], 0);
 
     // Lock 1, pressed right first time: clean, and counted.
@@ -113,7 +113,7 @@ fn a_lock_is_freed_only_while_the_light_is_on_it() {
         (quay::light(w.frame + 1, c.berthed_at, &tuning) - LOCKS[1].x).abs() <= 1.5
     });
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::LockFreed { coaster: c.id, lock: 1, clean: true }));
+    assert!(events.iter().any(|e| e.unplaced() == Event::LockFreed { coaster: c.id, lock: 1, clean: true, at: Place::NONE }));
     assert_eq!(world.mastery.done[Job::Lashing.index()], 1);
 }
 
@@ -224,7 +224,7 @@ fn a_truck_takes_each_pallet_from_the_yard() {
 fn you_climb_on_lift_the_pallet_and_climb_off() {
     let mut world = at("coaster_unloading");
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::Mounted));
+    assert!(events.iter().any(|e| e.unplaced() == Event::Mounted { at: Place::NONE }));
     assert_eq!(world.worker.hands, Hands::Forklift);
     // Lifting from afar does nothing; from beside the pallet, stopped, it lifts.
     press(&mut world, Input::NONE);
@@ -238,7 +238,7 @@ fn you_climb_on_lift_the_pallet_and_climb_off() {
     assert_eq!(world.quay.pallets[0].spot, Spot::Forks);
     // Off again.
     let events = press(&mut world, B);
-    assert!(events.contains(&Event::Dismounted));
+    assert!(events.iter().any(|e| e.unplaced() == Event::Dismounted { at: Place::NONE }));
     assert_eq!(world.worker.hands, Hands::Empty);
 }
 

@@ -7,6 +7,7 @@
 //! its boxes are off leaves without. Touching a hull hard costs a repair and
 //! the clean job.
 
+use crate::Place;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -120,7 +121,7 @@ pub fn mount(worker: &mut Worker, barge: &Barge, taken: bool, newly_a: bool, tun
     }
     worker.hands = Hands::Barge;
     worker.pos = barge.pos;
-    events.push(Event::Mounted);
+    events.push(Event::Mounted { at: Place::NONE });
     true
 }
 
@@ -165,7 +166,7 @@ pub fn drive(
                 barge.bumped = true;
                 ledger.money -= t.bump_cost;
                 stats.earned -= t.bump_cost;
-                events.push(Event::BargeBumped { cost: t.bump_cost });
+                events.push(Event::BargeBumped { cost: t.bump_cost, at: Place::NONE });
             }
         }
     }
@@ -182,7 +183,7 @@ pub fn drive(
             barge.full = true;
             barge.filling = 0;
             barge.bumped = false;
-            events.push(Event::BargeFilled);
+            events.push(Event::BargeFilled { at: Place::NONE });
         }
     } else {
         barge.filling = 0;
@@ -193,7 +194,7 @@ pub fn drive(
         skipper.hands = Hands::Empty;
         skipper.pos = STAIR;
         skipper.walked = 0;
-        events.push(Event::Dismounted);
+        events.push(Event::Dismounted { at: Place::NONE });
     }
 }
 
@@ -268,7 +269,7 @@ fn pump(
     if barge.at.is_none() {
         barge.at = Some((is_east, id));
         barge.pumped = 0;
-        events.push(Event::HoseOn);
+        events.push(Event::HoseOn { at: Place::NONE });
     }
     barge.pumped += 1;
     if barge.pumped < seconds(t.pump) {
@@ -289,5 +290,5 @@ fn pump(
     if clean {
         mastery.credit(Job::Bunker, 1, tuning, events);
     }
-    events.push(Event::Bunkered { ship: id, pay: t.pay, clean });
+    events.push(Event::Bunkered { ship: id, pay: t.pay, clean, at: Place::NONE });
 }

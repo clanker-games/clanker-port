@@ -6,6 +6,7 @@
 //! paying for each one it takes. A full warehouse takes no more, and the yard
 //! fills behind it.
 
+use crate::Place;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -83,7 +84,7 @@ pub fn step(
             if !full && !quay.stock.is_empty() && clock.saturating_sub(truck.since) >= seconds(w.load) {
                 truck.pallets.push(quay.stock.remove(0));
                 truck.since = clock;
-                events.push(Event::DockLoaded { truck: truck.id });
+                events.push(Event::DockLoaded { truck: truck.id, at: Place::NONE });
             }
             let waited = clock.saturating_sub(truck.since) >= seconds(w.load);
             if full || (quay.stock.is_empty() && waited) || overtime {

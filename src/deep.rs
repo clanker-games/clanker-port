@@ -6,6 +6,7 @@
 //! the fenders. Touching a bank, or the quay too fast, costs money and the
 //! clean work that mastery counts.
 
+use crate::Place;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -72,7 +73,7 @@ pub fn mount(
     {
         worker.hands = Hands::Pilot;
         worker.pos = ship.bridge();
-        events.push(Event::Mounted);
+        events.push(Event::Mounted { at: Place::NONE });
         return true;
     }
     if !tug_taken
@@ -81,7 +82,7 @@ pub fn mount(
     {
         worker.hands = Hands::Tug;
         worker.pos = terminal.tug.pos;
-        events.push(Event::Mounted);
+        events.push(Event::Mounted { at: Place::NONE });
         return true;
     }
     false
@@ -111,7 +112,7 @@ fn ashore(worker: &mut Worker, at: Vec2, events: &mut Vec<Event>) {
     worker.hands = Hands::Empty;
     worker.pos = at;
     worker.walked = 0;
-    events.push(Event::Dismounted);
+    events.push(Event::Dismounted { at: Place::NONE });
 }
 
 /// A step of the tug under its skipper: the arrows push it; against the
@@ -224,7 +225,7 @@ pub fn sail(
                     stats.earned -= cost;
                     stats.damaged += 1;
                     ship.touched = true;
-                    events.push(Event::BankTouched { ship: ship.id, cost });
+                    events.push(Event::BankTouched { ship: ship.id, cost, at: Place::NONE });
                 }
                 ship.contact = true;
             } else if bank_push(ship, water, CLEAR) == Vec2::ZERO {
@@ -427,7 +428,7 @@ fn quay(ship: &mut Feeder, ledger: &mut Ledger, stats: &mut DayStats, tuning: &T
         stats.earned -= cost;
         stats.damaged += 1;
         ship.touched = true;
-        events.push(Event::QuayHit { ship: ship.id, cost });
+        events.push(Event::QuayHit { ship: ship.id, cost, at: Place::NONE });
     }
     ship.contact = true;
     if ship.vel.y > 0.0 {

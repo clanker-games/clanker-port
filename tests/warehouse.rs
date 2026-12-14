@@ -98,7 +98,7 @@ fn a_full_warehouse_takes_no_more() {
         world.quay.stock.push(Pallet { id, spot: Spot::Apron, damaged: false, paid: true });
     }
     let events = play(&mut world, 1, |_| A);
-    assert!(events.iter().any(|e| matches!(e, Event::WarehouseFull)));
+    assert!(events.iter().any(|e| matches!(e, Event::WarehouseFull { .. })));
     assert!(forklift::on_forks(&world.quay.pallets).is_some(), "still on the forks");
 }
 

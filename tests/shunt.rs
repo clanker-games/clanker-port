@@ -164,7 +164,7 @@ fn the_points_throw_with_up_and_down_and_not_with_a_wagon_over_them() {
     assert_eq!(world.yard.points, Road::Box);
     let events = press(&mut world, DOWN);
     assert_eq!(world.yard.points, Road::Hold, "no east siding before the east berth");
-    assert!(events.iter().any(|e| matches!(e, Event::PointsThrown { road: Road::Hold })));
+    assert!(events.iter().any(|e| matches!(e, Event::PointsThrown { road: Road::Hold, .. })));
     // Held, the lever throws once.
     play(&mut world, 30, |_| DOWN);
     assert_eq!(world.yard.points, Road::Hold);
@@ -192,8 +192,8 @@ fn a_wagon_let_go_rolls_into_the_set_track_and_buffers_up() {
     let id = put(&mut world, Kind::Van, Road::Lead, 500.0 + ENGINE_PITCH, true);
     let money = world.ledger.money;
     let events = let_go(&mut world, 16.0);
-    assert!(events.iter().any(|e| matches!(e, Event::WagonLet { wagon } if *wagon == id)));
-    assert!(events.iter().any(|e| matches!(e, Event::Buffered { wagon } if *wagon == id)));
+    assert!(events.iter().any(|e| matches!(e, Event::WagonLet { wagon, .. } if *wagon == id)));
+    assert!(events.iter().any(|e| matches!(e, Event::Buffered { wagon, .. } if *wagon == id)));
     let w = wagon(&world, id);
     assert_eq!(w.road, Road::Hold);
     assert!((w.x - (wagon(&world, standing).x - 28.0)).abs() < 0.01, "buffer to buffer: {}", w.x);
@@ -230,7 +230,7 @@ fn a_wagon_let_go_too_slowly_stops_on_the_points_and_is_pushed_on() {
     assert!(wagon(&world, id).judged.is_none());
     let events = play_until(&mut world, port::seconds(60.0), autopilot::next_input, |w| w.terminal.train.is_some());
     assert_eq!(count(&events, |e| matches!(e, Event::RoughShunt { .. })), 0);
-    assert!(events.iter().any(|e| matches!(e, Event::CutSet { berth: 0, wagons: 1, crew: false })), "pushed on, then up to the mark");
+    assert!(events.iter().any(|e| matches!(e, Event::CutSet { berth: 0, wagons: 1, crew: false, .. })), "pushed on, then up to the mark");
 }
 
 #[test]
@@ -298,7 +298,7 @@ fn the_railway_crew_take_a_rake_nobody_touched() {
     assert_eq!(count(&events, |e| matches!(e, Event::CrewSorting { .. })), 0);
     let events = play(&mut world, port::seconds(t.crew_takes + 3.0), |_| Input::NONE);
     assert_eq!(count(&events, |e| matches!(e, Event::CrewSorting { berth: 0 })), 1);
-    assert!(events.iter().any(|e| matches!(e, Event::CutSet { berth: 0, wagons, crew: true } if *wagons == flats)));
+    assert!(events.iter().any(|e| matches!(e, Event::CutSet { berth: 0, wagons, crew: true, .. } if *wagons == flats)));
     assert!(world.yard.wagons.is_empty());
     assert_eq!(world.ledger.money, money, "unpaid");
     assert_eq!(world.mastery.done[Job::Shunter.index()], 0);
@@ -335,12 +335,12 @@ fn x_climbs_off_once_stopped_and_z_at_the_step_climbs_back_on() {
     play(&mut world, 2, |_| Input::NONE);
     let events = press(&mut world, B);
     assert_eq!(world.worker.hands, Hands::Empty);
-    assert!(events.iter().any(|e| matches!(e, Event::Dismounted)));
+    assert!(events.iter().any(|e| matches!(e, Event::Dismounted { .. })));
     assert!(world.walk().contains(world.worker.pos));
     press(&mut world, Input::NONE);
     let events = press(&mut world, A);
     assert_eq!(world.worker.hands, Hands::Shunter);
-    assert!(events.iter().any(|e| matches!(e, Event::Mounted)));
+    assert!(events.iter().any(|e| matches!(e, Event::Mounted { .. })));
 }
 
 #[test]

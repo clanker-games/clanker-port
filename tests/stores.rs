@@ -8,7 +8,7 @@ use engine::prelude::*;
 use port::layout::{BINS, HANDOFF};
 use port::stores::Item;
 use port::worker::Hands;
-use port::{Event, World, seconds};
+use port::{Event, Place, World, seconds};
 
 fn take(world: &mut World, item: Item) -> Vec<Event> {
     walk_to(world, BINS[item.index()]);
@@ -19,7 +19,7 @@ fn take(world: &mut World, item: Item) -> Vec<Event> {
 fn z_at_a_bin_takes_its_stores() {
     let mut world = at("stores_order");
     let events = take(&mut world, Item::Ice);
-    assert!(events.contains(&Event::ItemTaken { item: Item::Ice }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::ItemTaken { item: Item::Ice, at: Place::NONE }), "{events:?}");
     assert_eq!(world.worker.hands, Hands::Item { item: Item::Ice });
 }
 
@@ -47,7 +47,7 @@ fn handing_up_what_was_ordered_delivers_it() {
     take(&mut world, Item::Rope);
     walk_to(&mut world, HANDOFF);
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::Delivered { boat: 0, item: Item::Rope }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::Delivered { boat: 0, item: Item::Rope, at: Place::NONE }), "{events:?}");
     assert_eq!(world.worker.hands, Hands::Empty);
     assert_eq!(world.boat().unwrap().stores_left(), [Item::Ice]);
 }
@@ -58,12 +58,12 @@ fn stores_not_ordered_are_refused_and_stay_in_hand() {
     take(&mut world, Item::Provisions);
     walk_to(&mut world, HANDOFF);
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::WrongItem { boat: 0, item: Item::Provisions }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::WrongItem { boat: 0, item: Item::Provisions, at: Place::NONE }), "{events:?}");
     assert_eq!(world.worker.hands, Hands::Item { item: Item::Provisions });
     assert_eq!(world.boat().unwrap().wrong_items, 1);
     // X puts it back in stock.
     let events = press(&mut world, B);
-    assert!(events.contains(&Event::ItemReturned { item: Item::Provisions }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::ItemReturned { item: Item::Provisions, at: Place::NONE }), "{events:?}");
     assert_eq!(world.worker.hands, Hands::Empty);
 }
 

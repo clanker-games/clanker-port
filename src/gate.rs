@@ -13,6 +13,7 @@
 //! for each one as it leaves. A rail box will not go on a truck, nor a road
 //! box on a wagon.
 
+use crate::Place;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -418,7 +419,7 @@ pub fn drive(
     if newly.b && slow {
         driver.hands = Hands::Empty;
         driver.walked = 0;
-        events.push(Event::Dismounted);
+        events.push(Event::Dismounted { at: Place::NONE });
     }
 }
 
@@ -452,7 +453,7 @@ pub fn handle(
                 let container = &mut terminal.boxes[k];
                 container.spot = Spot::Stacker;
                 container.plugged = false;
-                events.push(Event::BoxLifted { container: container.id });
+                events.push(Event::BoxLifted { container: container.id, at: Place::NONE });
             }
         }
         Some(k) => {
@@ -467,7 +468,7 @@ pub fn handle(
                 .and_then(|train| train.room().find(|&w| train.wagon_at(w, track).distance(at) <= reach + 4.0));
             let rail = terminal.boxes[k].rail;
             if (rail && truck.is_some()) || (!rail && wagon.is_some()) {
-                events.push(Event::WrongWay { container: terminal.boxes[k].id });
+                events.push(Event::WrongWay { container: terminal.boxes[k].id, at: Place::NONE });
                 return;
             }
             if let (Some(w), Some(train)) = (wagon, terminal.train.as_mut()) {
@@ -477,7 +478,7 @@ pub fn handle(
                     mastery.credit(Job::Stacker, 1, tuning, events);
                 }
                 train.wagons[w] = Some(container);
-                events.push(Event::WagonLoaded { train: train.id, container: id });
+                events.push(Event::WagonLoaded { train: train.id, container: id, at: Place::NONE });
                 return;
             }
             if let Some(n) = truck {
@@ -494,7 +495,7 @@ pub fn handle(
                 ledger.money += pay;
                 stats.earned += pay;
                 stats.trucked += 1;
-                events.push(Event::TruckLoaded { truck: truck.id, container: container.id, quick });
+                events.push(Event::TruckLoaded { truck: truck.id, container: container.id, quick, at: Place::NONE });
                 return;
             }
             let row = terminal.boxes[k].row;
@@ -504,9 +505,9 @@ pub fn handle(
             match here {
                 Some((r, s)) if r == row => {
                     terminal.boxes[k].spot = Spot::Yard { row, slot: s, left: 0 };
-                    events.push(Event::BoxStacked { container: terminal.boxes[k].id, row, slot: s });
+                    events.push(Event::BoxStacked { container: terminal.boxes[k].id, row, slot: s, at: Place::NONE });
                 }
-                Some(_) => events.push(Event::WrongRow { row }),
+                Some(_) => events.push(Event::WrongRow { row, at: Place::NONE }),
                 None => {}
             }
         }
@@ -529,7 +530,7 @@ pub fn mount(
     if worker.near(terminal.stacker.pos, tuning.stacker.mount_reach) {
         worker.hands = Hands::Stacker;
         worker.pos = terminal.stacker.pos;
-        events.push(Event::Mounted);
+        events.push(Event::Mounted { at: Place::NONE });
         return true;
     }
     false

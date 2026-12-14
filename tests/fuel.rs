@@ -7,13 +7,13 @@ use common::{A, B, at, play, play_until, press, walk_to};
 use engine::prelude::*;
 use port::layout::{FUEL_SPOT, PUMP};
 use port::worker::Hands;
-use port::{Event, World};
+use port::{Event, Place, World};
 
 /// The worker holding the nozzle at the moored boat's fuel point.
 fn at_fuel_point() -> World {
     let mut world = at("moored");
     let events = press(&mut world, A);
-    assert!(events.contains(&Event::NozzleTaken), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::NozzleTaken { at: Place::NONE }), "{events:?}");
     walk_to(&mut world, FUEL_SPOT);
     world
 }
@@ -27,7 +27,7 @@ fn holding_z_at_the_fuel_point_fills_the_tank() {
     let mut world = at_fuel_point();
     let before = tank(&world);
     let events = play(&mut world, 30, |_| A);
-    assert!(events.contains(&Event::FuelStarted { boat: 0 }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::FuelStarted { boat: 0, at: Place::NONE }), "{events:?}");
     assert!(tank(&world) > before + 10.0, "{before} -> {}", tank(&world));
 }
 
@@ -55,7 +55,7 @@ fn letting_go_short_of_the_mark_leaves_the_job_open() {
 fn holding_on_past_full_spills_and_the_spill_is_charged() {
     let mut world = at_fuel_point();
     let events = play(&mut world, 60 * 8, |_| A);
-    assert!(events.contains(&Event::Spilled { boat: 0 }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::Spilled { boat: 0, at: Place::NONE }), "{events:?}");
     let boat = world.boat().unwrap();
     assert!(boat.spilled > 1.0);
     assert!(boat.tank <= boat.tank_full);
@@ -98,6 +98,6 @@ fn the_hose_reaches_only_so_far_from_the_pump() {
 fn x_hangs_the_nozzle_back_up_from_anywhere() {
     let mut world = at_fuel_point();
     let events = press(&mut world, B);
-    assert!(events.contains(&Event::NozzleHung), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::NozzleHung { at: Place::NONE }), "{events:?}");
     assert_eq!(world.worker.hands, Hands::Empty);
 }

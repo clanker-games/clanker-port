@@ -5,6 +5,7 @@
 //! mastery. A boat is not done until its hold is empty.
 
 
+use crate::Place;
 use crate::boat::Boat;
 use crate::day::DayStats;
 use crate::economy::Ledger;
@@ -63,7 +64,7 @@ pub fn press(
             }
             boat.landed += 1;
             worker.hands = Hands::Crate { since: clock };
-            events.push(Event::CrateTaken { boat: boat.id });
+            events.push(Event::CrateTaken { boat: boat.id, at: Place::NONE });
             true
         }
         Hands::Crate { since } => {
@@ -77,7 +78,7 @@ pub fn press(
                     mastery.credit(Job::Fish, 1, tuning, events);
                 }
                 worker.hands = Hands::Empty;
-                events.push(Event::CrateSold { fresh, pay });
+                events.push(Event::CrateSold { fresh, pay, at: Place::NONE });
                 return true;
             }
             if b && worker.near(HATCH, m.reach)
@@ -87,7 +88,7 @@ pub fn press(
             {
                 boat.landed -= 1;
                 worker.hands = Hands::Empty;
-                events.push(Event::CrateBack { boat: boat.id });
+                events.push(Event::CrateBack { boat: boat.id, at: Place::NONE });
                 return true;
             }
             false

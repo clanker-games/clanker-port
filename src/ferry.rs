@@ -6,6 +6,7 @@
 //! while. Cleared quickly, the ferry pays a bonus as it leaves; left too
 //! long, its own crew drives the rest off and there is no bonus.
 
+use crate::Place;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -231,7 +232,7 @@ pub fn board(worker: &mut Worker, ferries: &mut Ferries, newly_a: bool, tuning: 
     car.spot = Spot::Driven;
     worker.hands = Hands::Car { car: car.id };
     worker.pos = car.pos;
-    events.push(Event::CarTaken { car: car.id });
+    events.push(Event::CarTaken { car: car.id, at: Place::NONE });
     true
 }
 
@@ -276,7 +277,7 @@ pub fn drive(
         worker.hands = Hands::Empty;
         worker.pos = BAYS[bay] + vec2(9.0, 0.0);
         worker.walked = 0;
-        events.push(Event::CarParked { car: id, clean, pay });
+        events.push(Event::CarParked { car: id, clean, pay, at: Place::NONE });
         return;
     }
     let way = vec2(input.axis_x(), input.axis_y());

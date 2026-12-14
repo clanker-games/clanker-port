@@ -11,7 +11,7 @@ use port::bunker::{self, Bunker};
 use port::mastery::Job;
 use port::port::{Build, Project};
 use port::worker::Hands;
-use port::{Event, World};
+use port::{Event, Place, World};
 
 /// Steers the barge toward `target`, slowing as it gets there.
 fn steer(world: &World, target: Vec2) -> Input {
@@ -70,7 +70,8 @@ fn some_ships_want_fuel_the_same_ones_every_time() {
 fn you_board_the_barge_steer_to_the_flag_and_pump() {
     let mut world = at("bunker");
     let money = world.ledger.money;
-    assert_eq!(press(&mut world, A), [Event::Mounted]);
+    let events: Vec<Event> = press(&mut world, A).iter().map(Event::unplaced).collect();
+    assert_eq!(events, [Event::Mounted { at: Place::NONE }]);
     assert_eq!(world.worker.hands, Hands::Barge);
     let ship = world.terminal.feeders[0].clone();
     assert_eq!(ship.bunker, Bunker::Wants);
@@ -79,11 +80,11 @@ fn you_board_the_barge_steer_to_the_flag_and_pump() {
     // Held: the hose goes on, and the ship waits for it.
     let pump = port::seconds(world.tuning.bunker.pump);
     let events = play(&mut world, pump / 2, |_| Input { a: true, ..Input::NONE });
-    assert!(events.contains(&Event::HoseOn));
+    assert!(events.iter().any(|e| e.unplaced() == Event::HoseOn { at: Place::NONE }));
     assert!(world.terminal.feeders[0].bunkering);
     let events = play(&mut world, pump, |_| Input { a: true, ..Input::NONE });
     let pay = world.tuning.bunker.pay;
-    assert!(events.contains(&Event::Bunkered { ship: ship.id, pay, clean: true }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::Bunkered { ship: ship.id, pay, clean: true, at: Place::NONE }), "{events:?}");
     assert_eq!(world.terminal.feeders[0].bunker, Bunker::Fueled);
     assert!(!world.barge.full, "one load a ship");
     assert_eq!(world.ledger.money, money + pay);
@@ -93,10 +94,10 @@ fn you_board_the_barge_steer_to_the_flag_and_pump() {
     sail(&mut world, bunker::HOME);
     let fill = port::seconds(world.tuning.bunker.fill) + 2;
     let events = play(&mut world, fill, |_| Input::NONE);
-    assert!(events.contains(&Event::BargeFilled));
+    assert!(events.iter().any(|e| e.unplaced() == Event::BargeFilled { at: Place::NONE }));
     assert!(world.barge.full);
     let events = press(&mut world, Input { b: true, ..Input::NONE });
-    assert!(events.contains(&Event::Dismounted));
+    assert!(events.iter().any(|e| e.unplaced() == Event::Dismounted { at: Place::NONE }));
     assert_eq!(world.worker.hands, Hands::Empty);
     assert_eq!(world.worker.pos, bunker::STAIR);
 }
@@ -148,7 +149,7 @@ fn a_hard_bump_costs_a_repair_and_the_clean_job() {
         events.extend(play(&mut world, 1, |_| Input { down: true, ..Input::NONE }));
     }
     let cost = world.tuning.bunker.bump_cost;
-    assert!(events.contains(&Event::BargeBumped { cost }), "{events:?}");
+    assert!(events.iter().any(|e| e.unplaced() == Event::BargeBumped { cost, at: Place::NONE }), "{events:?}");
     assert!(world.barge.bumped);
     assert!(world.ledger.money <= money - cost);
     // Held outside the hull all the same.

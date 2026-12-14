@@ -16,6 +16,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- Work is heard where it happens: the hands on screen sound from their side of it, and those out of sight fade away, so a busy port is no longer a din from end to end. Horns, bells and warnings are still heard wherever you are.
+
 ## Fixes
 
 # v4 · 2026-12-14

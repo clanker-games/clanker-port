@@ -11,6 +11,7 @@
 //! Everything here is in world coordinates, along the yard's tracks: each
 //! wagon and the engine has an x, a speed and the track it is on.
 
+use crate::Place;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -446,7 +447,7 @@ fn set_cut(t: &mut Terminal, kinds: Vec<Kind>, crew: bool, clock: u32, ids: &mut
         cut: true,
         fetch: FETCH,
     });
-    events.push(Event::CutSet { berth, wagons: n as u32, crew });
+    events.push(Event::CutSet { berth, wagons: n as u32, crew, at: Place::NONE });
 }
 
 /// How far east the mainline engine comes from to take a cut.
@@ -463,7 +464,7 @@ pub fn mount(worker: &mut Worker, yard: &Yard, taken: bool, newly_a: bool, tunin
     worker.hands = Hands::Shunter;
     worker.pos = yard.engine.pos();
     worker.east = false;
-    events.push(Event::Mounted);
+    events.push(Event::Mounted { at: Place::NONE });
     true
 }
 
@@ -482,7 +483,7 @@ pub fn drive(driver: &mut Worker, yard: &mut Yard, east: bool, input: &Input, ne
         let to = if input.up { at.saturating_sub(1) } else { (at + 1).min(routes.len() - 1) };
         if routes[to] != yard.points {
             yard.points = routes[to];
-            events.push(Event::PointsThrown { road: yard.points });
+            events.push(Event::PointsThrown { road: yard.points, at: Place::NONE });
         }
     }
     yard.lever = pulled;
@@ -492,7 +493,7 @@ pub fn drive(driver: &mut Worker, yard: &mut Yard, east: bool, input: &Input, ne
         let w = &mut yard.wagons[k];
         w.hooked = false;
         w.v = yard.engine.v.max(0.0);
-        events.push(Event::WagonLet { wagon: w.id });
+        events.push(Event::WagonLet { wagon: w.id, at: Place::NONE });
     }
     if newly.b && yard.engine.v.abs() < 0.5 {
         yard.engine.v = 0.0;
@@ -501,7 +502,7 @@ pub fn drive(driver: &mut Worker, yard: &mut Yard, east: bool, input: &Input, ne
         let at = yard.step_at();
         driver.pos = vec2(at.x.clamp(walk.x, walk.right()), at.y.clamp(walk.y, walk.bottom()));
         driver.walked = 0;
-        events.push(Event::Dismounted);
+        events.push(Event::Dismounted { at: Place::NONE });
     }
 }
 
@@ -568,7 +569,7 @@ pub fn roll(
     yard.chuff += (e.v * DT).abs();
     if yard.chuff >= 24.0 {
         yard.chuff -= 24.0;
-        events.push(Event::Chuff);
+        events.push(Event::Chuff { at: Place::NONE });
     }
     for w in &mut yard.wagons {
         if !w.hooked {
@@ -663,7 +664,7 @@ fn settle(
         w.rough = true;
         ledger.money -= cost;
         stats.rough += 1;
-        events.push(Event::RoughShunt { wagon: w.id, cost });
+        events.push(Event::RoughShunt { wagon: w.id, cost, at: Place::NONE });
     };
     for road in Road::ROUTES {
         let mut free: Vec<usize> =
@@ -712,7 +713,7 @@ fn settle(
                             if closing > rough {
                                 bump(&mut yard.wagons[k], events);
                             }
-                            events.push(Event::Coupled { wagon: yard.wagons[k].id });
+                            events.push(Event::Coupled { wagon: yard.wagons[k].id, at: Place::NONE });
                             return true;
                         }
                         None => {
@@ -741,7 +742,7 @@ fn settle(
                 if closing > rough {
                     bump(w, events);
                 } else if closing > 0.5 {
-                    events.push(Event::Buffered { wagon: w.id });
+                    events.push(Event::Buffered { wagon: w.id, at: Place::NONE });
                 }
                 w.x = limit - WAGON_HALF;
                 w.v = w.v.min(limit_v.max(0.0));
@@ -762,7 +763,7 @@ fn pay(w: &mut Wagon, ledger: &mut Ledger, mastery: &mut Mastery, stats: &mut Da
     stats.earned += fee;
     stats.sorted += 1;
     mastery.credit(Job::Shunter, 1, tuning, events);
-    events.push(Event::WagonSorted { wagon: w.id, right: true, pay: fee });
+    events.push(Event::WagonSorted { wagon: w.id, right: true, pay: fee, at: Place::NONE });
 }
 
 /// Each wagon come to rest on a track off the points, clear of them, judged
@@ -778,7 +779,7 @@ fn judge(yard: &mut Yard, ledger: &mut Ledger, mastery: &mut Mastery, stats: &mu
                 pay(w, ledger, mastery, stats, tuning, events);
             }
         } else {
-            events.push(Event::WagonSorted { wagon: w.id, right: false, pay: 0 });
+            events.push(Event::WagonSorted { wagon: w.id, right: false, pay: 0, at: Place::NONE });
         }
     }
 }

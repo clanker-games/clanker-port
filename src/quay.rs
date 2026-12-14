@@ -8,6 +8,7 @@
 //! The quay's own gang puts a coaster's lines ashore: tying off a big ship by
 //! hand comes with the tugs (M7).
 
+use crate::Place;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -337,7 +338,7 @@ pub fn step(
     if landed.is_some() {
         let id = ids.next_id();
         quay.pallets.push(Pallet { id, spot: Spot::Apron, damaged: false, paid: false });
-        events.push(Event::PalletLanded { pallet: id });
+        events.push(Event::PalletLanded { pallet: id, at: Place::NONE });
     }
     if quay.warehouse {
         crate::warehouse::step(quay, day.clock, ids, overtime, ledger, &mut day.stats, tuning, events);
@@ -436,10 +437,10 @@ pub fn lash(
         if clean {
             mastery.credit(Job::Lashing, 1, tuning, events);
         }
-        events.push(Event::LockFreed { coaster: c.id, lock: i, clean });
+        events.push(Event::LockFreed { coaster: c.id, lock: i, clean, at: Place::NONE });
     } else {
         c.locks[i].misses += 1;
-        events.push(Event::LockMissed { coaster: c.id, lock: i });
+        events.push(Event::LockMissed { coaster: c.id, lock: i, at: Place::NONE });
     }
     true
 }
