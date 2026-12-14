@@ -89,10 +89,15 @@ fn the_board_hires_for_a_job_mastered_to_the_top_only() {
     let events = press(&mut world, A);
     assert_eq!(events, [Event::Hired { job: Job::Lines }]);
     assert_eq!(world.crew, [crew::candidate(Job::Lines, 1, &world.tuning)]);
-    // Fuel is at level 2: no one to hire yet.
+    // Fuel is at level 2: no one to hire yet, only its guide to read.
     press(&mut world, Input { down: true, ..Input::NONE });
     play(&mut world, 1, |_| Input::NONE);
     assert!(press(&mut world, A).is_empty());
+    assert_eq!(world.board.unwrap().how, Some(Job::Fuel));
+    assert_eq!(world.crew.len(), 1);
+    play(&mut world, 1, |_| Input::NONE);
+    assert!(press(&mut world, B).is_empty(), "X closes the guide first");
+    play(&mut world, 1, |_| Input::NONE);
     // Close the board, and the next morning the linesman is on the pier.
     assert_eq!(press(&mut world, B), [Event::BoardClosed]);
     play(&mut world, 1, |_| Input::NONE);

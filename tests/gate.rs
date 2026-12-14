@@ -65,6 +65,27 @@ fn you_lift_a_box_and_set_it_on_a_waiting_truck_for_the_fee() {
 }
 
 #[test]
+fn a_truck_loaded_once_its_bar_is_no_longer_green_pays_but_does_not_count() {
+    let mut world = at("gate");
+    // The bar over a waiting truck is green while loading it is quick.
+    let bars = |world: &World| {
+        let mut list = DrawList::new();
+        world.draw(&mut list);
+        list.tagged("patience").filter_map(|c| if let Op::Rect { color, .. } = c.op { Some(color) } else { None }).collect::<Vec<_>>()
+    };
+    assert!(bars(&world).contains(&port::scene::pal::GREEN));
+    world.tuning.gate.quick = 0.0;
+    play(&mut world, 2, |_| Input::NONE);
+    assert!(!bars(&world).contains(&port::scene::pal::GREEN), "past quick, no longer green");
+    let money = world.ledger.money;
+    let events = play_until(&mut world, port::seconds(60.0), autopilot::next_input, |w| w.day.stats.trucked > 0);
+    assert!(events.iter().any(|e| matches!(e, Event::TruckLoaded { quick: false, .. })));
+    assert_eq!(world.ledger.money - money, world.tuning.gate.fee);
+    assert_eq!(world.mastery.done[Job::Stacker.index()], 0, "too slow to count");
+    assert_eq!(world.toast.as_ref().unwrap().text, "Loaded, but too slow to count.");
+}
+
+#[test]
 fn the_stacker_lifts_only_when_nearly_stopped_and_never_a_box_customs_holds() {
     let mut world = at("gate");
     play(&mut world, 1, |_| A);

@@ -93,8 +93,10 @@ fn channel(world: &World, x0: f32, x1: f32, d: &mut DrawList) {
 /// The berth's turning mark, pilot station and tug stair.
 pub fn fixtures(world: &World, d: &mut DrawList) {
     // The turning mark off the berth, where the pilot stops the ship: two
-    // yellow buoys north of where its middle should lie.
-    for (k, dx) in [-18.0f32, 18.0].iter().enumerate() {
+    // yellow buoys north of where its middle should lie, as far apart as it
+    // may stop off it.
+    let reach = world.tuning.pilot.reach;
+    for (k, dx) in [-reach, reach].iter().enumerate() {
         let bob = ((world.frame / 20 + k as u64) % 2) as f32;
         let at = vec2(TURN.x + dx, NORTH_BANK);
         d.sprite("buoy", at + vec2(1.0, 2.0)).frame(2).blend(Blend::Darker);

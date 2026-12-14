@@ -125,6 +125,60 @@ fn the_helm_turns_the_ship_only_with_way_on_and_the_tide_sets_it_north() {
 }
 
 #[test]
+fn let_go_the_helm_comes_back_amidships_and_she_straightens() {
+    let mut world = at("channel");
+    play(&mut world, 240, |_| LEFT);
+    play(&mut world, 60, |_| UP_LEFT);
+    let turned = ship(&world).heading;
+    assert!(turned > 0.02, "{turned}");
+    play(&mut world, 240, |_| LEFT);
+    let now = ship(&world).heading;
+    assert!(now > 0.0 && now < turned / 3.0, "eases back to straight: {turned} to {now}");
+}
+
+#[test]
+fn a_pilot_who_never_touches_the_helm_can_still_stop_her_on_the_mark() {
+    // Ahead, then astern to stop, the tide setting her north the whole way:
+    // pinned to the north bank, her middle can still stop by the buoys, and
+    // riding along the bank is one touch, not one a graze.
+    let mut world = at("channel");
+    let events = play_until(
+        &mut world,
+        port::seconds(150.0),
+        |w| {
+            let s = ship(w);
+            let (to_go, way) = (s.pos.x - TURN.x, -s.vel.x);
+            if to_go > 140.0 || (to_go > 8.0 && way < 1.5) {
+                LEFT
+            } else if way > 2.5 || to_go < -8.0 {
+                RIGHT
+            } else {
+                Input::NONE
+            }
+        },
+        |w| ship(w).phase == Phase::Turning,
+    );
+    assert_eq!(count(&events, |e| matches!(e, Event::ShipTurned { .. })), 1);
+    assert!(count(&events, |e| matches!(e, Event::BankTouched { .. })) <= 1);
+    assert_eq!(ship(&world).spin, 0.0, "it lies as it stopped, for the tug");
+}
+
+#[test]
+fn a_ship_stopped_close_under_the_top_drifts_down_to_leave_the_tug_room() {
+    let mut world = at("turning");
+    let half = ship(&world).class.half();
+    let room = port::layout::deep::TUG_WATER.y + 2.0 * world.tuning.tug.radius + 2.0;
+    let s = &mut world.terminal.feeders[0];
+    s.heading = 0.0;
+    s.pos.y = room + half.y - 10.0;
+    let y = s.pos.y;
+    play(&mut world, 1, |_| Input::NONE);
+    assert!(ship(&world).pos.y - y < 1.0, "no jump");
+    play(&mut world, 240, |_| Input::NONE);
+    assert!(ship(&world).pos.y - half.y >= room - 1.0, "{}", ship(&world).pos.y);
+}
+
+#[test]
 fn touching_a_bank_costs_once_a_touch_and_the_clean_passage() {
     let mut world = at("channel");
     let money = world.ledger.money;

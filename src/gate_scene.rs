@@ -116,7 +116,16 @@ pub fn trucks(world: &World, d: &mut DrawList) {
         if truck.waiting() {
             let waited = world.day.clock.saturating_sub(truck.since) as f32;
             let w = (24.0 * (1.0 - waited / patience)).clamp(1.0, 24.0);
-            let color = if waited / patience > 0.66 { pal::RED } else { pal::GREEN };
+            // Green while loading it is still quick, which counts toward
+            // the stacker's mastery; yellow after, red as it nears giving up.
+            let quick = crate::seconds(world.tuning.gate.quick) as f32;
+            let color = if waited <= quick {
+                pal::GREEN
+            } else if waited / patience > 0.8 {
+                pal::RED
+            } else {
+                pal::YELLOW
+            };
             d.rect(Rect::new(p.x - 12.0, p.y - 16.0, 24.0, 2.0), pal::NIGHT).tag("patience", truck.id);
             d.rect(Rect::new(p.x - 12.0, p.y - 16.0, w, 2.0), color).tag("patience", truck.id);
         }

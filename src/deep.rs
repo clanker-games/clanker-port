@@ -182,6 +182,10 @@ fn fend(tug: &mut Tug, ship: &mut Feeder, thrust: Vec2, tuning: &Tuning) {
     ship.torque += (arm.x * force.y - arm.y * force.x) * t.turn / t.push.max(0.0001);
 }
 
+/// How far clear of a bank a hull must come before touching it again costs
+/// again.
+const CLEAR: f32 = 3.0;
+
 /// A step of a Panamax on the water: under its pilot's orders in the
 /// channel, or pushed by the tug off its berth.
 #[allow(clippy::too_many_arguments)]
@@ -217,11 +221,14 @@ pub fn sail(
                     events.push(Event::BankTouched { ship: ship.id, cost });
                 }
                 ship.contact = true;
-            } else {
+            } else if bank_push(ship, water, CLEAR) == Vec2::ZERO {
+                // A graze that has not yet come clear is the same touch.
                 ship.contact = false;
             }
             if ship.pos.distance(TURN) <= tuning.pilot.reach && ship.vel.length() <= tuning.pilot.slow {
+                // The helm amidships: it lies as it stopped, for the tug.
                 ship.phase = Phase::Turning;
+                ship.spin = 0.0;
                 ship.contact = false;
                 let clean = !ship.touched;
                 if clean {
@@ -280,8 +287,15 @@ fn helm(ship: &mut Feeder, water: &Water, tuning: &Tuning) {
     fore = fore.clamp(-top / 2.0, top);
     ship.vel = -along * fore + across * side;
     // Up on the helm turns the bow north. The bow is at -along, so its y
-    // falls as the heading rises.
-    ship.spin = -ship.helm.y.clamp(-1.0, 1.0) * p.turn * handling * (fore.abs() / p.top);
+    // falls as the heading rises. It answers less the slower it goes, but
+    // keeps some steerage when nearly stopped; let go, the helm comes back
+    // amidships and the ship eases back to straight.
+    let steerage = (fore.abs() / p.top).clamp(0.0, 1.0).sqrt();
+    ship.spin = if ship.helm.y == 0.0 {
+        -ship.heading * p.steady * steerage
+    } else {
+        -ship.helm.y.clamp(-1.0, 1.0) * p.turn * handling * steerage
+    };
     ship.pos.y -= current_from(ship.pos.x, water.x0, tuning) * water.set * DT;
 }
 
@@ -318,6 +332,28 @@ fn corners(ship: &Feeder) -> [Vec2; 4] {
 /// quay, the small quay's end and any ship at the east berth; whether it
 /// touched one now.
 fn banks(ship: &mut Feeder, water: &Water) -> bool {
+    let push = bank_push(ship, water, 0.0);
+    if push == Vec2::ZERO {
+        return false;
+    }
+    ship.pos += push;
+    // It scrapes along: the way into the bank goes, and a little of the rest.
+    ship.vel *= 0.995;
+    if push.y > 0.0 {
+        ship.vel.y = ship.vel.y.max(0.0);
+    }
+    if push.y < 0.0 {
+        ship.vel.y = ship.vel.y.min(0.0);
+    }
+    if push.x != 0.0 {
+        ship.vel.x = ship.vel.x.max(0.0);
+    }
+    true
+}
+
+/// How far the hull must move to lie `margin` clear of every bank: zero
+/// when it does.
+fn bank_push(ship: &Feeder, water: &Water, margin: f32) -> Vec2 {
     let mut push = Vec2::ZERO;
     // The corners, and with a ship beside, points along both long sides:
     // a hull shorter than this one can lie between its ends.
@@ -338,32 +374,18 @@ fn banks(ship: &mut Feeder, water: &Water) -> bool {
                 bottom = bottom.min(*north);
             }
         }
+        let (top, bottom, west) = (top + margin, bottom - margin, BASIN_WEST + margin);
         if c.y < top {
             push.y = push.y.max(top - c.y);
         }
         if c.y > bottom {
             push.y = push.y.min(bottom - c.y);
         }
-        if c.x < BASIN_WEST {
-            push.x = push.x.max(BASIN_WEST - c.x);
+        if c.x < west {
+            push.x = push.x.max(west - c.x);
         }
     }
-    if push == Vec2::ZERO {
-        return false;
-    }
-    ship.pos += push;
-    // It scrapes along: the way into the bank goes, and a little of the rest.
-    ship.vel *= 0.98;
-    if push.y > 0.0 {
-        ship.vel.y = ship.vel.y.max(0.0);
-    }
-    if push.y < 0.0 {
-        ship.vel.y = ship.vel.y.min(0.0);
-    }
-    if push.x != 0.0 {
-        ship.vel.x = ship.vel.x.max(0.0);
-    }
-    true
+    push
 }
 
 /// The quay stops the hull at the fenders; coming against them faster than
@@ -373,11 +395,12 @@ fn quay(ship: &mut Feeder, ledger: &mut Ledger, stats: &mut DayStats, tuning: &T
     let line = BERTH.y + crate::terminal::Class::Panamax.half().y;
     let lows = [ship.at(vec2(-h.x, h.y)), ship.at(vec2(h.x, h.y))];
     let (k, deepest) = if lows[0].y > lows[1].y { (0, lows[0]) } else { (1, lows[1]) };
-    // Off its berth the ship keeps room north of it for the tug.
+    // Off its berth the ship keeps room north of it for the tug: stopped
+    // further north, it drifts down to leave it.
     let top = TUG_WATER.y + 2.0 * tuning.tug.radius + 2.0;
-    if ship.pos.y - h.y < top {
-        ship.pos.y = top + h.y;
-        ship.vel.y = ship.vel.y.max(0.0);
+    let short = top - (ship.pos.y - h.y);
+    if short > 0.0 {
+        ship.vel.y = ship.vel.y.max(short.min(8.0) * 1.5);
     }
     if deepest.y <= line {
         ship.contact = false;

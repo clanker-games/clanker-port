@@ -52,18 +52,21 @@ impl Tab {
     }
 }
 
-/// The board while it is open: the tab shown, the row picked, and the first
-/// row in view when the list is longer than the board.
+/// The board while it is open: the tab shown, the row picked, the first
+/// row in view when the list is longer than the board, and the job whose
+/// guide card is open over it, if any.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Board {
     pub tab: Tab,
     pub pick: usize,
     pub top: usize,
+    #[serde(default)]
+    pub how: Option<Job>,
 }
 
 impl Board {
     pub fn open(tab: Tab) -> Board {
-        Board { tab, pick: 0, top: 0 }
+        Board { tab, pick: 0, top: 0, how: None }
     }
 }
 
@@ -87,6 +90,8 @@ pub enum Act {
     Take,
     /// Take the rail freight firm's haulage deal on offer.
     TakeFreight,
+    /// Open a job's guide: how it is done and what counts toward mastery.
+    How(Job),
 }
 
 /// One row of a tab: its text in columns, its button's label, what the button
@@ -130,6 +135,9 @@ const BUTTON_W: f32 = 64.0;
 const DETAIL_Y: f32 = 152.0;
 const UP: Rect = Rect { x: 276.0, y: 149.0, w: 16.0, h: 12.0 };
 const DOWN: Rect = Rect { x: 296.0, y: 149.0, w: 16.0, h: 12.0 };
+/// A job's guide card, over the board, and its button back to the board.
+const CARD: Rect = Rect { x: 8.0, y: 30.0, w: 304.0, h: 132.0 };
+pub const CARD_BACK: Rect = Rect { x: 128.0, y: 146.0, w: 64.0, h: 12.0 };
 
 /// The summary's two buttons.
 pub const SUMMARY_BOARD: Rect = Rect { x: 52.0, y: 159.0, w: 110.0, h: 13.0 };
@@ -156,6 +164,9 @@ pub fn targets(world: &World) -> Vec<(Rect, Target)> {
             Stage::Working => Vec::new(),
         };
     };
+    if board.how.is_some() {
+        return vec![(CARD_BACK, Target::Close)];
+    }
     let mut out: Vec<(Rect, Target)> = Tab::ALL.iter().map(|t| (tab_rect(*t), Target::Tab(*t))).collect();
     out.push((CLOSE, Target::Close));
     let rows = rows(world, board.tab);
@@ -505,12 +516,13 @@ fn crew_row(world: &World, job: Job, east: bool) -> Row {
             };
             ("Hire".to_string(), Some(hire), detail)
         }
+        // Not yet mastered: its button opens its guide.
         None => {
             let detail = match world.mastery.progress(job, tuning) {
                 (done, Some(next)) => format!("Master it to hire: {done}/{next} jobs."),
                 (_, None) => "Master it to hire.".to_string(),
             };
-            ("Hire".to_string(), None, detail)
+            ("How?".to_string(), Some(Act::How(job)), detail)
         }
     };
     Row { cells, label, act, detail }
@@ -644,9 +656,12 @@ fn build_rows(world: &World) -> Vec<Row> {
 
 /// The board's line along the bottom: at most 39 characters.
 pub fn hint(board: &Board) -> String {
+    if board.how.is_some() {
+        return "Z or X: back to the board.".to_string();
+    }
     match board.tab {
         Tab::Ships => "Z: call in or pick berth. X: close.",
-        Tab::Crew => "Z: hire or let go. X: close.",
+        Tab::Crew => "Z: hire, let go, or how. X: close.",
         Tab::Build => "Z: build. Left/right: tab. X: close.",
         Tab::Day => "The day so far. Left/right: tab.",
         Tab::Goals => "One goal at a time. Left/right: tab.",
@@ -729,6 +744,37 @@ pub fn draw(world: &World, board: &Board, d: &mut DrawList) {
         button(d, UP, "^", false, board.top > 0, hover == Some(Target::Up), 5);
         button(d, DOWN, "v", false, board.top + VISIBLE < rows.len(), hover == Some(Target::Down), 5);
     }
+    if let Some(job) = board.how {
+        guide(world, job, hover == Some(Target::Close), d);
+    }
+}
+
+/// A job's guide card: its hand's name, how the job is done, what counts as
+/// clean work, and how far your mastery has come.
+fn guide(world: &World, job: Job, hover: bool, d: &mut DrawList) {
+    let r = CARD;
+    d.rect(Rect::new(r.x + 3.0, r.y + 3.0, r.w, r.h), pal::INK).blend(Blend::Darker).tag("guide", 0);
+    d.rect(r, pal::NIGHT).tag("guide", 0);
+    d.rect_outline(r, pal::PLANK_LIT).tag("guide", 0);
+    let title = job.hand_name().to_uppercase();
+    d.text(vec2(r.x + 8.0, r.y + 4.0), &title, pal::YELLOW).tag("guide", 1);
+    let level = world.mastery.level(job, &world.tuning);
+    let stars = crate::hud::stars(level);
+    d.text(vec2(r.right() - 8.0 - 8.0 * stars.len() as f32, r.y + 4.0), &stars, pal::YELLOW).tag("guide", 1);
+    d.line(vec2(r.x + 8.0, r.y + 15.0), vec2(r.right() - 9.0, r.y + 15.0), pal::PLANK).tag("guide", 0);
+    // The lines from "Counts:" on, what mastery counts, stand out.
+    let lines = job.guide();
+    let counts = lines.iter().position(|l| l.starts_with("Counts:")).unwrap_or(lines.len());
+    for (k, line) in lines.iter().enumerate() {
+        let colour = if k >= counts { pal::GREEN_LIT } else { pal::HULL_LIT };
+        d.text(vec2(r.x + 8.0, r.y + 19.0 + 10.0 * k as f32), *line, colour).tag("guide", 2);
+    }
+    let progress = match world.mastery.progress(job, &world.tuning) {
+        (done, Some(next)) => format!("Clean jobs {done}/{next} to level {}.", level + 1),
+        (_, None) => "Mastered: you can hire for it.".to_string(),
+    };
+    d.text(vec2(r.x + 8.0, r.y + 25.0 + 10.0 * lines.len() as f32), &progress, pal::FOAM).tag("guide", 3);
+    button(d, CARD_BACK, "Back", false, true, hover, 6);
 }
 
 /// A button: lit when `on` (the tab shown), dim when it cannot be pressed,

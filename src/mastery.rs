@@ -15,6 +15,9 @@ pub const JOBS: usize = Job::ALL.len();
 /// The highest level.
 pub const TOP: u8 = 3;
 
+/// The longest line of a job's guide, to fit its card.
+pub const GUIDE_WIDTH: usize = 36;
+
 /// A job on the pier.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -203,6 +206,149 @@ impl Job {
             Job::Ferry => "Car driver",
             Job::Fish => "Fish porter",
             Job::Launch => "Boatman",
+        }
+    }
+
+    /// How the job is done and what counts toward its mastery: the lines of
+    /// its card on the Crew tab, each at most `GUIDE_WIDTH` characters.
+    pub fn guide(self) -> &'static [&'static str] {
+        match self {
+            Job::Lines => &[
+                "A boat in throws its lines ashore.",
+                "Stand by the bollard it names, and",
+                "Z as the line lands to catch it.",
+                "Then Z in the green to wrap it.",
+                "Counts: a line caught from the air",
+                "and wrapped with no slip.",
+            ],
+            Job::Fuel => &[
+                "Take the nozzle at the pump, walk",
+                "the hose to the yellow mark by the",
+                "boat, and hold Z to fill its tank.",
+                "Let go as the gauge meets the line.",
+                "Counts: a tank filled with no spill.",
+            ],
+            Job::Stores => &[
+                "A moored boat names what it wants.",
+                "Z at the shed's bin to take it, then",
+                "Z by the crew to hand it up.",
+                "Counts: each item handed up that",
+                "was on its order.",
+            ],
+            Job::Lashing => &[
+                "A coaster's boxes are locked down.",
+                "Stand at each lock's mark: a light",
+                "runs along it. Z as it crosses the",
+                "lock frees it.",
+                "Counts: a lock freed with no miss.",
+            ],
+            Job::Forklift => &[
+                "Z by the forklift to climb on. Drive",
+                "the forks to a pallet, Z to lift it,",
+                "take it to a free yard slot, slow",
+                "right down, and Z to set it down.",
+                "Counts: a pallet set down gently.",
+            ],
+            Job::Crane => &[
+                "Climb the crane at its ladder. Run",
+                "out over a bay, Z to pick up a box,",
+                "bring it in over the lane, and let",
+                "the swing die before each Z.",
+                "Counts: a box set down still.",
+            ],
+            Job::Tractor => &[
+                "Climb on the tractor. Drive up to a",
+                "box in the lane and Z to load it,",
+                "then take it to a slot in the row on",
+                "its tag, slow down, and Z.",
+                "Counts: a box set in its row whole.",
+            ],
+            Job::Pilot => &[
+                "Board at the pilot post. Left goes",
+                "ahead, right astern, up/down steer.",
+                "The tide sets her north: lean into",
+                "it. Stop the mark under her middle",
+                "between the two yellow buoys.",
+                "Counts: a ship in touching no bank.",
+            ],
+            Job::Tug => &[
+                "Take the tug at its stair. Get on",
+                "the ship's sea side and push: at its",
+                "high end to turn it flat, amidships",
+                "to bring it in. Ease off near the",
+                "quay and let it settle on the mark.",
+                "Counts: a ship in with no hard hit.",
+            ],
+            Job::Reefer => &[
+                "Reefers are boxes that need power.",
+                "Once one is set in the yard, walk",
+                "to it and Z to plug it in.",
+                "Counts: a reefer plugged in before",
+                "its cargo warms.",
+            ],
+            Job::Customs => &[
+                "Customs flags some boxes. Walk to a",
+                "flagged box in the yard and hold Z",
+                "until the bar is full.",
+                "Counts: each flagged box cleared.",
+            ],
+            Job::Stacker => &[
+                "Trucks park in the bays for boxes.",
+                "Climb the stacker, Z by a yard box",
+                "to lift it, drive to the truck, slow",
+                "down, Z. A rail box goes on a wagon.",
+                "Counts: a truck loaded while its bar",
+                "is still green, or a wagon loaded.",
+            ],
+            Job::Bunker => &[
+                "Board the barge at its stair. Steer",
+                "to the yellow flag on a ship that",
+                "wants fuel, slow down, hold Z to",
+                "pump. Refill at the barge's mooring.",
+                "Counts: a ship fuelled, no bump.",
+            ],
+            Job::Fitter => &[
+                "A crane breaks down now and then.",
+                "Go to its ladder: a needle swings.",
+                "Z when it is in the green, for each",
+                "part, until the crane is fixed.",
+                "Counts: a crane fixed, none wasted.",
+            ],
+            Job::Clerk => &[
+                "Trucks stop at the gate house. Read",
+                "the pass against the plate: Z waves",
+                "a good one in, X turns away a",
+                "forged one, a letter off the plate.",
+                "Counts: each pass judged rightly.",
+            ],
+            Job::Fire => &[
+                "Now and then a yard box takes fire.",
+                "Take the extinguisher from the red",
+                "cabinet, go to the box, hold Z to",
+                "spray it until the fire is out.",
+                "Counts: a fire out before it is",
+                "half burnt.",
+            ],
+            Job::Ferry => &[
+                "When the ferry is in, Z by a car at",
+                "the ramp to drive it off. Park it in",
+                "a free bay, square and upright, Z.",
+                "Counts: a car parked neatly.",
+            ],
+            Job::Fish => &[
+                "A boat with fish has crates aboard.",
+                "Z at its hatch to take a crate, then",
+                "hurry to the market stall and Z.",
+                "Counts: a crate sold fresh, brought",
+                "within a few seconds.",
+            ],
+            Job::Launch => &[
+                "Yacht owners want rides. Take the",
+                "launch, drive by a yacht's stern,",
+                "stop, Z to take them aboard, then",
+                "back to the stair and Z to land.",
+                "Counts: each rider landed.",
+            ],
         }
     }
 

@@ -233,10 +233,11 @@ accel = 6.0            # pixels per second per second, ahead or astern
 drag = 0.25            # a share of its way lost each second
 side_drag = 2.5        # how fast it stops sliding sideways
 top = 22.0
-turn = 0.35            # radians a second, at full speed; less when slower
+turn = 0.18            # radians a second, at full speed; less when slower
+steady = 0.5           # with the helm let go, a share of its angle it loses each second
 current = 1.2          # pixels a second the tide sets it north in the channel
-slow = 4.0             # stopped enough to hand over to the tug
-reach = 18.0           # how near the turning mark it must stop
+slow = 5.0             # stopped enough to hand over to the tug
+reach = 24.0           # how near the turning mark its middle must stop
 bank_cost = 300        # each touch of a bank
 mount_reach = 14.0
 
@@ -299,7 +300,7 @@ handling = 0.6
 truck_gap = 5.0
 truck_speed = 50.0
 patience = 60.0
-quick = 25.0
+quick = 35.0           # a truck loaded this soon after it parks counts toward the stacker's mastery
 fee = 30
 
 [stacker]

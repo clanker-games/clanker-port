@@ -356,6 +356,18 @@ fn pilot_gauge(world: &World, d: &mut DrawList) {
     let share = (speed / p.top).clamp(0.0, 1.0);
     let color = if speed <= p.slow { pal::GREEN } else { pal::RED };
     d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
+    // A mark at its middle, the point to stop between the yellow buoys:
+    // green once it is near enough.
+    let near = ship.pos.distance(crate::layout::deep::TURN) <= p.reach;
+    let color = if near { pal::GREEN } else { pal::YELLOW };
+    // Under its south side, pointing up at it, clear of the top bar.
+    let mid = ship.at(vec2(0.0, ship.class.half().y + 2.0));
+    let mid = vec2(mid.x.round(), mid.y.round());
+    for k in 0..3 {
+        let w = k as f32;
+        let y = mid.y + k as f32;
+        d.line(vec2(mid.x - w, y), vec2(mid.x + w, y), color).tag("pilot_mark", 0);
+    }
 }
 
 /// The next thing to do bringing a Panamax in, if anything.
@@ -368,13 +380,20 @@ fn deep_hint(world: &World) -> Option<String> {
     match w.hands {
         Hands::Pilot => {
             let ship = ship?;
+            if ship.contact {
+                return Some("On the bank! Steer off it.".to_string());
+            }
+            if ship.heading.abs() > 0.08 {
+                let way = if ship.heading > 0.0 { "down" } else { "up" };
+                return Some(format!("Hold left and {way} to straighten her."));
+            }
             if ship.pos.distance(TURN) > 60.0 {
                 return Some("Left ahead, right astern, up/down helm".to_string());
             }
             if ship.vel.length() > tuning.pilot.slow {
                 return Some("Slow down. Right is astern.".to_string());
             }
-            Some("Stop between the yellow buoys.".to_string())
+            Some("Stop its mark between the buoys.".to_string())
         }
         Hands::Tug => {
             let Some(ship) = ship.filter(|s| s.phase == FeederPhase::Turning) else {

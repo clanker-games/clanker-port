@@ -11,9 +11,19 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Piloting a Panamax is gentler: the helm turns her less sharply, she straightens herself when you let go, and she still answers a little when nearly stopped.
+- The stopping mark between the yellow buoys is wider, and a yellow arrow under the ship's middle shows the point to stop there; it turns green once she is close enough.
+- A truck can wait a little longer for the reach stacker and still count toward its mastery.
+
 ## Interface
 
+- Every job not yet mastered has a How? button on the Crew tab: a card with how the job is done, what counts toward its mastery, and how far you have come.
+- A waiting truck's bar stays green only while loading it still counts toward mastery, then turns yellow, and red as the truck is about to give up; each load says whether it counted.
+- New pilot hints for a ship on the bank or turned too far.
+
 ## Fixes
+
+- A Panamax pinned against the north bank by the tide can now be stopped on the mark, and riding along a bank costs one touch, not one for every graze.
 
 # v2 · 2026-12-13
 

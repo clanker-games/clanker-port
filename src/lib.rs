@@ -735,6 +735,8 @@ pub struct PilotTuning {
     pub side_drag: f32,
     pub top: f32,
     pub turn: f32,
+    /// With the helm let go, how fast the heading eases back to straight.
+    pub steady: f32,
     pub current: f32,
     pub slow: f32,
     pub reach: f32,
@@ -2046,6 +2048,15 @@ impl World {
             self.day.stage = Stage::Summary { since: since + 1 };
         }
         let clicked = if newly.mouse_left { board::target_at(self, input.pointer) } else { None };
+        // A job's guide is open over the board: Z, X, Enter or its button
+        // close it, back to the board.
+        if board.how.is_some() {
+            if newly.a || newly.b || newly.start || clicked == Some(Target::Close) {
+                board.how = None;
+                self.board = Some(board);
+            }
+            return;
+        }
         if newly.b || newly.start || clicked == Some(Target::Close) {
             self.board = None;
             events.push(Event::BoardClosed);
@@ -2167,6 +2178,11 @@ impl World {
                     events.push(Event::FreightTaken);
                 }
             }
+            Act::How(job) => {
+                if let Some(board) = &mut self.board {
+                    board.how = Some(job);
+                }
+            }
             Act::Buy(project) => {
                 let before = self.ledger.money;
                 self.port.buy(project, &mut self.ledger.money, &self.tuning, events);
@@ -2281,6 +2297,8 @@ impl World {
                 Event::QuayHit { cost, .. } => Some(format!("Hit the quay hard! -${cost}")),
                 Event::ReeferPlugged { .. } => Some(format!("Reefer on power. +${}", self.tuning.reefer.bonus)),
                 Event::ReeferSpoiled { cost, .. } => Some(format!("A reefer spoiled! -${cost}")),
+                Event::TruckLoaded { quick: true, .. } => Some("Loaded quick: it counts to mastery.".to_string()),
+                Event::TruckLoaded { quick: false, .. } => Some("Loaded, but too slow to count.".to_string()),
                 Event::CustomsCleared { .. } => Some(format!("Cleared by customs. +${}", self.tuning.customs.fee)),
                 _ => continue,
             };

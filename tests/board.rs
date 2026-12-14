@@ -142,8 +142,9 @@ fn a_hand_hired_during_the_day_starts_tomorrow() {
     let rows = board::rows(&world, Tab::Crew);
     assert!(rows[0].detail.ends_with("starts tomorrow."), "{:?}", rows[0].detail);
     assert_eq!(rows[0].label, "Let go");
-    // A job not mastered cannot be hired for.
-    assert_eq!(rows[1].act, None);
+    // A job not mastered cannot be hired for: its button shows how it is done.
+    assert_eq!(rows[1].act, Some(Act::How(Job::Fuel)));
+    assert_eq!(rows[1].label, "How?");
     // Close the board, end the day, start the next: the linesman is there.
     press(&mut world, B);
     world.day.schedule.clear();
@@ -180,7 +181,10 @@ fn the_summary_opens_the_board_and_starts_the_next_day() {
     // Z on the board is the board's, not the next day.
     press(&mut world, A);
     assert!(matches!(world.day.stage, Stage::Summary { .. }));
+    assert!(world.board.unwrap().how.is_some(), "it opened the job's guide");
     click(&mut world, Target::Close);
+    click(&mut world, Target::Close);
+    assert!(world.board.is_none());
     let events = click(&mut world, Target::NextDay);
     assert!(events.contains(&Event::DayStarted { day: 2 }), "{events:?}");
 }
@@ -297,4 +301,49 @@ fn the_day_tab_lists_the_days_figures_as_the_port_grows() {
         assert!(row.cells[1].0 + 8.0 * row.cells[1].1.len() as f32 <= row.cells[2].0 - 4.0, "{}", row.cells[1].1);
     }
     assert_eq!(rows.last().unwrap().cells[1].1, "5 stars");
+}
+
+#[test]
+fn a_job_not_yet_mastered_shows_its_guide_from_the_crew_tab() {
+    let mut world = World::new(1, Tuning::default());
+    press(&mut world, START);
+    press(&mut world, Input::NONE);
+    press(&mut world, RIGHT);
+    assert_eq!(tab(&world), Tab::Crew);
+    assert_eq!(board::rows(&world, Tab::Crew)[0].label, "How?");
+    // Z opens the linesman's guide over the board; the day still waits.
+    assert!(press(&mut world, A).is_empty());
+    assert_eq!(world.board.unwrap().how, Some(Job::Lines));
+    assert_eq!(board::hint(&world.board.unwrap()), "Z or X: back to the board.");
+    let mut list = DrawList::new();
+    world.draw(&mut list);
+    assert!(list.tagged("guide").count() > 0);
+    // The arrows do nothing under it; Z, X or its button close it, back
+    // to the board.
+    press(&mut world, Input::NONE);
+    press(&mut world, RIGHT);
+    assert_eq!(world.board.unwrap().how, Some(Job::Lines));
+    assert_eq!(tab(&world), Tab::Crew);
+    press(&mut world, Input::NONE);
+    press(&mut world, B);
+    assert_eq!(world.board.unwrap().how, None, "the board stays open");
+    press(&mut world, Input::NONE);
+    press(&mut world, A);
+    assert_eq!(world.board.unwrap().how, Some(Job::Lines));
+    click(&mut world, Target::Close);
+    assert_eq!(world.board.unwrap().how, None);
+    assert_eq!(tab(&world), Tab::Crew);
+}
+
+#[test]
+fn every_job_has_a_guide_that_fits_its_card_and_says_what_counts() {
+    use port::mastery::GUIDE_WIDTH;
+    for job in Job::ALL {
+        let lines = job.guide();
+        assert!((3..=6).contains(&lines.len()), "{job:?}");
+        for line in lines {
+            assert!(line.len() <= GUIDE_WIDTH, "{job:?}: {line:?} is {} characters", line.len());
+        }
+        assert_eq!(lines.iter().filter(|l| l.starts_with("Counts:")).count(), 1, "{job:?}");
+    }
 }
