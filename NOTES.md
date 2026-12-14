@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v3 · 2026-12-14
+
+## Gameplay
+
 - Piloting a Panamax is gentler: the helm turns her less sharply, she straightens herself when you let go, and she still answers a little when nearly stopped.
 - The stopping mark between the yellow buoys is wider, and a yellow arrow under the ship's middle shows the point to stop there; it turns green once she is close enough.
 - A truck can wait a little longer for the reach stacker and still count toward its mastery.
