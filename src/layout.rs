@@ -47,8 +47,10 @@ pub const WALK: Rect = spread(Rect::new(6.0, 106.0, 308.0, 68.0));
 
 /// The middle of a boat at its berth.
 pub const BERTH: Vec2 = vec2(160.0, 89.0);
-/// A boat comes in from here and leaves to here, off the right edge.
-pub const OFFSHORE_X: f32 = 380.0;
+/// A boat comes in from here, off the top edge, heading south.
+pub const BOAT_IN: Vec2 = vec2(250.0, -40.0);
+/// A worked boat leaves to here, off the left edge, the way its bow points.
+pub const BOAT_OUT: Vec2 = vec2(-60.0, BERTH.y);
 
 /// The bow bollard, then the stern bollard, on the quay's edge.
 pub const BOLLARDS: [Vec2; 2] = [vec2(120.0, 106.0), vec2(200.0, 106.0)];
@@ -90,8 +92,6 @@ pub const BINS: [Vec2; 3] = [at(240.0, 160.0), at(259.0, 160.0), at(278.0, 160.0
 /// Where the worker hands stores up to the boat's crew.
 pub const HANDOFF: Vec2 = vec2(146.0, 108.0);
 
-/// The tide board, a post at the quay's edge marked in metres.
-pub const TIDE_BOARD: Vec2 = vec2(300.0, 78.0);
 
 /// The canvas is this wide, and so is the port until the small quay is built.
 pub const SCREEN_W: f32 = 320.0;

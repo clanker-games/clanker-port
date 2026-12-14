@@ -134,6 +134,67 @@ outline k
 ...Kkkk...
 ..........
 
+# The breakwater from above: armour stone and its concrete crest, its root at the origin.
+sprite breakwater
+origin 14 55
+outline k
+............................
+............mmmmmmm.........
+........mNNNmKNHHmMM........
+......mmmmKNmKNNmmmmmM......
+.....mNHNmKmmKKmmmNHHMM.....
+.....mNNmmKKKKKKKKNNmNk.....
+.....MNKmKMhhhhhhKmmNNmM....
+...mNHNNmMhgggggghKNHHmMM...
+...mmNNmMhggggghgGhKNmmMM...
+...mNmmmMhgGggggGgGKmNNNm...
+...NHNHHMhggggggggGKNHHNm...
+...mNNNNMhggggggghGKNNNmM...
+..mMmKNmMhggggggggGKNKmmMk..
+..mmNmKKmMhgggghgGKHNNmKkk..
+..NNmmKKNKMhggggGKNNNmmmkk..
+..mMmNNNNNMhggggGKmmmmmNmk..
+..MMNHHNNmMhggggGKKKKKNHNM..
+..kkNNNNmmMhhhhhGKKKKKNNMM..
+..kkKmmmmKMhggggGKNKKKKKkk..
+....KKKKKKMhggggGKHNmmKKkk..
+..mNHmmNKKMhggggGKNmmNHHmM..
+..mmNHHNNmMhggggGKmmmNNNMM..
+..kmNNNKmmMhgggGGKKKKKKKkk..
+..mNHNmmKmMhGGGGGKKKKKKKmk..
+..mmNmmmKKMhhhhhGKKNKKNHNM..
+..kMmmmMNKMhggggGKHNmmmKMM..
+..kkKKNNNNMhgghgGKmmmmmKmk..
+...KKNHHNNMhggggGKHHNNNNNM..
+....KNNNmmMhghggGKNNNmNHHM..
+...NNNmKmmMhGgggGKNmmKNNmM..
+..mHHmmKKKMhGGGGGKKKKKmmmM..
+..mNmmmKKKMhhhhhGKKKKKKKKk..
+..kmmmKKKKMhggggGKKKKKKKKk..
+..kKmHHNNNMhgghgGKKKNKKK....
+...KNNNNNmMhhgghGKHHNNmK....
+..mNNNKmmmMhGghgGKNNmNHHNm..
+..mHHmKKKKMhggggGKKKKNNNmM..
+..mNmmKKKKMhGGGGGKKNKKKmmk..
+..MmmmKNNKMhhhhhGKHHNmNHHm..
+..kKNNHHNNMhgggGGKNNmKNNmM..
+..kKKNNNmmMhggggGKmmmKKKKk..
+...KKKKKKKMhggggGKKKKKKKKkk.
+..mHNNHHNNMhggggGKKNNNKHNMM.
+.kmmNNNNNmMhggggGKHHNmmKmMM.
+.kkKKNNmmmMhGGGGGKNmmmmKKMk.
+..kKKKKKKKMhhhhhGKKKNKKKNkk.
+.mNHNmKKKKMhggggGKNHHNNNKmM.
+.mmmmNHHNNMhggggGKNNNNmmmkM.
+.kMmKNNNNmMhggggGKKmmmmKKkk.
+.kkKKKNmmmMhggggGKKKNKKKKkk.
+..mHHNKKKKMhGgggGKHHNNmKK...
+..mNNNNNNmMhGGGGGKNNNNHHNmM.
+..kNNHHNmmMhhhhhGKNmmNNNmMM.
+..kNNNmmmmMhggGgGKKKKKNNNmk.
+.mNHNmKmmmMhggggGKKKNKNHHMk.
+.mmNmmKKKKMhGGGGGKHHNNNmKMk.
+
 # The pier's planks, 32 wide, from the water's edge to the yard.
 sprite deck
 qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
@@ -421,6 +482,7 @@ eee..eee
 # The fishing boat from above, bow to the left. The yellow mark is its fuel point.
 sprite boat
 origin 28 9
+rotsprite 64
 outline k
 ...................................EEEEEEEEEEEEEEEEEEEE...
 ............EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE.

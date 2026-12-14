@@ -1,11 +1,11 @@
 //! The world as it is drawn: water, quay, yard, the boats, their lines, the
-//! tide board, the pump and its hose, the store shed, and the worker. The HUD
+//! waterline the tide leaves on the quay's face, the pump and its hose, the store shed, and the worker. The HUD
 //! is drawn after, by `hud`.
 
 use engine::prelude::*;
 
 use crate::boat::{Boat, LineState, Phase};
-use crate::layout::{BINS, BOLLARDS, at, FUEL_POINT, FUEL_SPOT, HANDOFF, PUMP, QUAY_BOTTOM, QUAY_EDGE, SHED, TIDE_BOARD};
+use crate::layout::{BINS, BOLLARDS, at, FUEL_POINT, FUEL_SPOT, HANDOFF, PUMP, QUAY_BOTTOM, QUAY_EDGE, SHED};
 use crate::stores::Item;
 use crate::weather::Weather;
 use crate::worker::{Hands, Worker};
@@ -47,7 +47,7 @@ const W: f32 = CANVAS_W as f32;
 pub fn draw(world: &World, d: &mut DrawList) {
     let cy = world.camera_y();
     d.camera(vec2(world.camera_x(), cy));
-    ground(world.frame, d);
+    ground(world.frame, world.tide(), d);
     let gate = world.port.gate();
     if gate {
         gate_scene::land(world, d);
@@ -99,7 +99,6 @@ pub fn draw(world: &World, d: &mut DrawList) {
             at_east(d, &gate_scene::trains);
         }
     }
-    tide_board(world, d);
     let ferries = world.port.ferries() || !world.ferries.idle();
     if ferries {
         crate::ferry_scene::ground(world, d);
@@ -274,19 +273,6 @@ fn weather(world: &World, d: &mut DrawList) {
     }
 }
 
-/// A post at the quay's edge marked every half metre, the water's level on it.
-fn tide_board(world: &World, d: &mut DrawList) {
-    let top = TIDE_BOARD - vec2(0.0, 14.0);
-    d.rect(Rect::new(top.x - 1.0, top.y, 3.0, 22.0), pal::HULL_LIT).tag("tide_board", 0);
-    for k in 0..5 {
-        let y = top.y + 2.0 + k as f32 * 4.0;
-        d.line(vec2(top.x - 1.0, y), vec2(top.x + 1.0, y), pal::INK).tag("tide_board", 0);
-    }
-    // High water near the top of the post, low water near the bottom.
-    let level = TIDE_BOARD.y - 4.0 - world.tide() * 8.0;
-    d.line(vec2(top.x - 3.0, level), vec2(top.x + 3.0, level), pal::FOAM).tag("tide_board", 1);
-}
-
 /// The chandler's shed in the yard and its three bins: ice, rope, provisions.
 fn shed(d: &mut DrawList) {
     d.rect(Rect::new(SHED.x + 3.0, SHED.y + 3.0, SHED.w, SHED.h), pal::INK).blend(Blend::Darker);
@@ -380,20 +366,75 @@ pub fn hash(a: u32, b: u32) -> u32 {
     h ^ (h >> 15)
 }
 
-/// Open water from `x0` to `x1` above `bottom`: its noise, then ripples that
-/// drift slowly left and rise and fade as they go.
+/// Open water from `x0` to `x1` above `bottom`: broad patches of deep and
+/// open water, the swell rolling in toward the quay in long low crests that
+/// rise and fade as they go, a little chop drifting before the wind, and the
+/// odd glint of the sky. The patches are one field across the whole port, so
+/// its stretches of water meet without a seam; `seed` places the rest.
 pub fn water(frame: u64, x0: f32, x1: f32, bottom: f32, seed: u32, d: &mut DrawList) {
     let w = x1 - x0;
-    d.noise(Rect::new(x0, 0.0, w, bottom), &[pal::DEEP, pal::WATER], 24, seed).octaves(2);
-    let count = (w / 22.0) as u32;
+    d.noise(Rect::new(x0, 0.0, w, bottom), &[pal::DEEP, pal::DEEP, pal::WATER, pal::WATER], 56, 5).octaves(3);
+    // The swell: rows of crests, each sliding a few pixels shoreward over its
+    // life, growing from nothing to its full length and fading back.
+    let life = 420u64;
+    let mut y0 = 8.0;
+    let mut row = 0u32;
+    while y0 < bottom - 8.0 {
+        let mut x = x0 - 30.0 + (hash(row, seed) % 40) as f32;
+        let mut k = 0u32;
+        while x < x1 + 30.0 {
+            let h = hash(k * 31 + row, seed ^ 0x5bd1);
+            let t = ((frame + u64::from(h) % life) % life) as f32 / life as f32;
+            let swell = 1.0 - (2.0 * t - 1.0).abs();
+            let full = 5.0 + (h >> 9) as f32 % 12.0;
+            let len = (full * swell).round();
+            if len >= 2.0 {
+                let y = (y0 + t * 6.0 + (h >> 5) as f32 % 3.0).round();
+                // The crest drifts with the wind a little as it comes in.
+                let cx = (x - t * 10.0).round();
+                let left = cx - (len / 2.0).floor();
+                let right = left + len - 1.0;
+                // A wavelet: its crest arched, its ends dropping a pixel, the
+                // shadow of its back side under it.
+                d.line(vec2(left + 1.0, y + 1.0), vec2(right - 1.0, y + 1.0), pal::DEEP).tag("swell", row);
+                d.line(vec2(left + 1.0, y), vec2(right - 1.0, y), pal::SHALLOW).tag("swell", row);
+                d.rect(Rect::new(left, y + 1.0, 1.0, 1.0), pal::SHALLOW).tag("swell", row);
+                d.rect(Rect::new(right, y + 1.0, 1.0, 1.0), pal::SHALLOW).tag("swell", row);
+                // Its lit top at its tallest, toward the light.
+                if swell > 0.55 && len >= 5.0 {
+                    let lit = (len / 3.0).floor().max(1.0);
+                    d.line(vec2(left + 1.0, y), vec2(left + lit, y), pal::FOAM).tag("swell", row);
+                }
+            }
+            x += 22.0 + (h >> 13) as f32 % 26.0;
+            k += 1;
+        }
+        y0 += 9.0 + (hash(row, seed ^ 0x77) % 4) as f32;
+        row += 1;
+    }
+    // A little chop, drifting slowly left.
+    let count = (w / 40.0) as u32;
     for i in 0..count {
         let k = hash(i, seed);
-        let row = 8.0 + (k % (bottom as u32 - 16).max(1)) as f32;
+        let row = 6.0 + (k % (bottom as u32 - 12).max(1)) as f32;
         let speed = 2 + u64::from(k >> 8) % 3;
         let span = w as u64 + 40;
         let x = x0 + ((u64::from(k >> 4) + span * 4 - (frame * speed / 12) % span) % span) as f32 - 20.0;
         let look = ((frame / 12 + u64::from(k >> 12)) % 4) as u32;
         d.sprite("ripple", vec2(x, row)).frame(look);
+    }
+    // Glints of the sky, each a pixel or a cross that flashes for a moment.
+    for i in 0..(w / 18.0) as u32 {
+        let k = hash(i, seed ^ 0x2c3d);
+        let beat = (frame / 5 + u64::from(k >> 16)) % 48;
+        if beat < 3 {
+            let at = vec2(x0 + (k % w as u32) as f32, 4.0 + ((k >> 8) % (bottom as u32 - 8).max(1)) as f32);
+            d.rect(Rect::new(at.x, at.y, 1.0, 1.0), pal::HULL_LIT).tag("glint", i);
+            if beat == 1 {
+                d.rect(Rect::new(at.x - 1.0, at.y, 3.0, 1.0), pal::FOAM).tag("glint", i);
+                d.rect(Rect::new(at.x, at.y, 1.0, 1.0), pal::HULL_LIT).tag("glint", i);
+            }
+        }
     }
 }
 
@@ -445,16 +486,41 @@ pub fn fenders(x0: f32, x1: f32, d: &mut DrawList) {
     }
 }
 
-/// The edge of the water against a quay: the quay's face in shadow, and a
-/// line of lapping foam that comes and goes.
-pub fn lapping(frame: u64, x0: f32, x1: f32, d: &mut DrawList) {
-    d.rect(Rect::new(x0, QUAY_EDGE - 3.0, x1 - x0, 3.0), pal::INK).blend(Blend::Darker);
+/// How many pixels of the quay's face stand clear of the water at `tide`
+/// (-1 low water, 1 high): none at high water, four at low.
+pub fn face_bared(tide: f32) -> f32 {
+    ((1.0 - tide.clamp(-1.0, 1.0)) * 2.0).round()
+}
+
+/// The edge of the water against a quay, where the tide shows: the wet face
+/// it has bared, dark stone and weed, then the water's edge in the face's
+/// shadow and a line of lapping foam that comes and goes, all as high as the
+/// water stands.
+pub fn lapping(frame: u64, tide: f32, x0: f32, x1: f32, d: &mut DrawList) {
+    let bared = face_bared(tide);
+    let edge = QUAY_EDGE - bared;
+    if bared > 0.0 {
+        d.rect(Rect::new(x0, edge, x1 - x0, bared), pal::IRON_DARK).tag("wet_face", 0);
+        // Weed hanging on the stone, thickest at the foot of what is bared.
+        let mut x = x0;
+        let mut k = 0u32;
+        while x < x1 {
+            let h = hash(k, 5);
+            let len = 1.0 + (h % 3) as f32;
+            let w = 1.0 + ((h >> 4) % 3) as f32;
+            let top = (QUAY_EDGE - len).max(edge);
+            d.rect(Rect::new(x, top, w, QUAY_EDGE - top), pal::GREEN_DARK).tag("wet_face", 1);
+            x += 2.0 + ((h >> 8) % 4) as f32;
+            k += 1;
+        }
+    }
+    d.rect(Rect::new(x0, edge - 3.0, x1 - x0, 3.0), pal::INK).blend(Blend::Darker);
     let mut x = x0;
     let mut k = 0u32;
     while x < x1 {
         let on = (frame / 20 + u64::from(hash(k, 3) % 5)).is_multiple_of(3);
         if on {
-            d.line(vec2(x, QUAY_EDGE - 1.0), vec2(x + 3.0 + (hash(k, 4) % 4) as f32, QUAY_EDGE - 1.0), pal::SHALLOW);
+            d.line(vec2(x, edge - 1.0), vec2(x + 3.0 + (hash(k, 4) % 4) as f32, edge - 1.0), pal::SHALLOW);
         }
         x += 9.0;
         k += 1;
@@ -463,9 +529,9 @@ pub fn lapping(frame: u64, x0: f32, x1: f32, d: &mut DrawList) {
 
 /// Water above the quay's edge, the planks of the quay, the yard below, and
 /// the odds and ends about it.
-fn ground(frame: u64, d: &mut DrawList) {
+fn ground(frame: u64, tide: f32, d: &mut DrawList) {
     water(frame, 0.0, W, QUAY_EDGE, 7, d);
-    lapping(frame, 0.0, W, d);
+    lapping(frame, tide, 0.0, W, d);
     edge_tiles("deck", 4, 0.0, W, 32.0, d);
     fenders(14.0, W, d);
 
@@ -500,12 +566,19 @@ fn boat_and_crew(world: &World, boat: &Boat, lift: f32, d: &mut DrawList) {
         Phase::Waiting => boat.pos + vec2(0.0, ((frame / 40 + u64::from(boat.id)) % 2) as f32),
         _ => boat.pos,
     };
-    // A shadow on the water, then the boat, then a wake while it moves.
-    d.sprite("boat", pos + vec2(2.0, 2.0)).blend(Blend::Darker);
-    d.sprite("boat", pos).tag("boat", boat.id);
+    // The hull turned the way its bow points (the sprite's bow is to the
+    // left), at its nearest turned copy; its shadow on the water, then it.
+    let turn = terminal_scene::shown(engine::trig::atan2(-boat.dir.y, -boat.dir.x));
+    d.sprite("boat", pos + vec2(2.0, 2.0)).rotate(turn).blend(Blend::Darker);
+    d.sprite("boat", pos).rotate(turn).tag("boat", boat.id);
+    let (sin, cos) = engine::trig::sin_cos(turn);
+    // Along the hull toward the bow, and across it.
+    let ahead = vec2(-cos, -sin);
+    let across = vec2(-sin, cos);
     if boat.phase == Phase::Waiting {
         // The anchor chain off the bow, and a mark when its patience runs short.
-        d.line(pos + vec2(-28.0, 0.0), pos + vec2(-34.0, 4.0), pal::IRON_DARK).tag("anchor", boat.id);
+        let bow = pos + ahead * 28.0;
+        d.line(bow, bow + ahead * 6.0 + across * 4.0, pal::IRON_DARK).tag("anchor", boat.id);
         let patience = seconds(world.tuning.day.patience);
         if boat.waited * 3 > patience * 2 && (frame / 15).is_multiple_of(2) {
             d.text(pos + vec2(-3.0, -20.0), "!", pal::YELLOW).tag("impatient", boat.id);
@@ -514,12 +587,13 @@ fn boat_and_crew(world: &World, boat: &Boat, lift: f32, d: &mut DrawList) {
     }
     let boat_pos = pos;
     if boat.phase != Phase::AtBerth {
-        let stern = boat_pos + vec2(29.0, 0.0);
+        // A wake fanning out behind the stern.
+        let stern = boat_pos - ahead * 29.0;
         let wiggle = (frame / 6 % 2) as f32;
-        let back = if boat.phase == Phase::Arriving { 1.0 } else { -1.0 };
-        let at = if back > 0.0 { stern } else { boat_pos - vec2(29.0, 0.0) };
-        d.line(at + vec2(back * 2.0, -4.0 - wiggle), at + vec2(back * 10.0, -6.0), pal::FOAM);
-        d.line(at + vec2(back * 2.0, 4.0 + wiggle), at + vec2(back * 10.0, 6.0), pal::FOAM);
+        for side in [-1.0, 1.0] {
+            let from = stern + across * (side * (4.0 + wiggle));
+            d.line(from - ahead * 2.0, from - ahead * 10.0 + across * (side * 2.0), pal::FOAM);
+        }
     }
     if boat.phase == Phase::AtBerth && boat.moored() && !boat.stores_left().is_empty() {
         // A deckhand at the rail, waiting for the stores.

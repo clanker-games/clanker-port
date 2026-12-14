@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::day::{DayStats, Logged};
 use crate::economy::{self, Ledger};
-use crate::layout::{ANCHOR_GAP, ANCHORAGE, BERTH, BERTH_CLEAR, LINE_FROM, OFFSHORE_X};
+use crate::layout::{ANCHOR_GAP, ANCHORAGE, BERTH, BERTH_CLEAR, BOAT_IN, BOAT_OUT, LINE_FROM};
 use crate::mastery::Mastery;
 use crate::stores::Item;
 use crate::{Event, Tuning, seconds};
@@ -27,7 +27,8 @@ pub enum Phase {
     Arriving,
     /// At the berth: lines, fuel, stores, then cast off.
     AtBerth,
-    /// On its way out to the right, worked or not.
+    /// On its way out, worked or not: off the left edge from the berth, back
+    /// north from the anchorage.
     Departing,
 }
 
@@ -85,6 +86,12 @@ pub struct Boat {
     pub name: String,
     /// Its middle.
     pub pos: Vec2,
+    /// The way its bow points, a unit vector: west at the berth and at anchor.
+    #[serde(default = "west")]
+    pub dir: Vec2,
+    /// Where it sails to when it leaves.
+    #[serde(default = "out")]
+    pub exit: Vec2,
     pub phase: Phase,
     pub lines: [Line; 2],
     /// Litres in the tank, and what a full tank holds.
@@ -139,7 +146,9 @@ impl Boat {
         Boat {
             id,
             name,
-            pos: vec2(OFFSHORE_X, BERTH.y),
+            pos: BOAT_IN,
+            dir: west(),
+            exit: BOAT_OUT,
             phase: Phase::Arriving,
             lines: [Line::new(), Line::new()],
             tank,
@@ -221,30 +230,63 @@ pub fn berth_free(boats: &[Boat]) -> bool {
 /// A boat on the schedule comes in: to the berth if it is free, or to anchor.
 pub fn arrive(boats: &mut Vec<Boat>, ids: &mut Ids, rng: &mut Rng, tuning: &Tuning, events: &mut Vec<Event>) {
     let mut boat = Boat::new(ids.next_id(), rng, tuning);
+    boat.dir = vec2(0.0, 1.0);
     let queue = boats.iter().any(|b| b.phase == Phase::Waiting);
     if berth_free(boats) && !queue {
         events.push(Event::BoatArriving { boat: boat.id });
     } else {
         boat.phase = Phase::Waiting;
-        boat.pos.y = ANCHORAGE.y;
         events.push(Event::BoatWaiting { boat: boat.id });
     }
     boats.push(boat);
 }
 
-/// Moves a point toward a target, slowing near it as a boat coming alongside
-/// does. True once it is there.
-fn approach(pos: &mut Vec2, target: Vec2, top: f32) -> bool {
-    let off = target - *pos;
-    let gap = off.length();
-    let step = (gap * 1.5).clamp(6.0, top) * DT;
-    if gap <= step {
+fn west() -> Vec2 {
+    vec2(-1.0, 0.0)
+}
+
+fn out() -> Vec2 {
+    BOAT_OUT
+}
+
+/// How fast a boat goes `gap` short of where it stops: slowing near it, as a
+/// boat coming alongside does.
+fn easing(gap: f32, top: f32) -> f32 {
+    (gap * 1.5).clamp(6.0, top) * DT
+}
+
+/// Moves a boat `step` along a smooth curve from where it is, the way its bow
+/// points, to `target`, where its bow will point `end`, and turns it along the
+/// curve. The curve is drawn again from wherever the boat is each step, so a
+/// target that moves, as a slot at anchor does, is simply followed. True once
+/// it is there.
+pub fn sail(pos: &mut Vec2, dir: &mut Vec2, target: Vec2, end: Vec2, step: f32) -> bool {
+    let gap = pos.distance(target);
+    if gap <= step.max(0.01) {
         *pos = target;
-        true
-    } else {
-        *pos += off.normalized() * step;
-        false
+        *dir = end;
+        return true;
     }
+    // A cubic from here to there, leaving along the bow and arriving along
+    // `end`; its speed at the start is `gap`, so `step / gap` is a step on.
+    let reach = gap / 3.0;
+    let (p0, p3) = (*pos, target);
+    let p1 = p0 + *dir * reach;
+    let p2 = p3 - end * reach;
+    let t = step / gap;
+    let u = 1.0 - t;
+    *pos = p0 * (u * u * u) + p1 * (3.0 * u * u * t) + p2 * (3.0 * u * t * t) + p3 * (t * t * t);
+    let along = (p1 - p0) * (3.0 * u * u) + (p2 - p1) * (6.0 * u * t) + (p3 - p2) * (3.0 * t * t);
+    if along.length() > 1e-3 {
+        *dir = along.normalized();
+    }
+    false
+}
+
+/// The way a boat leaving for `exit` ends up pointing: north back out past
+/// the anchorage, else west.
+fn exit_dir(exit: Vec2) -> Vec2 {
+    if exit.y < 0.0 { vec2(0.0, -1.0) } else { west() }
 }
 
 /// Every boat's own motion, the queue at anchor, giving up, and paying as a
@@ -269,7 +311,8 @@ pub fn step(
             Phase::Waiting => {
                 let spot = vec2(ANCHORAGE.x + slot * ANCHOR_GAP, ANCHORAGE.y);
                 slot += 1.0;
-                approach(&mut b.pos, spot, top);
+                let step = easing(b.pos.distance(spot), top);
+                sail(&mut b.pos, &mut b.dir, spot, west(), step);
                 // Nobody minds waiting out a storm.
                 if !hold {
                     b.waited += 1;
@@ -279,7 +322,8 @@ pub fn step(
                 }
             }
             Phase::Arriving => {
-                if approach(&mut b.pos, BERTH, top) {
+                let step = easing(b.pos.distance(BERTH), top);
+                if sail(&mut b.pos, &mut b.dir, BERTH, west(), step) {
                     b.phase = Phase::AtBerth;
                     b.berthed_at = frame;
                     events.push(Event::BoatBerthed { boat: b.id });
@@ -297,15 +341,16 @@ pub fn step(
                 }
             }
             Phase::Departing => {
-                let out = (b.pos.x - BERTH.x).max(0.0);
-                b.pos.x += (6.0 + out * 1.5).min(top) * DT;
+                let out = b.pos.distance(BERTH);
+                let step = (6.0 + out * 1.5).min(top) * DT;
+                sail(&mut b.pos, &mut b.dir, b.exit, exit_dir(b.exit), step);
             }
         }
     }
 
     let mut i = 0;
     while i < boats.len() {
-        if boats[i].phase == Phase::Departing && boats[i].pos.x >= OFFSHORE_X {
+        if boats[i].phase == Phase::Departing && boats[i].pos == boats[i].exit {
             let gone = boats.remove(i);
             let paid = gone.served.then(|| economy::bill(&gone, tuning).total);
             stats.log.push(Logged { name: gone.name.clone(), coaster: false, feeder: false, paid });
@@ -334,6 +379,10 @@ pub fn step(
 }
 
 fn give_up(b: &mut Boat, stats: &mut DayStats, events: &mut Vec<Event>) {
+    // From the anchorage it turns back out to sea, north the way it came.
+    if b.phase == Phase::Waiting {
+        b.exit = vec2(b.pos.x + 40.0, BOAT_IN.y);
+    }
     b.phase = Phase::Departing;
     b.served = false;
     stats.lost += 1;

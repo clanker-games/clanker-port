@@ -364,3 +364,18 @@ fn the_save_keeps_what_is_built_and_an_older_save_still_loads() {
     assert_eq!(loaded.port.quay, Build::Not);
     assert!(loaded.quay.due.is_empty());
 }
+
+#[test]
+fn the_breakwater_and_its_harbour_light_stand_once_the_quay_is_built() {
+    let drawn = |world: &World| {
+        let mut list = DrawList::new();
+        world.draw(&mut list);
+        (list.tagged("breakwater").count(), list.tagged("harbour_light").count())
+    };
+    assert_eq!(drawn(&at("pier")), (0, 0), "no breakwater before the quay");
+    let (arm, light) = drawn(&at("quay"));
+    assert!(arm > 0 && light > 0, "{arm} breakwater, {light} light");
+    // The light flashes: on two seconds, off one.
+    let flashes: Vec<bool> = (0..3).map(|k| port::quay_scene::flashing(k * 60)).collect();
+    assert_eq!(flashes, [true, true, false]);
+}

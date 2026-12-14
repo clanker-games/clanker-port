@@ -23,7 +23,7 @@ pub fn ground(world: &World, d: &mut DrawList) {
     let x0 = PORT_W;
     let w = TERMINAL_W - PORT_W;
     scene::water(world.frame, x0, TERMINAL_W, QUAY_EDGE, 19, d);
-    scene::lapping(world.frame, x0, TERMINAL_W, d);
+    scene::lapping(world.frame, world.tide(), x0, TERMINAL_W, d);
     scene::edge_tiles("apron", 3, x0, TERMINAL_W, 40.0, d);
     scene::fenders(x0 + 24.0, TERMINAL_W, d);
     scene::paving(x0, TERMINAL_W, QUAY_BOTTOM, d);

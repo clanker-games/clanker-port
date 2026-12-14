@@ -1410,7 +1410,6 @@ impl World {
                 // In a storm a boat waits at anchor for it to pass.
                 if gale == Gale::Blowing && b.phase == boat::Phase::Arriving {
                     b.phase = boat::Phase::Waiting;
-                    b.pos.y = layout::ANCHORAGE.y;
                 }
             }
         }

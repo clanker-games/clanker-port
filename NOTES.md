@@ -13,7 +13,13 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- The rocks between the pier and the quay are now a proper breakwater: an arm of armour stone with a concrete crest and a green harbour light flashing on its head.
+- The white tide post is gone: the tide shows on the pier and quay instead, baring a strip of wet stone and weed along their edge as it falls and covering it as it rises.
+- The water looks livelier: broad patches of deep and open water, small waves rolling in toward the quay, and the odd glint of light.
+
 ## Fixes
+
+- Fishing boats sail in from out at sea and turn in to the berth bow first, and leave the same way, instead of appearing and vanishing in the rocks off the pier.
 
 - A hired tug skipper no longer gets stuck under a big ship whose bow lies near the basin's west end: they go round the other end.
 - A big ship pushed to the fenders a little off its berth is warped along by its lines and berths, instead of waiting there forever.

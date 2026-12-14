@@ -14,7 +14,7 @@ use crate::scene::{self, pal};
 /// Water, the concrete quay and the yard, right of the pier.
 pub fn ground(world: &World, d: &mut DrawList) {
     scene::water(world.frame, SCREEN_W, PORT_W, QUAY_EDGE, 13, d);
-    scene::lapping(world.frame, SCREEN_W, PORT_W, d);
+    scene::lapping(world.frame, world.tide(), SCREEN_W, PORT_W, d);
     scene::edge_tiles("apron", 3, SCREEN_W, PORT_W, 40.0, d);
     scene::fenders(SCREEN_W + 20.0, PORT_W, d);
     scene::paving(SCREEN_W, PORT_W, QUAY_BOTTOM, d);
@@ -27,60 +27,79 @@ pub fn ground(world: &World, d: &mut DrawList) {
     }
 }
 
-/// The breakwater's boulders: which size, which of its frames, and where,
-/// back to front.
-const ROCKS: [(&str, u32, f32, f32); 17] = [
-    ("rock_small", 0, 384.0, 63.0),
-    ("rock_mid", 0, 356.0, 64.0),
-    ("rock_big", 0, 368.0, 73.0),
-    ("rock_mid", 2, 392.0, 75.0),
-    ("rock_small", 1, 344.0, 75.0),
-    ("rock_small", 2, 406.0, 83.0),
-    ("rock_big", 1, 380.0, 86.0),
-    ("rock_mid", 1, 334.0, 86.0),
-    ("rock_big", 2, 352.0, 90.0),
-    ("rock_small", 0, 418.0, 92.0),
-    ("rock_mid", 0, 402.0, 95.0),
-    ("rock_mid", 2, 338.0, 99.0),
-    ("rock_small", 1, 368.0, 101.0),
-    ("rock_big", 0, 386.0, 100.0),
-    ("rock_mid", 1, 366.0, 82.0),
-    ("rock_small", 2, 412.0, 103.0),
-    ("rock_small", 0, 350.0, 104.0),
-];
+/// The breakwater's root, where it meets the quay's corner: the middle of
+/// its bottom row. The arm runs north from here to a round head.
+pub const BREAKWATER: Vec2 = vec2(338.0, QUAY_EDGE + 4.0);
+/// Where the harbour light stands on the breakwater's head.
+pub const HARBOUR_LIGHT: Vec2 = vec2(338.0, QUAY_EDGE - 38.0);
+/// The arm's half-width and the middle of its head.
+const ARM_HALF: f32 = 11.0;
+const HEAD: Vec2 = vec2(338.0, QUAY_EDGE - 39.0);
 
-/// Rocks off the end of the pier, hiding the fishing boats' way in and out:
-/// the shallows round them, the wash on them, their shadows, then the rocks.
+/// The breakwater between the pier and the quay: a rubble arm off the
+/// quay's corner with a concrete crest to the harbour light. Paler shallows
+/// round its foot, its shadow, the swell breaking on it, then the arm.
 pub fn breakwater(frame: u64, d: &mut DrawList) {
-    for (k, (name, _, x, y)) in ROCKS.iter().enumerate() {
-        let r = rock_radius(name);
-        let swell = ((frame / 30 + k as u64) % 2) as f32;
-        d.circle(vec2(*x, *y + 1.0), r + 4.0 + swell, pal::SHALLOW).blend(Blend::Lighter);
-    }
-    for (k, (name, _, x, y)) in ROCKS.iter().enumerate() {
-        let r = rock_radius(name);
-        let swell = ((frame / 30 + k as u64) % 2) as f32;
-        for (i, dx) in [-0.7f32, 0.0, 0.6].iter().enumerate() {
-            if (frame / 20 + k as u64 + i as u64).is_multiple_of(3) {
-                let at = vec2(*x + dx * r, *y + r * 0.7 + 1.0 + swell);
-                d.line(at, at + vec2(2.0, 0.0), pal::FOAM).tag("breakwater", 0);
-            }
+    let swell = ((frame / 40) % 2) as f32;
+    // A band of paler water round its foot, the swell lifting it.
+    let half = ARM_HALF + 5.0 + swell;
+    d.circle(HEAD, half, pal::WATER).tag("breakwater", 1);
+    d.rect(Rect::new(HEAD.x - half - 1.0, HEAD.y, half * 2.0 + 2.0, QUAY_EDGE - HEAD.y), pal::WATER).tag("breakwater", 1);
+    d.sprite("breakwater", BREAKWATER + vec2(3.0, 2.0)).blend(Blend::Darker);
+    // Foam where the swell runs up the stones: flecks round the head and
+    // down each flank, each washing up and draining in its own time.
+    let mut k = 0u32;
+    let mut foam = |d: &mut DrawList, at: Vec2, out: f32| {
+        let h = scene::hash(k, 91);
+        k += 1;
+        let phase = (frame / 10 + u64::from(h % 12)) % 12;
+        if phase < 6 {
+            // It runs up against the stones, then slips back out.
+            let reach = [0.0, 1.0, 1.0, 2.0, 2.0, 3.0][phase as usize];
+            let len = 1.0 + (h >> 4) as f32 % 3.0;
+            let at = vec2((at.x + out * reach).round(), at.y.round());
+            let (a, b) = if out < 0.0 { (at - vec2(len - 1.0, 0.0), at) } else { (at, at + vec2(len - 1.0, 0.0)) };
+            let color = if phase < 3 { pal::FOAM } else { pal::SHALLOW };
+            d.line(a, b, color).tag("breakwater", 2);
         }
+    };
+    for i in 0..11 {
+        let a = std::f32::consts::PI * (1.05 + i as f32 * 0.09);
+        let (sin, cos) = engine::trig::sin_cos(a);
+        let r = ARM_HALF + 1.0;
+        foam(d, HEAD + vec2(cos * r, sin * r), if cos < 0.0 { -1.0 } else { 1.0 });
     }
-    for (name, frame, x, y) in ROCKS {
-        d.sprite(name, vec2(x + 2.0, y + 2.0)).frame(frame).blend(Blend::Darker);
+    let mut y = HEAD.y + 3.0;
+    let mut i = 0u32;
+    while y < QUAY_EDGE - 2.0 {
+        let half = ARM_HALF + 1.0 + (y - HEAD.y) / (QUAY_EDGE - HEAD.y) * 1.5;
+        foam(d, vec2(HEAD.x - half - 1.0, y), -1.0);
+        foam(d, vec2(HEAD.x + half, y + 2.0), 1.0);
+        y += 3.0 + (scene::hash(i, 92) % 3) as f32;
+        i += 1;
     }
-    for (name, frame, x, y) in ROCKS {
-        d.sprite(name, vec2(x, y)).frame(frame).tag("breakwater", 0);
-    }
+    d.sprite("breakwater", BREAKWATER).tag("breakwater", 0);
+    harbour_light(frame, d);
 }
 
-fn rock_radius(name: &str) -> f32 {
-    match name {
-        "rock_big" => 10.0,
-        "rock_mid" => 7.0,
-        _ => 4.0,
-    }
+/// The harbour light on the breakwater's head: a white post banded green on
+/// a dark plinth, its lantern flashing green.
+fn harbour_light(frame: u64, d: &mut DrawList) {
+    let p = HARBOUR_LIGHT;
+    d.rect(Rect::new(p.x - 2.0, p.y + 1.0, 6.0, 2.0), pal::INK).blend(Blend::Darker);
+    d.rect(Rect::new(p.x - 2.0, p.y - 1.0, 5.0, 3.0), pal::IRON_DARK).tag("harbour_light", 0);
+    d.rect(Rect::new(p.x - 1.0, p.y - 10.0, 3.0, 10.0), pal::HULL_LIT).tag("harbour_light", 0);
+    d.rect(Rect::new(p.x + 1.0, p.y - 10.0, 1.0, 10.0), pal::HULL_DARK).tag("harbour_light", 0);
+    d.rect(Rect::new(p.x - 1.0, p.y - 7.0, 3.0, 3.0), pal::GREEN).tag("harbour_light", 0);
+    d.rect(Rect::new(p.x - 1.0, p.y - 3.0, 3.0, 1.0), pal::GREEN_DARK).tag("harbour_light", 0);
+    let lit = if flashing(frame) { pal::GREEN_LIT } else { pal::GREEN_DARK };
+    d.rect(Rect::new(p.x - 1.0, p.y - 13.0, 3.0, 3.0), lit).tag("harbour_lamp", 0);
+    d.rect(Rect::new(p.x - 2.0, p.y - 14.0, 5.0, 1.0), pal::INK).tag("harbour_light", 0);
+}
+
+/// The harbour light shows a green flash, two seconds in every three.
+pub fn flashing(frame: u64) -> bool {
+    (frame / 60) % 3 != 2
 }
 
 /// Every coaster in sight, its cargo, its locks and the lashing light.

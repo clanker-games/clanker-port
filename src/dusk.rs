@@ -131,6 +131,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
             lamp(d, east, t.lamp_radius, t.lamp_color, "lamp", 3);
         }
     }
+    if world.port.quay_open() && crate::quay_scene::flashing(world.frame) {
+        // The harbour light's green flash on the breakwater's head.
+        let head = crate::quay_scene::HARBOUR_LIGHT - vec2(0.0, 12.0);
+        lamp(d, head, t.ship_radius, crate::scene::pal::GREEN_LIT, "harbour_glow", 0);
+    }
     lamp(d, world.focus(), t.lantern_radius, t.lamp_color, "lantern", 0);
     // Each vessel's masthead light (M23), and a bow light on the box ships.
     let ships = vessel_lights(world);

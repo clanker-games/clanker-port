@@ -78,3 +78,29 @@ fn a_whole_day_tended_by_the_autopilot_parts_no_line() {
     assert!(events.iter().any(|e| matches!(e, Event::LineEased { .. })), "the tide never pulled a line taut");
     assert!(!events.iter().any(|e| matches!(e, Event::LineParted { .. })));
 }
+
+#[test]
+fn the_tide_bares_the_quays_wet_face_as_it_falls_and_covers_it_as_it_rises() {
+    use port::scene::face_bared;
+    assert_eq!(face_bared(1.0), 0.0, "high water covers the face");
+    assert_eq!(face_bared(-1.0), 4.0, "low water bares four pixels of it");
+    let mut last = 0.0;
+    for k in 0..=20 {
+        let bared = face_bared(1.0 - k as f32 * 0.1);
+        assert!(bared >= last, "more is bared as the tide falls");
+        last = bared;
+    }
+    // Drawn as the tide stands: the wet face shows at low water, not at high.
+    let mut world = World::new(1, Tuning::default());
+    let mut find = |want_low: bool| {
+        let there = |tide: f32| if want_low { tide < -0.9 } else { tide > 0.9 };
+        while !there(world.tide()) {
+            world.day.clock += 1;
+        }
+        let mut list = DrawList::new();
+        world.draw(&mut list);
+        list.tagged("wet_face").count()
+    };
+    assert_eq!(find(false), 0, "nothing bared at high water");
+    assert!(find(true) > 0, "the wet face shows at low water");
+}

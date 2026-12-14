@@ -86,6 +86,140 @@ def rock(w, h, seed, ramp=("K", "M", "m", "N", "H")):
     return c
 
 
+def cobble(w, h, seed):
+    """An armour stone, small: a rounded block lit from the top left, in
+    three tones and a glint, with no faces to break it up."""
+    c = Canvas(w, h)
+    cx, cy = w / 2, h / 2
+    rx, ry = w / 2 - 0.2, h / 2 - 0.2
+    pts = []
+    for i in range(7):
+        a = 2 * math.pi * (i + 0.5 * mix(seed, i, 81)) / 7
+        r = 0.86 + 0.14 * mix(seed, i, 82)
+        pts.append((cx + math.cos(a) * rx * r, cy + math.sin(a) * ry * r))
+    c.poly(pts, "x")
+    tilt = (mix(seed, 0, 83) - 0.5) * 0.5
+    for y in range(h):
+        for x in range(w):
+            if c.get(x, y) != "x":
+                continue
+            nx, ny = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+            d2 = min(nx * nx + ny * ny, 1.0)
+            # Flat on top, rounding off at the edges.
+            nz = math.sqrt(max(0.0, 1 - d2 ** 2)) * 1.6
+            nv = norm((nx + tilt, ny, nz))
+            i = sum(a * b for a, b in zip(nv, L))
+            k = "M" if i < 0.2 else "m" if i < 0.62 else "N"
+            c.g[y][x] = k
+    # The glint where the light falls fullest, and a dark foot.
+    gx, gy = int(cx - rx * 0.35), int(cy - ry * 0.4)
+    if c.get(gx, gy) == "N":
+        c.px(gx, gy, "H")
+        if c.get(gx + 1, gy) == "N":
+            c.px(gx + 1, gy, "H")
+    for x in range(w):
+        for y in range(h - 1, -1, -1):
+            if c.filled(x, y):
+                c.g[y][x] = "K"
+                break
+    return c
+
+
+def breakwater():
+    """The breakwater from above: a rubble arm off the quay's corner, 28 by
+    56, its root at the bottom, its round head at the top. Armour stone packed
+    down both flanks and round the head, and a concrete crest along its spine
+    to a round platform for the harbour light."""
+    w, h = 28, 56
+    cx, head, radius = 14.0, 12.0, 11.0
+    c = Canvas(w, h)
+
+    def mound(x, y, grow=0.0):
+        """Inside the arm: a round head and a body that widens a little
+        toward the root."""
+        r = radius + grow
+        if y < head:
+            return (x - cx) ** 2 + (y - head) ** 2 <= r * r
+        return abs(x - cx) <= r + (y - head) / (h - head) * 1.5
+
+    # Armour stone in courses: an inner and an outer row down each flank,
+    # staggered, and a ring of them round the head. Dark gaps between.
+    stones = []
+    k = 0
+    for side in (-1, 1):
+        for inner, off, top in ((True, 6.0, head + 1), (False, 10.0, head + 3)):
+            y = top + (0 if side < 0 else 3)
+            while y < h + 4:
+                k += 1
+                sw = (8 if inner else 6) + int(mix(k, 3, 71) * 3)
+                sh = 5 + int(mix(k, 4, 71) * 3)
+                x = cx + side * (off + (mix(k, 1, 71) - 0.5) * 1.2)
+                stones.append((y + (mix(k, 2, 71) - 0.5) * 1.5, x, sw, sh, k))
+                y += sh - 1
+    for i in range(9):
+        a = math.pi * (1.0 + i / 8.0)
+        k += 1
+        x = cx + math.cos(a) * 9.0
+        y = head + math.sin(a) * 9.0
+        stones.append((y, x, 7 + int(mix(k, 3, 71) * 2), 6 + int(mix(k, 4, 71) * 2), k))
+    stones.sort()
+    # The gaps between stones, in shadow.
+    for y in range(h):
+        for x in range(w):
+            if mound(x + 0.5, y + 0.5, -1.5):
+                c.g[y][x] = "K"
+    for y, x, sw, sh, k in stones:
+        r = cobble(sw, sh, 200 + k)
+        ox, oy = int(round(x - sw / 2)), int(round(y - sh / 2))
+        # Its shadow on what lies below and right of it.
+        for yy in range(r.h):
+            for xx in range(r.w):
+                if r.filled(xx, yy):
+                    for dx, dy in ((1, 0), (0, 1), (1, 1)):
+                        if not r.filled(xx + dx, yy + dy):
+                            c.px(ox + xx + dx, oy + yy + dy, "K")
+        c.blit(r, ox, oy)
+    # The wet foot of the arm, dark where the sea washes it.
+    for y in range(h):
+        for x in range(w):
+            if c.filled(x, y) and mound(x + 0.5, y + 0.5, 0.5) and not mound(x + 0.5, y + 0.5, -1.0):
+                c.g[y][x] = DARKER.get(c.g[y][x], c.g[y][x])
+    # Keep the arm's outline clean.
+    for y in range(h):
+        for x in range(w):
+            if not mound(x + 0.5, y + 0.5, 0.5):
+                c.g[y][x] = "."
+    # The crest: a walk of concrete slabs down the spine to the platform.
+    crest = Canvas(w, h)
+    crest.rect(11, 10, 6, h - 10, "g")
+    crest.ellipse(cx, 10.5, 5.0, 5.0, "g")
+    for y in range(h):
+        for x in range(w):
+            if crest.get(x, y) != "g":
+                continue
+            k = "g"
+            if not crest.filled(x - 1, y) or not crest.filled(x, y - 1):
+                k = "h"
+            elif not crest.filled(x + 1, y) or not crest.filled(x, y + 1):
+                k = "G"
+            elif y > 16 and (y - 16) % 7 == 0:
+                k = "G"
+            elif y > 16 and (y - 16) % 7 == 1:
+                k = "h"
+            elif mix(x, y, 73) < 0.12:
+                k = "h" if mix(x, y, 74) < 0.5 else "G"
+            crest.g[y][x] = k
+    # Its kerb in shadow on the stones beside it.
+    for y in range(h):
+        for x in range(w):
+            if crest.filled(x, y) and not crest.filled(x + 1, y) and c.filled(x + 1, y):
+                c.px(x + 1, y, "K")
+            if crest.filled(x, y) and not crest.filled(x - 1, y) and c.filled(x - 1, y):
+                c.px(x - 1, y, "M")
+    c.blit(crest, 0, 0)
+    return c
+
+
 # ---------------------------------------------------------------- ground
 
 def deck(seed):
@@ -1165,12 +1299,14 @@ def build():
         comment="Breakwater boulders, broken into faces and wet at the foot.")
     add("rock_mid", [rock(16, 12, s) for s in (4, 5, 6)], origin=(8, 6), outline="k")
     add("rock_small", [rock(10, 8, s) for s in (7, 8, 9)], origin=(5, 4), outline="k")
+    add("breakwater", breakwater(), origin=(14, 55), outline="k",
+        comment="The breakwater from above: armour stone and its concrete crest, its root at the origin.")
     add("deck", [deck(s) for s in (1, 2, 3, 4)], comment="The pier's planks, 32 wide, from the water's edge to the yard.")
     add("apron", [apron(s) for s in (1, 2, 3)], comment="A concrete quay's edge, 40 wide, with its steel coping.")
     add("slab", [slab(1, "plain"), slab(2, "plain"), slab(3, "crack"), slab(4, "stain"), slab(5, "drain"), slab(6, "tyres")],
         comment="The yard's paving, 32 by 16: plain, plain, cracked, stained, a drain, tyre marks.")
     add("ripple", ripples(), origin=(4, 1), comment="A ripple, rising and fading.")
-    add("boat", boat(), origin=(28, 9), outline="k", comment="The fishing boat from above, bow to the left. The yellow mark is its fuel point.")
+    add("boat", boat(), origin=(28, 9), outline="k", rotsprite=64, comment="The fishing boat from above, bow to the left. The yellow mark is its fuel point.")
     add("bollard", bollard(), origin=(3, 3), outline="k", comment="A mooring bollard, from above.")
     add("fender", fender(), origin=(0, 2), comment="A tyre hung on the quay's edge.")
     add("pump", pump(), origin=(5, 13), outline="k", comment="The fuel pump in the yard, its hose on the hook.")
