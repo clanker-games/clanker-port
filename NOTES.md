@@ -11,14 +11,20 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v5 · 2026-12-15
+
+## Gameplay
+
 - A shunting yard to build once the railhead is in: sort each rake from the yard's steam engine, flats to the berth's siding and vans and tanks to the holding track, then push the flats to the mark as the day's train. A Shunter is the 20th hand to hire.
 - The tug moors a little further west, out of the way of a ship that stops short of its mark, and can drive west into the small quay's water to get round a ship's stern.
 
 ## Interface
 
 - Work is heard where it happens: the hands on screen sound from their side of it, and those out of sight fade away, so a busy port is no longer a din from end to end. Horns, bells and warnings are still heard wherever you are.
-
-## Fixes
 
 # v4 · 2026-12-14
 
