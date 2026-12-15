@@ -39,6 +39,8 @@ pub mod pal {
     pub const IRON: Color = Color::hex(0x5c6370);
     pub const IRON_LIT: Color = Color::hex(0x858d99);
     pub const HULL_DARK: Color = Color::hex(0x9aa3b5);
+    pub const BRASS: Color = Color::hex(0xb58a1a);
+    pub const VEST: Color = Color::hex(0xf29a2e);
 }
 
 /// The width of the canvas, as a float.

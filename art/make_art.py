@@ -757,32 +757,61 @@ def pallet(damaged):
     return c
 
 
+# A hub's ring of eight pixels round its middle, clockwise from the top left.
+RING = [(-1, -1), (0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0)]
+
+
+def rolling(w, h, wheels, body):
+    """A vehicle in eight frames, `w` by `h + 1`: its wheels, each `(cx, cy,
+    r)` with a hub of three by three whose two lit bolts go round an eighth of
+    a turn a frame, clockwise, and `body(c)` drawn over them on a `w` by `h`
+    canvas. Frames 0 to 3 have the body down on its wheels and 4 to 7 the same
+    turns with it a pixel up on its springs: frame `turn + 4 * up`. The row of
+    headroom on top is the room the body rises into, so the origin is a row
+    lower than the canvas."""
+    frames = []
+    for up in (0, 1):
+        for turn in range(4):
+            c = Canvas(w, h + 1)
+            for cx, cy, r in wheels:
+                c.ellipse(cx + 0.5, cy + 1.5, r + 0.1, r, "k")
+                c.rect(cx - 1, cy, 3, 3, "M")
+                # Two bolts opposite on the hub's ring, an eighth of a turn
+                # on each frame, so the turn shows under the body too.
+                for k in (turn, turn + 4):
+                    bx, by = RING[k]
+                    c.px(cx + bx, cy + 1 + by, "N")
+            b = Canvas(w, h)
+            body(b)
+            c.blit(b, 0, 1 - up)
+            frames.append(c)
+    return frames
+
+
 def forklift():
-    """The forklift, facing right, without its mast and forks: 17 by 20, its
-    point 8, 19 on the ground under its middle."""
-    c = Canvas(17, 20)
-    # Wheels.
-    c.ellipse(3.5, 17.5, 2.6, 2.5, "k")
-    c.ellipse(13.5, 17.5, 2.6, 2.5, "k")
-    c.px(3, 17, "m")
-    c.px(13, 17, "m")
-    # The body, its counterweight behind.
-    box(c, 0, 9, 17, 7, "j", "j", "J")
-    c.hline(1, 15, 9, "W") if False else None
-    c.rect(0, 10, 3, 6, "M")
-    c.vline(0, 10, 15, "m")
-    c.rect(5, 10, 6, 2, "K")
-    c.hline(5, 10, 10, "k")
-    c.rect(11, 12, 4, 2, "J")
-    c.hline(1, 15, 16, "J")
-    # Posts and the guard over the seat.
-    c.vline(2, 1, 9, "M")
-    c.vline(13, 1, 9, "M")
-    c.rect(1, 0, 14, 2, "K")
-    c.hline(1, 14, 0, "m")
-    for x in (4, 7, 10):
-        c.px(x, 1, "k")
-    return c
+    """The forklift, facing right, without its mast and forks: 17 by 20 and a
+    row over it, its point 8, 20 on the ground under its middle."""
+    def body(c):
+        # The body, its counterweight behind, and the exhaust over it.
+        box(c, 0, 9, 17, 7, "j", "j", "J")
+        c.rect(0, 10, 3, 6, "M")
+        c.vline(0, 10, 15, "m")
+        c.rect(5, 10, 6, 2, "K")
+        c.hline(5, 10, 10, "k")
+        c.rect(11, 12, 4, 2, "J")
+        c.hline(1, 15, 16, "J")
+        c.vline(0, 6, 9, "M")
+        c.px(0, 5, "k")
+        # Posts and the guard over the seat.
+        c.vline(2, 1, 9, "M")
+        c.vline(13, 1, 9, "M")
+        c.rect(1, 0, 14, 2, "K")
+        c.hline(1, 14, 0, "m")
+        for x in (4, 7, 10):
+            c.px(x, 1, "k")
+        # The lamp on the front post.
+        c.px(14, 4, "W")
+    return rolling(17, 20, [(3, 17, 2.5), (13, 17, 2.5)], body)
 
 
 # ---------------------------------------------------------------- the berth
@@ -906,86 +935,83 @@ def trolley():
 
 
 def tractor():
-    """The yard tractor and its trailer, facing right: 31 by 14, its point
-    12, 9 on the trailer's middle."""
-    c = Canvas(31, 14)
-    # Wheels first, the chassis over them.
-    for cx in (5, 19, 26):
-        c.ellipse(cx + 0.5, 11.5, 2.6, 2.5, "k")
-        c.px(cx, 11, "M")
-    box(c, 1, 6, 22, 5, "M", "m", "k")
-    c.hline(2, 21, 7, "m")
-    for x in range(4, 22, 4):
-        c.px(x, 8, "K")
-    # The fifth wheel and the cab.
-    c.rect(20, 7, 3, 3, "K")
-    box(c, 22, 0, 9, 11, "j", "j", "J")
-    c.hline(23, 29, 0, "j")
-    c.rect(26, 2, 4, 4, "K")
-    c.px(28, 2, "e")
-    c.px(29, 3, "e")
-    c.rect(22, 7, 9, 1, "J")
-    c.vline(23, 2, 6, "m")
-    c.px(23, 1, "M")
-    return c
+    """The yard tractor and its trailer, facing right: 31 by 14 and a row over
+    it, its point 12, 10 on the trailer's middle."""
+    def body(c):
+        box(c, 1, 6, 22, 5, "M", "m", "k")
+        c.hline(2, 21, 7, "m")
+        for x in range(4, 22, 4):
+            c.px(x, 8, "K")
+        c.px(1, 8, "E")
+        # The fifth wheel and the cab.
+        c.rect(20, 7, 3, 3, "K")
+        box(c, 22, 0, 9, 11, "j", "j", "J")
+        c.hline(23, 29, 0, "j")
+        c.rect(26, 2, 4, 4, "K")
+        c.px(28, 2, "e")
+        c.px(29, 3, "e")
+        c.rect(22, 7, 9, 1, "J")
+        c.vline(23, 2, 6, "m")
+        c.px(23, 1, "M")
+        c.px(30, 8, "W")
+    return rolling(31, 14, [(5, 11, 2.5), (19, 11, 2.5), (26, 11, 2.5)], body)
 
 
 def truck():
-    """A road truck and its skeletal trailer, facing right: 42 by 16, its point
-    16, 11 on the trailer's middle, where a box sits."""
-    c = Canvas(42, 16)
-    for cx in (4, 9, 26, 33, 38):
-        c.ellipse(cx + 0.5, 13.5, 2.6, 2.5, "k")
-        c.px(cx, 13, "M")
-    # The trailer's frame: a spine and the twist locks a box sits on.
-    box(c, 0, 9, 30, 3, "M", "m", "k")
-    c.hline(1, 28, 10, "K")
-    for x in (1, 28):
-        c.rect(x, 8, 2, 1, "j")
-    # The tractor unit: fifth wheel, sleeper and cab.
-    c.rect(26, 8, 4, 2, "K")
-    box(c, 29, 2, 6, 10, "R", "r", "k")
-    box(c, 34, 0, 8, 12, "r", "E", "R")
-    c.hline(35, 40, 0, "E")
-    c.rect(37, 2, 4, 4, "K")
-    c.px(39, 2, "w")
-    c.px(40, 3, "w")
-    c.vline(30, 0, 2, "M")
-    c.rect(34, 9, 8, 1, "R")
-    c.rect(40, 10, 2, 2, "j")
-    return c
+    """A road truck and its skeletal trailer, facing right: 42 by 16 and a row
+    over it, its point 16, 12 on the trailer's middle, where a box sits."""
+    def body(c):
+        # The trailer's frame: a spine and the twist locks a box sits on.
+        box(c, 0, 9, 30, 3, "M", "m", "k")
+        c.hline(1, 28, 10, "K")
+        for x in (1, 28):
+            c.rect(x, 8, 2, 1, "j")
+        c.px(0, 10, "E")
+        # The tractor unit: fifth wheel, sleeper and cab.
+        c.rect(26, 8, 4, 2, "K")
+        box(c, 29, 2, 6, 10, "R", "r", "k")
+        box(c, 34, 0, 8, 12, "r", "E", "R")
+        c.hline(35, 40, 0, "E")
+        c.rect(37, 2, 4, 4, "K")
+        c.px(39, 2, "w")
+        c.px(40, 3, "w")
+        c.vline(30, 0, 2, "M")
+        c.rect(34, 9, 8, 1, "R")
+        c.rect(40, 10, 2, 2, "j")
+    return rolling(42, 16, [(4, 13, 2.5), (9, 13, 2.5), (26, 13, 2.5), (33, 13, 2.5), (38, 13, 2.5)], body)
 
 
 def stacker():
-    """The reach stacker, facing right: 34 by 22, its point 17, 17 on the
-    ground under its middle. A long body, the cab toward the back, the boom
-    raised forward to the spreader over the front."""
-    c = Canvas(34, 22)
-    for cx in (6, 12, 24, 29):
-        c.ellipse(cx + 0.5, 18.5, 3.0, 3.0, "k")
-        c.px(cx, 17, "M")
-    box(c, 1, 12, 32, 6, "j", "j", "J")
-    c.rect(1, 13, 5, 5, "M")
-    c.vline(1, 13, 17, "m")
-    c.hline(7, 30, 17, "J")
-    for x in range(8, 30, 5):
-        c.px(x, 15, "J")
-    # The cab.
-    box(c, 8, 4, 8, 9, "j", "j", "J")
-    c.rect(10, 6, 5, 4, "K")
-    c.px(13, 6, "w")
-    # The boom, rising from the back to the spreader.
-    for i in range(22):
-        x = 4 + i
-        y = 10 - i * 7 // 22
-        c.rect(x, y, 2, 2, "M")
-        c.px(x, y, "m")
-    c.rect(25, 2, 3, 2, "K")
-    c.rect(19, 0, 15, 2, "j")
-    c.hline(19, 33, 0, "W")
-    c.px(19, 1, "J")
-    c.px(33, 1, "J")
-    return c
+    """The reach stacker, facing right: 34 by 22 and a row over it, its point
+    17, 18 on the ground under its middle. A long body, the cab toward the
+    back, the boom raised forward to the spreader over the front."""
+    def body(c):
+        box(c, 1, 12, 32, 6, "j", "j", "J")
+        c.rect(1, 13, 5, 5, "M")
+        c.vline(1, 13, 17, "m")
+        c.hline(7, 30, 17, "J")
+        for x in range(8, 30, 5):
+            c.px(x, 15, "J")
+        # The exhaust behind the cab.
+        c.vline(6, 6, 11, "M")
+        c.px(6, 5, "k")
+        # The cab.
+        box(c, 8, 4, 8, 9, "j", "j", "J")
+        c.rect(10, 6, 5, 4, "K")
+        c.px(13, 6, "w")
+        # The boom, rising from the back to the spreader.
+        for i in range(22):
+            x = 4 + i
+            y = 10 - i * 7 // 22
+            c.rect(x, y, 2, 2, "M")
+            c.px(x, y, "m")
+        c.rect(25, 2, 3, 2, "K")
+        c.rect(19, 0, 15, 2, "j")
+        c.hline(19, 33, 0, "W")
+        c.px(19, 1, "J")
+        c.px(33, 1, "J")
+        c.px(32, 13, "W")
+    return rolling(34, 22, [(6, 18, 3), (12, 18, 3), (24, 18, 3), (29, 18, 3)], body)
 
 
 def gate_booth():
@@ -1399,7 +1425,8 @@ def build():
     add("nets", nets(), origin=(7, 5), outline="k")
     add("coaster", coaster(), origin=(64, 34), outline="k", comment="The coaster from the side, bow left.")
     add("pallet", [pallet(False), pallet(True)], origin=(5, 8), outline="k", comment="A pallet of cargo; frame 1 is damaged.")
-    add("forklift", forklift(), origin=(8, 19), outline="k", comment="The forklift facing right, without its mast and forks.")
+    add("forklift", forklift(), origin=(8, 20), outline="k",
+        comment="The forklift facing right, without its mast and forks: frame turn + 4 * up, the wheels a quarter turn on\nand the body up a pixel on its springs.")
     add("box", [container(0), container(1)], origin=(9, 4), outline="k", comment="A box from above: frame 0 for row A, 1 for row B.")
     add("reefer_end", reefer_end(), origin=(0, 0))
     add("crane_leg", leg(), origin=(3, 0), outline="k", comment="The quay crane, in parts.")
@@ -1409,9 +1436,9 @@ def build():
     add("crane_house", crane_house(), origin=(9, 6), outline="k")
     add("crane_cab", crane_cab(), origin=(5, 4), outline="k")
     add("trolley", trolley(), origin=(7, 4), outline="k")
-    add("tractor", tractor(), origin=(12, 9), outline="k", comment="The yard tractor and its trailer, facing right.")
-    add("truck", truck(), origin=(16, 11), outline="k", comment="A road truck and trailer, facing right.")
-    add("stacker", stacker(), origin=(17, 17), outline="k", comment="The reach stacker, facing right, boom up.")
+    add("tractor", tractor(), origin=(12, 10), outline="k", comment="The yard tractor and its trailer, facing right, in the forklift's frames.")
+    add("truck", truck(), origin=(16, 12), outline="k", comment="A road truck and trailer, facing right, in the forklift's frames.")
+    add("stacker", stacker(), origin=(17, 18), outline="k", comment="The reach stacker, facing right, boom up, in the forklift's frames.")
     add("gate_booth", gate_booth(), origin=(7, 15), outline="k", comment="The gate house by the road.")
     add("loco", loco(), origin=(15, 15), outline="k", comment="The freight train's engine, facing right.")
     add("wagon", wagon(), origin=(13, 8), outline="k", comment="A flat wagon for one box.")

@@ -681,7 +681,8 @@ fn quay_gauges(world: &World, d: &mut DrawList) {
         return;
     }
     let t = &world.tuning.forklift;
-    let at = lift.pos + vec2(-10.0, -22.0);
+    // Over the guard and its beacon.
+    let at = lift.pos + vec2(-10.0, -27.0);
     d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 8);
     let share = (lift.speed() / t.top).clamp(0.0, 1.0);
     let color = if lift.speed() <= t.gentle {

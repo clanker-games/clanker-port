@@ -4,7 +4,7 @@
 
 use engine::prelude::*;
 
-use crate::World;
+use crate::{World, vehicles};
 use crate::gate::{Phase, Train};
 use crate::layout::QUAY_BOTTOM;
 use crate::layout::gate::{BAY_Y, BAYS, GATE_X, LAND_BOTTOM, ROAD_Y, TRACKS};
@@ -111,14 +111,19 @@ pub fn bays(world: &World, d: &mut DrawList) {
 pub fn trucks(world: &World, d: &mut DrawList) {
     let t = &world.terminal;
     let patience = crate::seconds(world.tuning.gate.patience).max(1) as f32;
-    for truck in &t.trucks {
+    for (k, truck) in t.trucks.iter().enumerate() {
         let p = truck.pos;
         let left = truck.phase == Phase::Out;
+        let run = vehicles::truck(world, t, k);
+        let up = vehicles::lift(p, left, run, world.frame, truck.id);
         d.rect(Rect::centered(p + vec2(4.0, 4.0), 40.0, 3.0), pal::INK).blend(Blend::Darker);
-        d.sprite("truck", p).flip_x(left).tag("truck", truck.id);
+        let frame = vehicles::frame(p, left, run, world.frame, truck.id);
+        d.sprite("truck", p).frame(frame).flip_x(left).tag("truck", truck.id);
         if let Some(b) = &truck.cargo {
-            container(p - vec2(0.0, 5.0), Look::of(b), b.id, d);
+            container(p - vec2(0.0, 5.0 - up), Look::of(b), b.id, d);
         }
+        let vel = vec2(if run.moving() { if left { -run.speed } else { run.speed } } else { 0.0 }, 0.0);
+        vehicles::exhaust(d, vehicles::ahead(p, 14.0, -12.0 + up, left), vel, run, world.frame, truck.id, "exhaust", truck.id);
         if truck.waiting() {
             let waited = world.day.clock.saturating_sub(truck.since) as f32;
             let w = (24.0 * (1.0 - waited / patience)).clamp(1.0, 24.0);
@@ -160,10 +165,15 @@ pub fn stacker(world: &World, d: &mut DrawList) {
     let s = &t.stacker;
     let p = s.pos;
     let dir = if s.facing_left { -1.0 } else { 1.0 };
+    let run = vehicles::stacker(world, t, false);
+    let up = vehicles::lift(p, s.facing_left, run, world.frame, 2);
     d.rect(Rect::centered(p + vec2(1.0, 4.0), 32.0, 3.0), pal::INK).blend(Blend::Darker);
-    d.sprite("stacker", p).flip_x(s.facing_left).tag("stacker", 0);
+    let frame = vehicles::frame(p, s.facing_left, run, world.frame, 2);
+    d.sprite("stacker", p).frame(frame).flip_x(s.facing_left).tag("stacker", 0);
     if let Some(k) = t.on_stacker() {
         let b = &t.boxes[k];
-        container(p + vec2(9.0 * dir, -19.0), Look::of(b), b.id, d);
+        container(p + vec2(9.0 * dir, -19.0 + up), Look::of(b), b.id, d);
     }
+    vehicles::exhaust(d, vehicles::ahead(p, -11.0, -13.0 + up, s.facing_left), s.vel, run, world.frame, 2, "exhaust", 2);
+    vehicles::beacon(d, vehicles::stacker_beacon(p, s.facing_left) + vec2(0.0, up), run, world.frame, 2, "beacon", 2);
 }

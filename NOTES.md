@@ -11,10 +11,17 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- The port's vehicles come alive: wheels turn as they roll, bodies shudder while their engines idle and jolt over the slabs, exhaust puffs from their pipes, and the forklift, yard tractors and reach stackers carry amber beacons that turn while they run. The forklift's forks now run up and down, and its mast shows its lift chain.
+- Engines hum quietly while they run: a small engine for the forklift and the ferry's cars, a diesel for the tractors, stackers and trucks, rising as they speed up and heard from where each one is.
+- Ferry cars face the way you drive them, with tyres, a cabin, headlamps and tail lights that glow brighter while you hold the car still.
+- After dusk the running vehicles light the way ahead with their headlights, and the beacons glow.
+
 - Hands waiting for work pass the time: they lean on the pump or a lamp post, sit on a bollard, stroll a few steps, fold their arms, stretch or sip from a mug, and drop it the moment there is work. You do too if you stand still a while.
 - A training shed now stands at the west end of the small quay. Each job new to you (the quay's, the berth's, the pilot's and the rest) must be learned there before you can work it: a short practice in a copy of the port walks you through it step by step, and the port's day stands still while you train. Passing counts as your first clean job, and an arrow then shows you where the job is done. Old saves keep every job you already had.
 
 ## Interface
+
+- The forklift's speed gauge sits a little higher, clear of its beacon.
 
 ## Fixes
 

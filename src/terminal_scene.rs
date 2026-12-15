@@ -4,7 +4,7 @@
 
 use engine::prelude::*;
 
-use crate::World;
+use crate::{World, vehicles};
 use crate::layout::terminal::{
     BAY_Y, CRANE_MAX, CRANE_MIN, GROUND, LANE_Y, ROWS, SLOT_PITCH, SLOT_X0, SLOTS, TROLLEY_MIN, slot,
 };
@@ -207,18 +207,24 @@ fn power(world: &World, b: &terminal::Boxed, at: Vec2, d: &mut DrawList) {
     d.rect(Rect::new(at.x - 5.0, at.y - 6.0, w, 2.0), if w > 10.0 { pal::RED } else { pal::YELLOW }).tag("warm", b.id);
 }
 
-/// The yard tractor and its trailer, and any box on the trailer.
+/// The yard tractor and its trailer, and any box on the trailer, riding its
+/// springs; its exhaust and beacon while it runs.
 pub fn tractor(world: &World, d: &mut DrawList) {
     let t = &world.terminal;
     let tr = &t.tractor;
     let p = tr.pos;
+    let run = vehicles::tractor(world, t, false);
     let dir = if tr.facing_left { -1.0 } else { 1.0 };
+    let up = vehicles::lift(p, tr.facing_left, run, world.frame, 1);
     d.rect(Rect::centered(p + vec2(3.0 * dir + 1.0, 4.0), 30.0, 3.0), pal::INK).blend(Blend::Darker);
-    d.sprite("tractor", p).flip_x(tr.facing_left).tag("tractor", 0);
+    let frame = vehicles::frame(p, tr.facing_left, run, world.frame, 1);
+    d.sprite("tractor", p).frame(frame).flip_x(tr.facing_left).tag("tractor", 0);
     if let Some(k) = t.on_trailer() {
         let b = &t.boxes[k];
-        container(p - vec2(0.0, 5.0), Look::of(b), b.id, d);
+        container(p - vec2(0.0, 5.0 - up), Look::of(b), b.id, d);
     }
+    vehicles::exhaust(d, vehicles::ahead(p, 11.0, -10.0 + up, tr.facing_left), tr.vel, run, world.frame, 1, "exhaust", 1);
+    vehicles::beacon(d, vehicles::tractor_beacon(p, tr.facing_left) + vec2(0.0, up), run, world.frame, 1, "beacon", 1);
 }
 
 /// The quay crane: its legs astride the lane, its boom out over the water,

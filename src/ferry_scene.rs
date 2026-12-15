@@ -3,7 +3,7 @@
 
 use engine::prelude::*;
 
-use crate::World;
+use crate::{World, vehicles};
 use crate::ferry::{Car, Ferry, Phase, Spot};
 use crate::layout::ferry::{BAY_H, BAY_W, BAYS, BEAM, LENGTH, RAMP_END};
 use crate::layout::QUAY_EDGE;
@@ -100,7 +100,7 @@ fn hull(world: &World, f: &Ferry, d: &mut DrawList) {
 /// The cars ashore: on the ramp's foot, being driven, or parked.
 pub fn cars(world: &World, d: &mut DrawList) {
     for car in &world.ferries.cars {
-        draw_car(car, d);
+        draw_car(world, car, d);
         // A driver's head in the one being driven.
         if car.spot == Spot::Driven {
             let head = car.pos - vec2(0.0, if car.upright { 1.0 } else { 2.0 });
@@ -123,19 +123,48 @@ pub fn cars(world: &World, d: &mut DrawList) {
     }
 }
 
-fn draw_car(car: &Car, d: &mut DrawList) {
+/// A car from above, its nose the way it was last driven: tyres at its
+/// corners, the cabin toward the back with the windscreen before it and the
+/// rear window behind, lamps at the nose and tail lights that glow brighter
+/// while its driver holds it on the brake, and exhaust while it runs.
+fn draw_car(world: &World, car: &Car, d: &mut DrawList) {
     let paint = usize::from(car.paint) % PAINTS.len();
+    let run = vehicles::car(world, car);
     let (w, h) = if car.upright { (8.0, 13.0) } else { (13.0, 8.0) };
     let body = Rect::centered(car.pos, w, h);
     d.rect(Rect::new(body.x + 2.0, body.y + 2.0, w, h), pal::INK).blend(Blend::Darker);
-    d.rect(body, PAINTS[paint]).tag("car", car.id);
-    let (rw, rh) = if car.upright { (6.0, 5.0) } else { (5.0, 6.0) };
-    d.rect(Rect::centered(car.pos, rw, rh), ROOFS[paint]).tag("car_roof", car.id);
-    // The windscreen, at the nose: up the screen for an upright car.
-    let glass = if car.upright {
-        Rect::new(body.x + 1.0, body.y + 2.0, w - 2.0, 1.0)
-    } else {
-        Rect::new(body.right() - 3.0, body.y + 1.0, 1.0, h - 2.0)
+    let id = car.id;
+    // A part of the car from `u0` to `u1` along it, toward the nose from its
+    // middle, and from `v0` to `v1` across it.
+    let part = |u0: f32, u1: f32, v0: f32, v1: f32| {
+        let s = if car.back { -1.0 } else { 1.0 };
+        let (a, b) = (u0 * s, u1 * s);
+        let (lo, hi) = (a.min(b), a.max(b));
+        if car.upright {
+            Rect::new(car.pos.x + v0, car.pos.y + lo, v1 - v0, hi - lo)
+        } else {
+            Rect::new(car.pos.x + lo, car.pos.y + v0, hi - lo, v1 - v0)
+        }
     };
-    d.rect(glass, pal::FOAM).tag("car_glass", car.id);
+    for u in [2.5, -5.5] {
+        for v in [-5.0, 4.0] {
+            d.rect(part(u, u + 3.0, v, v + 1.0), pal::INK).tag("car_tyre", id);
+        }
+    }
+    d.rect(body, PAINTS[paint]).tag("car", id);
+    d.rect(part(-3.0, 2.0, -3.0, 3.0), ROOFS[paint]).tag("car_roof", id);
+    d.rect(part(2.0, 3.0, -3.0, 3.0), pal::FOAM).tag("car_glass", id);
+    d.rect(part(-4.0, -3.0, -3.0, 3.0), pal::SHALLOW).tag("car_glass", id);
+    for v in [-3.0, 2.0] {
+        d.rect(part(5.5, 6.5, v, v + 1.0), pal::HULL_LIT).tag("car_lamp", id);
+    }
+    let braking = run.on && !run.moving();
+    for v in [-4.0, 3.0] {
+        let tail = if braking { pal::RED_LIT } else { pal::RED_DARK };
+        d.rect(part(-6.5, -5.5, v, v + 1.0), tail).tag(if braking { "car_brake" } else { "car_tail" }, id);
+    }
+    let (nose, _) = vehicles::car_nose(car);
+    let ahead = (nose - car.pos) * (1.0 / 6.0);
+    let pipe = car.pos - ahead * 7.5 + if car.upright { vec2(2.0, 0.0) } else { vec2(0.0, 2.0) };
+    vehicles::exhaust(d, pipe, ahead * run.speed, run, world.frame, id, "exhaust", id);
 }

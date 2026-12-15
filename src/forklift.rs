@@ -67,11 +67,18 @@ pub struct Forklift {
     pub pos: Vec2,
     pub vel: Vec2,
     pub facing_left: bool,
+    /// How far up the forks are, from 0 on the ground to 1 raised under a
+    /// load: they run up and down in `LIFT` seconds.
+    #[serde(default)]
+    pub lift: f32,
 }
+
+/// Seconds for the forks to run all the way up or down.
+pub const LIFT: f32 = 0.3;
 
 impl Forklift {
     pub fn parked() -> Forklift {
-        Forklift { pos: FORKLIFT_HOME, vel: Vec2::ZERO, facing_left: true }
+        Forklift { pos: FORKLIFT_HOME, vel: Vec2::ZERO, facing_left: true, lift: 0.0 }
     }
 
     /// The tip of the forks.
@@ -223,6 +230,10 @@ pub fn drive(
             }
         }
     }
+    // The forks run up under a load and down without one.
+    let raised = if on_forks(&quay.pallets).is_some() { 1.0 } else { 0.0 };
+    let forklift = &mut quay.forklift;
+    forklift.lift += (raised - forklift.lift).clamp(-DT / LIFT, DT / LIFT);
     if newly.b && slow {
         driver.hands = Hands::Empty;
         driver.walked = 0;

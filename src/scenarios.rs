@@ -455,9 +455,9 @@ pub fn build(world: &mut World, name: &str) {
             use crate::ferry::{Car, Spot};
             use crate::layout::ferry::{BAYS, RAMP_END};
             let (a, b) = (world.ids.next_id(), world.ids.next_id());
-            world.ferries.cars.push(Car { id: a, pos: RAMP_END, paint: 4, upright: true, spot: Spot::Ramp });
+            world.ferries.cars.push(Car { id: a, pos: RAMP_END, paint: 4, upright: true, back: false, spot: Spot::Ramp });
             let left = seconds(world.tuning.ferry.stay_max);
-            world.ferries.cars.push(Car { id: b, pos: BAYS[1], paint: 0, upright: true, spot: Spot::Parked { bay: 1, left } });
+            world.ferries.cars.push(Car { id: b, pos: BAYS[1], paint: 0, upright: true, back: false, spot: Spot::Parked { bay: 1, left } });
             world.worker.pos = RAMP_END + vec2(10.0, 4.0);
         }
         // A storm day (M39), its squall just called: a fishing boat tied off,

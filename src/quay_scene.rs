@@ -4,7 +4,7 @@
 
 use engine::prelude::*;
 
-use crate::World;
+use crate::{World, vehicles};
 use crate::forklift::{self, FORKS, Spot};
 use crate::layout::warehouse::{DOOR, SHED};
 use crate::layout::{APRON, LOCKS, PORT_W, QUAY_BOTTOM, QUAY_EDGE, SCREEN_W, YARD_SLOTS, at};
@@ -191,21 +191,29 @@ fn pallet(at: Vec2, damaged: bool, id: u32, d: &mut DrawList) {
     d.sprite("pallet", at).frame(u32::from(damaged)).tag("pallet", id);
 }
 
-/// The forklift, parked or driven.
+/// The forklift, parked or driven: its wheels turning as it goes, its body
+/// on its springs, its exhaust and its beacon while it runs.
 pub fn forklift(world: &World, d: &mut DrawList) {
     let f = &world.quay.forklift;
     let p = f.pos;
+    let run = vehicles::forklift(world);
     let dir = if f.facing_left { -1.0 } else { 1.0 };
+    let up = vehicles::lift(p, f.facing_left, run, world.frame, 0);
     d.rect(Rect::new(p.x - 8.0, p.y - 1.0, 19.0, 3.0), pal::INK).blend(Blend::Darker);
-    d.sprite("forklift", p).flip_x(f.facing_left).tag("forklift", 0);
-    // The mast and forks at the front, the forks raised under a load.
-    let mast = p + vec2(dir * 9.0, 0.0);
+    let frame = vehicles::frame(p, f.facing_left, run, world.frame, 0);
+    d.sprite("forklift", p).frame(frame).flip_x(f.facing_left).tag("forklift", 0);
+    // The mast and forks at the front, the forks running up under a load,
+    // and the chain over the mast's top to the carriage.
+    let mast = p + vec2(dir * 9.0, up);
     d.rect(Rect::new(mast.x - 1.0, mast.y - 17.0, 2.0, 17.0), pal::IRON_DARK).tag("forklift", 0);
     d.line(mast + vec2(-dir.max(0.0), -17.0), mast + vec2(-dir.max(0.0), -1.0), pal::YARD).tag("forklift", 0);
-    let lifted = forklift::on_forks(&world.quay.pallets).is_some();
-    let fork_y = if lifted { -5.0 } else { -2.0 };
-    d.line(mast + vec2(0.0, fork_y), p + vec2(dir * FORKS, fork_y), pal::IRON_DARK).tag("forks", 0);
+    let fork_y = -2.0 - 3.0 * f.lift;
+    let chain = mast + vec2(dir * 2.0 - dir.max(0.0), 0.0);
+    d.line(chain + vec2(0.0, -16.0), chain + vec2(0.0, fork_y - 2.0), pal::IRON).tag("chain", 0);
+    d.line(mast + vec2(0.0, fork_y), p + vec2(dir * FORKS, fork_y + up), pal::IRON_DARK).tag("forks", 0);
     d.line(mast + vec2(0.0, fork_y - 1.0), mast + vec2(dir * 2.0, fork_y - 1.0), pal::IRON_DARK).tag("forks", 0);
+    vehicles::exhaust(d, vehicles::ahead(p, -8.0, -15.0 + up, f.facing_left), f.vel, run, world.frame, 0, "exhaust", 0);
+    vehicles::beacon(d, vehicles::forklift_beacon(p, f.facing_left) + vec2(0.0, up), run, world.frame, 0, "beacon", 0);
 }
 
 /// The pallet riding the forks, drawn over the driver.
@@ -213,8 +221,9 @@ pub fn load_on_forks(world: &World, d: &mut DrawList) {
     let f = &world.quay.forklift;
     if let Some(k) = forklift::on_forks(&world.quay.pallets) {
         let dir = if f.facing_left { -1.0 } else { 1.0 };
+        let up = vehicles::lift(f.pos, f.facing_left, vehicles::forklift(world), world.frame, 0);
         let p = &world.quay.pallets[k];
-        pallet(f.pos + vec2(dir * (FORKS - 3.0), -3.0), p.damaged, p.id, d);
+        pallet(f.pos + vec2(dir * (FORKS - 3.0), -3.0 * f.lift + up), p.damaged, p.id, d);
     }
 }
 
@@ -257,11 +266,16 @@ pub fn dock_truck(world: &World, d: &mut DrawList) {
     };
     let p = truck.pos;
     let out = truck.phase == crate::gate::Phase::Out;
+    let run = vehicles::dock_truck(world, truck);
+    let up = vehicles::lift(p, out, run, world.frame, truck.id);
     d.rect(Rect::centered(p + vec2(4.0, 4.0), 40.0, 3.0), pal::INK).blend(Blend::Darker);
-    d.sprite("truck", p).flip_x(out).tag("dock_truck", truck.id);
+    let frame = vehicles::frame(p, out, run, world.frame, truck.id);
+    d.sprite("truck", p).frame(frame).flip_x(out).tag("dock_truck", truck.id);
     let dir = if out { 1.0 } else { -1.0 };
     for (k, pl) in truck.pallets.iter().enumerate() {
-        let at = p + vec2(dir * (k as f32 * 7.0 - 10.0) + 2.0 * dir, -2.0);
+        let at = p + vec2(dir * (k as f32 * 7.0 - 10.0) + 2.0 * dir, -2.0 + up);
         pallet(at, pl.damaged, pl.id, d);
     }
+    let vel = vec2(if run.moving() { -dir * run.speed } else { 0.0 }, 0.0);
+    vehicles::exhaust(d, vehicles::ahead(p, 14.0, -12.0 + up, out), vel, run, world.frame, truck.id, "exhaust", truck.id);
 }

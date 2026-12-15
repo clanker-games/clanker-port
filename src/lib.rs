@@ -54,6 +54,7 @@ pub mod storm;
 pub mod shunt;
 pub mod shunt_scene;
 pub mod weather;
+pub mod vehicles;
 pub mod worker;
 pub mod training;
 pub mod courses;
@@ -2587,6 +2588,20 @@ impl Game for World {
     fn ear(&self, _seat: u32) -> Option<(f32, f32)> {
         let ear = self.ear();
         Some((ear.x, ear.y))
+    }
+
+    /// The engines running, while the day's work goes on: in a practice its
+    /// own, and none while the board, the shed's list or the day's summary
+    /// holds the port still.
+    fn voices(&self, _seat: u32, voices: &mut Voices) {
+        let world = match training::practice(self) {
+            Some(p) => p,
+            None if self.training.open.is_some() => return,
+            None => self,
+        };
+        if world.board.is_none() && matches!(world.day.stage, Stage::Working) {
+            vehicles::voices(world, voices);
+        }
     }
 
     fn new(seed: u64, tuning: Tuning) -> Self {

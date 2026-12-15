@@ -429,3 +429,69 @@ hz = [900, 500]
 glide = "line"
 decay = 0.12
 level = 0.7
+
+# The vehicles' engines (`vehicles::voices`): sounds that last, looping for as
+# long as an engine runs, louder and higher the faster it goes. Kept low, under
+# the work: a hum to know a machine by, not a roar. Every mode fits the two
+# seconds of the loop a whole number of times, so it goes round with no seam.
+
+# A yard diesel idling: the firing at 40 Hz and its harmonics, every other
+# firing a little stronger under it, and the rumble of the exhaust. The
+# tractors, stackers and trucks play it at their own pitch.
+[diesel]
+loop = 2.0
+blend = 0.25
+energy = -33.0
+
+[[diesel.layer]]
+kind = "modes"
+hz = 40
+modes = [[1, 0.25, 10], [2, 0.45, 10], [3, 0.55, 10], [4, 0.8, 10], [5, 0.6, 10], [6, 0.65, 10], [7, 0.4, 10], [8, 0.5, 10], [10, 0.35, 10], [12, 0.25, 10], [14, 0.15, 10]]
+hold = 2.3
+level = 0.5
+
+[[diesel.layer]]
+kind = "modes"
+hz = 20
+modes = [[1, 1.0, 10], [3, 0.5, 10], [5, 0.3, 10]]
+hold = 2.3
+level = 0.15
+
+[[diesel.layer]]
+kind = "noise"
+filter = "low"
+hz = 420
+attack = 0.01
+hold = 2.3
+decay = 0.02
+level = 1.0
+
+# A small gas engine, the forklift's and a car's: a lighter, quicker buzz at
+# 60 Hz with less weight under it and a softer breath.
+[small_engine]
+loop = 2.0
+blend = 0.25
+energy = -35.0
+
+[[small_engine.layer]]
+kind = "modes"
+hz = 60
+modes = [[1, 0.3, 10], [2, 0.6, 10], [3, 0.7, 10], [4, 0.6, 10], [5, 0.45, 10], [6, 0.4, 10], [7, 0.25, 10], [8, 0.2, 10], [10, 0.12, 10]]
+hold = 2.3
+level = 0.5
+
+[[small_engine.layer]]
+kind = "modes"
+hz = 30
+modes = [[1, 1.0, 10], [3, 0.4, 10]]
+hold = 2.3
+level = 0.08
+
+[[small_engine.layer]]
+kind = "noise"
+filter = "low"
+hz = 700
+attack = 0.01
+hold = 2.3
+decay = 0.02
+level = 0.8

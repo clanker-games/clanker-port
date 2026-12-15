@@ -67,6 +67,10 @@ pub struct Car {
     pub paint: u8,
     /// Nose up or down the screen, not across it.
     pub upright: bool,
+    /// Its nose to the left, or up the screen if upright, rather than to the
+    /// right or down: the way it was last driven.
+    #[serde(default)]
+    pub back: bool,
     pub spot: Spot,
 }
 
@@ -198,7 +202,7 @@ pub fn step(
                     ferry.aboard -= 1;
                     let id = ids.next_id();
                     let paint = (mix(u64::from(id)) % 5) as u8;
-                    ferries.cars.push(Car { id, pos: RAMP_END, paint, upright: true, spot: Spot::Ramp });
+                    ferries.cars.push(Car { id, pos: RAMP_END, paint, upright: true, back: false, spot: Spot::Ramp });
                     ferry.roll = seconds(f.roll);
                     events.push(Event::CarRolled { car: id });
                 }
@@ -286,6 +290,7 @@ pub fn drive(
         car.pos += way.normalized() * f.drive * DT;
         car.pos = vec2(car.pos.x.clamp(walk.x, walk.right()), car.pos.y.clamp(walk.y, walk.bottom()));
         car.upright = way.y != 0.0 && (way.x == 0.0 || way.y.abs() >= way.x.abs());
+        car.back = if car.upright { way.y < 0.0 } else { way.x < 0.0 };
         if way.x != 0.0 {
             worker.facing_left = way.x < 0.0;
         }

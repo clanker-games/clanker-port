@@ -10,7 +10,7 @@ use engine::prelude::*;
 use crate::day::Day;
 use crate::layout::{PUMP, SHED};
 use crate::scene::pal;
-use crate::{World, layout, terminal_scene};
+use crate::{World, layout, terminal_scene, vehicles};
 
 /// How dark it is: 0 in the day, rising from the dusk's share of the day to
 /// a half at closing, and on to 1 at the end of overtime.
@@ -137,6 +137,19 @@ pub fn draw(world: &World, d: &mut DrawList) {
         lamp(d, head, t.ship_radius, crate::scene::pal::GREEN_LIT, "harbour_glow", 0);
     }
     lamp(d, world.focus(), t.lantern_radius, t.lamp_color, "lantern", 0);
+    // Each running vehicle's headlights ahead of it, and the yard machines'
+    // beacons as they flash.
+    for (i, l) in vehicles::lamps(world).into_iter().enumerate() {
+        let id = i as u32;
+        match l.toward {
+            Some(way) => {
+                d.light(l.at, vehicles::HEADLIGHT * grow, t.lamp_color).bands(4).dither().cone(way, 0.45).tag("headlight", id);
+            }
+            None => {
+                d.light(l.at, vehicles::BEACON_GLOW * grow, pal::VEST).bands(3).tag("beacon_glow", id);
+            }
+        }
+    }
     // Each vessel's masthead light (M23), and a bow light on the box ships.
     let ships = vessel_lights(world);
     for (i, &at) in ships.iter().enumerate() {
