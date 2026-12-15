@@ -2,11 +2,11 @@
 
 ## Status (2026-12-14)
 
-M1 to M40 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 324 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M40 are on `main` in msholmesdev/clanker-port.
+M1 to M42 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 324 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M40 are on `main` in msholmesdev/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
-M14, the long run, found the pace right and every day paying, and the money piling up once everything was built; M15 gave it three upgrades to buy. See below. Matthew picked the harbor master work on 2026-12-12 and asked for a warehouse with trucks or trains the same day. On 2026-12-14 he asked for a trainyard as late-game work; M41, the shunting yard, is its first piece and is done. What could follow it is listed after M41.
+M14, the long run, found the pace right and every day paying, and the money piling up once everything was built; M15 gave it three upgrades to buy. See below. Matthew picked the harbor master work on 2026-12-12 and asked for a warehouse with trucks or trains the same day. On 2026-12-14 he asked for a trainyard as late-game work; M41, the shunting yard, is its first piece and is done. What could follow it is listed after M41. On 2026-12-15 he asked for a training shed where each new job is learned before it is worked, the day standing still inside; that is M42, done.
 
 ## Milestones
 
@@ -369,6 +369,17 @@ After M41, each its own milestone if the yard plays well:
 - The turntable and the engine shed: hold to turn, let go as the rails line up; the engine is put away facing out each evening. Part of the shunter's work, not a separate hire.
 - The wheel tapper: walk a rake and tap each wheel, and find the one that rings dull (with a mark to see as well as a note to hear) before the train leaves with a hot box. The yard's second job, or the fitter's work extended to the railway.
 - Harder rakes: one rake for both berths (a three-way sort), vans for the warehouse's pallets, tanks for the bunker barge, and loaded cuts brought back and made up into the outbound train.
+
+### M42, the training shed: done
+
+- Matthew asked on 2026-12-15 for a training place: each job you unlock has to be learned there first, so you understand how to master it and know it exists (he had not found the pilot post at the far east of the berth), and the day's clock stops while you train.
+- A small hut at the small quay's west end, built with the quay (`layout::training`); the forklift's drive now starts east of it. Its lamp blinks while a course waits, and an arrow at the view's edge points to it.
+- You can't work a job you haven't learned: `World::act` passes you by its presses and mounts, and standing at its place the hint line says "Pilot: train first, at the shed." Hires know their own job. A new game knows the pier's three jobs; a start made for testing, and an old save, know every job their port has.
+- Z at the door opens the shed: a list of the port's jobs, new ones marked, up/down and left/right to pick. A course's card shows the job's guide and where it is done; Z starts its practice, a `World` of its own built from a start in `scenarios` (`courses::COURSES`), with you on foot by the job's place. A band names the course, a line above the hint shows its step, and an arrow its place. Passing is the job done once cleanly (for the pier's jobs, seen on the boat, since their mastery counts only at the bill). Enter stops a practice. While the shed is open the port does not step at all.
+- Passing counts as the job's first clean work, and an arrow then points to its place until you get within 24 px. A course can be taken again for practice, with no credit.
+- The save keeps the jobs learned (`Kept::trained`); one without it knows its port's jobs.
+- Checks: `tests/training.rs`, 10 tests, one of them every course passed by the autopilot (the times run from a second for the gate clerk to 48 s for the tug); `tests/world.rs` draws the new starts.
+- Starts: `training` and `course`, in `docs/try-it.md`.
 
 ## Open questions
 

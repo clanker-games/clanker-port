@@ -1,0 +1,310 @@
+//! The courses of the training shed (M42): for each job, the moment its
+//! practice starts from, what changes from it, and the steps a trainee is
+//! walked through, each a line and a marker. A course is passed by doing
+//! the job once cleanly in its practice: the same clean work that counts
+//! toward its mastery, or for the pier's jobs, whose mastery counts only
+//! once a boat has paid, the same work seen on the boat.
+
+use engine::prelude::*;
+
+use crate::World;
+use crate::boat::LineState;
+use crate::forklift::Spot as PalletSpot;
+use crate::layout::deep::{PILOT_STATION, TUG_STAIR, TURN};
+use crate::layout::terminal::{GROUND, LANE_Y, slot};
+use crate::layout::{APRON, BINS, BOLLARDS, FUEL_SPOT, HANDOFF, LOCKS, PUMP, YARD_SLOTS, quay_below};
+use crate::mastery::Job;
+use crate::terminal::{Boxed, Spot};
+use crate::worker::Hands;
+
+type Step = LessonStep<World>;
+
+/// A job's course.
+pub struct Course {
+    pub job: Job,
+    /// The start its practice begins from, a name `scenarios::build` knows.
+    pub start: &'static str,
+    /// What changes from that start, such as you on foot by the job's place
+    /// rather than already at work.
+    pub setup: fn(&mut World),
+    /// What the trainee is asked to do, in order; the last is the clean
+    /// work that passes it.
+    pub steps: &'static [Step],
+}
+
+/// Whether the job has been done once cleanly in its practice.
+pub fn passed(p: &World, job: Job) -> bool {
+    match job {
+        Job::Lines => p.boat().is_some_and(|b| b.lines.iter().any(|l| l.state == LineState::Fast && l.clean && l.slips == 0)),
+        Job::Fuel => p.boat().is_some_and(|b| b.fueled && b.spilled == 0.0),
+        Job::Stores => p.boat().is_some_and(|b| !b.delivered.is_empty() && b.wrong_items == 0),
+        _ => p.mastery.done[job.index()] > 0,
+    }
+}
+
+/// The course for `job`.
+pub fn course(job: Job) -> &'static Course {
+    COURSES.iter().find(|c| c.job == job).unwrap_or(&COURSES[0])
+}
+
+fn keep(_: &mut World) {}
+
+fn over(at: Vec2) -> Option<Marker> {
+    Some(Marker::Over(at))
+}
+
+fn holds(w: &World, hands: Hands) -> bool {
+    w.worker.hands == hands
+}
+
+/// Every job's course, in the order of `Job::ALL`.
+pub const COURSES: [Course; 20] = [
+    Course {
+        job: Job::Lines,
+        start: "lines_waiting",
+        setup: keep,
+        steps: &[
+            Step::new("lines_ask", "Z: ask the crew for the bow line", |w| {
+                w.boat().is_some_and(|b| b.lines[0].state != LineState::Aboard)
+            })
+            .marker(|w| w.boat().and_then(|b| over(quay_below(b.line_origin(0))))),
+            Step::new("lines_catch", "Catch it: Z just as it lands", |w| {
+                matches!(w.worker.hands, Hands::Line { .. })
+                    || w.boat().is_some_and(|b| matches!(b.lines[0].state, LineState::Wrapping { .. } | LineState::Fast))
+            })
+            .marker(|w| match w.boat().map(|b| b.lines[0].state) {
+                Some(LineState::Thrown { to, .. }) => over(to),
+                _ => None,
+            }),
+            Step::new("lines_wrap", "At the bow bollard, Z in the green", |w| passed(w, Job::Lines))
+                .marker(|_| over(BOLLARDS[0])),
+        ],
+    },
+    Course {
+        job: Job::Fuel,
+        start: "moored",
+        setup: keep,
+        steps: &[
+            Step::new("fuel_nozzle", "Z at the pump: take the nozzle", |w| {
+                holds(w, Hands::Nozzle) || w.boat().is_some_and(|b| b.fueled)
+            })
+            .marker(|_| over(PUMP)),
+            Step::new("fuel_fill", "Hold Z at the mark, let go on line", |w| passed(w, Job::Fuel))
+                .marker(|_| over(FUEL_SPOT)),
+        ],
+    },
+    Course {
+        job: Job::Stores,
+        start: "stores_order",
+        setup: keep,
+        steps: &[
+            Step::new("stores_take", "Z at the bin of what it wants", |w| matches!(w.worker.hands, Hands::Item { .. }))
+                .marker(|w| w.boat().and_then(|b| b.stores_left().first().map(|item| Marker::Over(BINS[item.index()])))),
+            Step::new("stores_hand", "Z by the crew to hand it up", |w| passed(w, Job::Stores))
+                .marker(|_| over(HANDOFF)),
+        ],
+    },
+    Course {
+        job: Job::Lashing,
+        start: "coaster_lashing",
+        setup: keep,
+        steps: &[Step::new("lashing_free", "Z as the light crosses the lock", |w| passed(w, Job::Lashing)).marker(|w| {
+            let c = w.quay.coaster()?;
+            let k = c.locks.iter().position(|l| !l.free)?;
+            over(LOCKS[k])
+        })],
+    },
+    Course {
+        job: Job::Forklift,
+        start: "coaster_unloading",
+        setup: keep,
+        steps: &[
+            Step::new("forklift_on", "Z by the forklift to climb on", |w| holds(w, Hands::Forklift))
+                .marker(|w| over(w.quay.forklift.pos)),
+            Step::new("forklift_lift", "Forks to the apron's pallet, Z", |w| {
+                w.quay.pallets.iter().any(|p| p.spot == PalletSpot::Forks)
+            })
+            .marker(|_| over(APRON)),
+            Step::new("forklift_set", "To a yard slot, slow right down, Z", |w| passed(w, Job::Forklift)).marker(|w| {
+                let taken = |k: usize| w.quay.pallets.iter().any(|p| matches!(p.spot, PalletSpot::Yard { slot, .. } if slot == k));
+                (0..YARD_SLOTS.len()).find(|k| !taken(*k)).and_then(|k| over(YARD_SLOTS[k]))
+            }),
+        ],
+    },
+    Course {
+        job: Job::Crane,
+        start: "feeder",
+        setup: |w| {
+            w.worker.hands = Hands::Empty;
+            w.worker.pos = w.terminal.crane.ladder() + vec2(-8.0, 6.0);
+        },
+        steps: &[
+            Step::new("crane_climb", "Z at the crane's ladder to climb", |w| holds(w, Hands::Crane))
+                .marker(|w| over(w.terminal.crane.ladder())),
+            Step::new("crane_pick", "Out over the ship, Z on a box", |w| {
+                w.terminal.boxes.iter().any(|b| b.spot == Spot::Spreader)
+            })
+            .marker(|w| w.terminal.feeders.first().and_then(|f| over(vec2(f.bay_x(0), crate::layout::terminal::BAY_Y)))),
+            Step::new("crane_set", "Over the lane, let it go still, Z", |w| passed(w, Job::Crane))
+                .marker(|w| over(vec2(w.terminal.crane.x, LANE_Y))),
+        ],
+    },
+    Course {
+        job: Job::Tractor,
+        start: "feeder",
+        setup: |w| {
+            let id = w.ids.next_id();
+            w.terminal.boxes.push(Boxed::new(id, Spot::Ground { spot: 3 }, 0));
+            w.worker.hands = Hands::Empty;
+            w.worker.pos = w.terminal.tractor.pos + vec2(-12.0, -6.0);
+        },
+        steps: &[
+            Step::new("tractor_on", "Z by the tractor to climb on", |w| holds(w, Hands::Tractor))
+                .marker(|w| over(w.terminal.tractor.pos)),
+            Step::new("tractor_load", "Slow by the box in the lane, Z", |w| w.terminal.on_trailer().is_some())
+                .marker(|_| over(vec2(GROUND[3], LANE_Y))),
+            Step::new("tractor_stack", "Slow at a slot in its row, Z", |w| passed(w, Job::Tractor)).marker(|w| {
+                let k = w.terminal.on_trailer()?;
+                let row = w.terminal.boxes[k].row;
+                let s = (0..crate::layout::terminal::SLOTS).find(|s| !w.terminal.slot_taken(row, *s))?;
+                over(slot(row, s))
+            }),
+        ],
+    },
+    Course {
+        job: Job::Pilot,
+        start: "basin",
+        setup: keep,
+        steps: &[
+            Step::new("pilot_board", "Z at the pilot post when she waits", |w| holds(w, Hands::Pilot))
+                .marker(|_| over(PILOT_STATION)),
+            Step::new("pilot_steer", "Up the channel to the two buoys", |w| passed(w, Job::Pilot))
+                .marker(|_| over(TURN)),
+        ],
+    },
+    Course {
+        job: Job::Tug,
+        start: "turning",
+        setup: |w| {
+            w.worker.hands = Hands::Empty;
+            w.worker.pos = TUG_STAIR + vec2(12.0, 4.0);
+        },
+        steps: &[
+            Step::new("tug_take", "Z at the tug's stair", |w| holds(w, Hands::Tug)).marker(|_| over(TUG_STAIR)),
+            Step::new("tug_push", "Push her flat, then in on the mark", |w| passed(w, Job::Tug))
+                .marker(|_| over(crate::layout::deep::BERTH)),
+        ],
+    },
+    Course {
+        job: Job::Reefer,
+        start: "reefer",
+        setup: keep,
+        steps: &[Step::new("reefer_plug", "Z by the reefer to plug it in", |w| passed(w, Job::Reefer))
+            .marker(|_| over(slot(0, 4)))],
+    },
+    Course {
+        job: Job::Customs,
+        start: "customs",
+        setup: keep,
+        steps: &[Step::new("customs_hold", "Hold Z by the flagged box", |w| passed(w, Job::Customs))
+            .marker(|_| over(slot(1, 6)))],
+    },
+    Course {
+        job: Job::Stacker,
+        start: "gate",
+        setup: keep,
+        steps: &[
+            Step::new("stacker_on", "Z by the stacker to climb on", |w| holds(w, Hands::Stacker))
+                .marker(|w| over(w.terminal.stacker.pos)),
+            Step::new("stacker_lift", "Slow by a yard box, Z to lift it", |w| {
+                w.terminal.boxes.iter().any(|b| b.spot == Spot::Stacker)
+            }),
+            Step::new("stacker_load", "To a truck waiting for it, slow, Z", |w| passed(w, Job::Stacker))
+                .marker(|w| w.terminal.trucks.iter().find(|t| t.cargo.is_none()).and_then(|t| over(t.pos))),
+        ],
+    },
+    Course {
+        job: Job::Bunker,
+        start: "bunker",
+        setup: keep,
+        steps: &[
+            Step::new("bunker_board", "Z at the barge's stair", |w| holds(w, Hands::Barge))
+                .marker(|_| over(crate::bunker::STAIR)),
+            Step::new("bunker_pump", "Slow at the yellow flag, hold Z", |w| passed(w, Job::Bunker))
+                .marker(|w| w.terminal.feeders.first().and_then(|f| over(crate::bunker::point(f, 0.0)))),
+        ],
+    },
+    Course {
+        job: Job::Fitter,
+        start: "broken_crane",
+        setup: keep,
+        steps: &[Step::new("fitter_fix", "Z when the needle is in the green", |w| passed(w, Job::Fitter))
+            .marker(|w| over(w.terminal.crane.ladder()))],
+    },
+    Course {
+        job: Job::Clerk,
+        start: "gate_checks",
+        setup: keep,
+        steps: &[Step::new("clerk_judge", "Z waves in, X turns away a forgery", |w| passed(w, Job::Clerk))
+            .marker(|_| over(crate::checks::BOOTH))],
+    },
+    Course {
+        job: Job::Fire,
+        start: "yard_fire",
+        setup: keep,
+        steps: &[
+            Step::new("fire_take", "Z at the red cabinet", |w| holds(w, Hands::Extinguisher))
+                .marker(|_| over(crate::fire::CABINET)),
+            Step::new("fire_spray", "Hold Z by the burning box", |w| passed(w, Job::Fire)).marker(|w| {
+                let fire = w.terminal.fire.as_ref()?;
+                let b = w.terminal.boxes.iter().find(|b| b.id == fire.id)?;
+                over(crate::terminal::box_at(&w.terminal, b))
+            }),
+        ],
+    },
+    Course {
+        job: Job::Ferry,
+        start: "ferry",
+        setup: keep,
+        steps: &[
+            Step::new("ferry_take", "Z by the car at the ramp's foot", |w| matches!(w.worker.hands, Hands::Car { .. }))
+                .marker(|_| over(crate::layout::ferry::RAMP_END)),
+            Step::new("ferry_park", "Square in a free bay, nose in, Z", |w| passed(w, Job::Ferry))
+                .marker(|_| over(crate::layout::ferry::BAYS[0])),
+        ],
+    },
+    Course {
+        job: Job::Fish,
+        start: "market",
+        setup: keep,
+        steps: &[
+            Step::new("fish_take", "Z at the boat's hatch for a crate", |w| matches!(w.worker.hands, Hands::Crate { .. }))
+                .marker(|_| over(crate::layout::market::HATCH)),
+            Step::new("fish_sell", "Hurry to the stall and Z", |w| passed(w, Job::Fish))
+                .marker(|_| over(crate::layout::market::COUNTER)),
+        ],
+    },
+    Course {
+        job: Job::Launch,
+        start: "moorings",
+        setup: |w| {
+            w.worker.hands = Hands::Empty;
+            w.worker.pos = crate::layout::launch::STAIR + vec2(12.0, 6.0);
+        },
+        steps: &[
+            Step::new("launch_take", "Z at the stair to take the launch", |w| holds(w, Hands::Launch))
+                .marker(|_| over(crate::layout::launch::STAIR)),
+            Step::new("launch_pick", "Stop by the yacht's stern, Z", |w| w.moorings.launch.rider.is_some())
+                .marker(|w| w.moorings.yachts.first().and_then(|y| over(y.pos))),
+            Step::new("launch_land", "Back to the stair, stop, Z", |w| passed(w, Job::Launch))
+                .marker(|_| over(crate::layout::launch::STAIR)),
+        ],
+    },
+    Course {
+        job: Job::Shunter,
+        start: "shunt",
+        setup: keep,
+        steps: &[Step::new("shunt_sort", "Set the points, Z lets a wagon go", |w| passed(w, Job::Shunter))
+            .marker(|_| over(vec2(crate::layout::shunt::POINTS_X, crate::layout::shunt::LEAD_Y)))],
+    },
+];

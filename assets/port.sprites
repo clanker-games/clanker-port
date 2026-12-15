@@ -1,7 +1,9 @@
 # Port's art. Frames count from 0, and a blank line starts the next.
 
 # You, a dock worker in a hard hat and a high-vis vest, facing right. The
-# origin is between the feet. Frame 0 stands, 1 and 2 walk, 3 holds something.
+# origin is between the feet. Frame 0 stands, 1 and 2 walk, 3 holds something
+# or stretches. Idle: 4 breathes, 5 and 6 cross the arms, 7 hands on hips,
+# 8 sips from a mug, 9 and 10 lean to the right, 11 and 12 sit.
 sprite worker
 origin 4 11
 shade topleft
@@ -40,10 +42,62 @@ part pass
 ...bb...
 ..kkk...
 
+part crossed
+..oooo..
+.oooooo.
+.osssso.
+..bbbb..
+
+part hips
+..oooo..
+oooooooo
+.soooos.
+..bbbb..
+
+part sip
+..oooo..
+.oooooo.
+.soooo..
+..bbbb..
+
+part mug
+w
+s
+
+part lean_head
+...jjjj.
+..jjjjjj
+...sssks
+...ssss.
+
+part lean_body
+...oooo.
+..oooooo
+..osssso
+...bbbb.
+
+part lean_legs
+...b.b..
+..b.b...
+.kk.kk..
+
+part sit
+..bbbbbb
+......bk
+
 pose stand 0 8 body 0 4 head 0 0
 pose stride 0 8 body 0 5 head 0 1
 pose pass 0 8 body 0 4 head 0 0
 pose stand 0 8 arms_up 0 4 head 0 0
+pose stand 0 8 body 0 5 head 0 1
+pose stand 0 8 crossed 0 4 head 0 0
+pose stand 0 8 crossed 0 5 head 0 1
+pose stand 0 8 hips 0 4 head 0 0
+pose stand 0 8 sip 0 4 head 0 0 mug 6 2
+pose lean_legs 0 8 lean_body 0 4 lean_head 0 0
+pose lean_legs 0 8 lean_body 0 5 lean_head 0 1
+pose sit 0 9 body 0 6 head 0 2
+pose sit 0 9 crossed 0 6 head 0 2
 
 # A hire: a white hard hat and a red vest, so you can tell them from you.
 sprite hire
@@ -84,10 +138,62 @@ part pass
 ...bb...
 ..kkk...
 
+part crossed
+..rrrr..
+.rrrrrr.
+.rssssr.
+..bbbb..
+
+part hips
+..rrrr..
+rrrrrrrr
+.srrrrs.
+..bbbb..
+
+part sip
+..rrrr..
+.rrrrrr.
+.srrrr..
+..bbbb..
+
+part mug
+w
+s
+
+part lean_head
+...wwww.
+..wwwwww
+...sssks
+...ssss.
+
+part lean_body
+...rrrr.
+..rrrrrr
+..rssssr
+...bbbb.
+
+part lean_legs
+...b.b..
+..b.b...
+.kk.kk..
+
+part sit
+..bbbbbb
+......bk
+
 pose stand 0 8 body 0 4 head 0 0
 pose stride 0 8 body 0 5 head 0 1
 pose pass 0 8 body 0 4 head 0 0
 pose stand 0 8 arms_up 0 4 head 0 0
+pose stand 0 8 body 0 5 head 0 1
+pose stand 0 8 crossed 0 4 head 0 0
+pose stand 0 8 crossed 0 5 head 0 1
+pose stand 0 8 hips 0 4 head 0 0
+pose stand 0 8 sip 0 4 head 0 0 mug 6 2
+pose lean_legs 0 8 lean_body 0 4 lean_head 0 0
+pose lean_legs 0 8 lean_body 0 5 lean_head 0 1
+pose sit 0 9 body 0 6 head 0 2
+pose sit 0 9 crossed 0 6 head 0 2
 
 # A deckhand on the boat in red oilskins, seen from above: frame 0 waits,
 # frame 1 throws.

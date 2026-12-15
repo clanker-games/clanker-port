@@ -1030,12 +1030,31 @@ fn market_hint(world: &World) -> Option<String> {
 }
 
 pub fn hint(world: &World) -> String {
+    if let Some(hint) = crate::training::hint(world) {
+        return hint;
+    }
     if let Some(board) = &world.board {
         return crate::board::hint(board);
     }
     if let Stage::Summary { .. } = world.day.stage {
         return "Z: next day. Enter: the port board.".to_string();
     }
+    if let Some(hint) = crate::training::door_hint(world) {
+        return hint;
+    }
+    let hint = work_hint(world);
+    // With nothing to do here, a course waiting at the shed is (M42).
+    if QUIET.contains(&hint.as_str()) && crate::training::built(world) && !crate::training::waiting(world).is_empty() {
+        return "New course: go to the training shed.".to_string();
+    }
+    hint
+}
+
+/// The hint line's words when there is nothing to do where you are.
+const QUIET: [&str; 3] = ["The berth is quiet.", "A boat is due soon.", "The quay is quiet."];
+
+/// The hint line for the work about you.
+fn work_hint(world: &World) -> String {
     if let Some(hint) = shunt_hint(world) {
         return hint;
     }

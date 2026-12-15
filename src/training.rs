@@ -1,0 +1,377 @@
+//! The training shed (M42), at the small quay's west end and built with it.
+//! A job you have not worked before must be learned there before you can do
+//! it: the shed lists a course for each job the port has, and a course is a
+//! practice of its own, a copy of the port set up for that job, where you
+//! are walked through it step by step until you have done it once cleanly.
+//! While the shed is open, card or practice, the port's day waits: its
+//! clock, its boats and its hands all stand still.
+//!
+//! Passing a course counts as the job's first clean work, and an arrow then
+//! points the way to where the job is done until you have been there.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use crate::courses::{self, Course};
+use crate::day::Stage as DayStage;
+use crate::layout::training::DOOR;
+use crate::mastery::Job;
+use crate::worker::Hands;
+use crate::{Event, Tuning, World, seconds};
+
+/// The seed every practice starts from, so a course is the same each time.
+pub const SEED: u64 = 42;
+
+/// How near the door you must stand to go in.
+pub const DOOR_REACH: f32 = 10.0;
+
+/// How near a job's place counts as having found it, and as standing at it
+/// untrained.
+pub const FOUND_REACH: f32 = 24.0;
+
+/// What you have learned, and the shed while it is open.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Training {
+    /// The jobs whose course you have passed. A new game starts with the
+    /// pier's three; a start made for testing, with every job.
+    pub passed: Vec<Job>,
+    /// Jobs passed whose place you have not been to since: an arrow points
+    /// the way to the first.
+    pub unvisited: Vec<Job>,
+    /// The shed, while you are in it.
+    pub open: Option<Shed>,
+}
+
+impl Default for Training {
+    fn default() -> Self {
+        Training { passed: Job::ALL.to_vec(), unvisited: Vec::new(), open: None }
+    }
+}
+
+impl Training {
+    /// A new game: only the pier's jobs known.
+    pub fn new_game() -> Training {
+        Training { passed: Job::PIER.to_vec(), ..Training::default() }
+    }
+
+    pub fn knows(&self, job: Job) -> bool {
+        self.passed.contains(&job)
+    }
+}
+
+/// The shed while you are in it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Shed {
+    /// The row picked on the list: an index into the port's jobs.
+    pub pick: usize,
+    pub stage: Stage,
+}
+
+/// Where you are in the shed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Stage {
+    /// The list of courses.
+    List,
+    /// A course's card: how the job is done, before its practice.
+    Brief { job: Job },
+    /// The practice under way: its own world, the step shown and the steps
+    /// since it showed.
+    Practice { job: Job, world: Box<World>, step: usize, age: u32 },
+    /// Just passed, `since` steps ago.
+    Passed { job: Job, first: bool, since: u32 },
+}
+
+/// The jobs the port has that you have not yet learned.
+pub fn waiting(world: &World) -> Vec<Job> {
+    world.port.jobs().into_iter().filter(|job| !world.training.knows(*job)).collect()
+}
+
+/// The shed is built: it comes with the small quay.
+pub fn built(world: &World) -> bool {
+    world.port.quay_open()
+}
+
+/// You stand at the shed's door with your hands free, the day under way.
+pub fn at_door(world: &World) -> bool {
+    built(world)
+        && world.training.open.is_none()
+        && world.board.is_none()
+        && matches!(world.day.stage, DayStage::Working)
+        && world.worker.hands == Hands::Empty
+        && world.worker.near(DOOR, DOOR_REACH)
+}
+
+/// Goes in at the door.
+pub fn open(world: &mut World, events: &mut Vec<Event>) {
+    let jobs = world.port.jobs();
+    let pick = jobs.iter().position(|job| !world.training.knows(*job)).unwrap_or(0);
+    world.training.open = Some(Shed { pick, stage: Stage::List });
+    events.push(Event::ShedOpened);
+}
+
+/// The practice under way, if any.
+pub fn practice(world: &World) -> Option<&World> {
+    match &world.training.open.as_ref()?.stage {
+        Stage::Practice { world, .. } => Some(world),
+        _ => None,
+    }
+}
+
+/// A practice of `job`'s course: its start, set up.
+pub fn practice_of(job: Job, tuning: &Tuning) -> World {
+    let course = courses::course(job);
+    let tuning = Tuning { start: course.start.to_string(), ..tuning.clone() };
+    let mut world = World::new(SEED, tuning);
+    (course.setup)(&mut world);
+    world
+}
+
+/// A step with the shed open: the port's day waits. On the list, up and
+/// down pick a course, Z opens its card and X leaves; on a card Z starts
+/// the practice and X goes back; in the practice Enter stops it.
+pub fn step(world: &mut World, input: &Input, newly: Input, events: &mut Vec<Event>) {
+    let Some(mut shed) = world.training.open.take() else { return };
+    let jobs = world.port.jobs();
+    let mut close = false;
+    shed.stage = match shed.stage {
+        Stage::List => {
+            let n = jobs.len().max(1);
+            if newly.down {
+                shed.pick = (shed.pick + 1) % n;
+            } else if newly.up {
+                shed.pick = (shed.pick + n - 1) % n;
+            } else if newly.right && shed.pick + ROWS < n {
+                shed.pick += ROWS;
+            } else if newly.left && shed.pick >= ROWS {
+                shed.pick -= ROWS;
+            }
+            if newly.b || newly.start {
+                close = true;
+                Stage::List
+            } else if newly.a && let Some(job) = jobs.get(shed.pick) {
+                events.push(Event::CardOpened);
+                Stage::Brief { job: *job }
+            } else {
+                Stage::List
+            }
+        }
+        Stage::Brief { job } => {
+            if newly.a {
+                events.push(Event::CourseStarted { job });
+                let p = practice_of(job, &world.tuning);
+                Stage::Practice { job, world: Box::new(p), step: 0, age: 0 }
+            } else if newly.b || newly.start {
+                events.push(Event::CardOpened);
+                Stage::List
+            } else {
+                Stage::Brief { job }
+            }
+        }
+        Stage::Practice { job, world: mut p, mut step, mut age } => {
+            if newly.start {
+                events.push(Event::CardOpened);
+                Stage::Brief { job }
+            } else {
+                practise(&mut p, input, events);
+                let course = courses::course(job);
+                let next = shown(course, &p, step);
+                if next != step {
+                    step = next;
+                    age = 0;
+                } else {
+                    age += 1;
+                }
+                if courses::passed(&p, job) {
+                    let first = !world.training.knows(job);
+                    pass(world, job, first, events);
+                    Stage::Passed { job, first, since: 0 }
+                } else {
+                    Stage::Practice { job, world: p, step, age }
+                }
+            }
+        }
+        Stage::Passed { job, first, since } => {
+            if since >= seconds(0.5) && newly.a {
+                close = true;
+                Stage::List
+            } else if since >= seconds(0.5) && newly.b {
+                events.push(Event::CardOpened);
+                shed.pick = jobs.iter().position(|j| !world.training.knows(*j)).unwrap_or(shed.pick);
+                Stage::List
+            } else {
+                Stage::Passed { job, first, since: since + 1 }
+            }
+        }
+    };
+    if close {
+        events.push(Event::ShedClosed);
+    } else {
+        world.training.open = Some(shed);
+    }
+}
+
+/// The rows of the list's first column, before the second.
+pub const ROWS: usize = 10;
+
+/// The step to show: past the latest from `step` on whose test holds.
+fn shown(course: &Course, p: &World, step: usize) -> usize {
+    let last = course.steps.len().saturating_sub(1);
+    let mut at = step.min(last);
+    for k in (step..course.steps.len()).rev() {
+        if (course.steps[k].done)(p) {
+            at = (k + 1).min(last);
+            break;
+        }
+    }
+    at
+}
+
+/// A step of the practice's own world, as a step of the port's day: no
+/// board, no goals, and its day's end is not the port's.
+fn practise(p: &mut World, input: &Input, events: &mut Vec<Event>) {
+    let newly = input.newly_pressed(&p.prev_input);
+    let mut own = Vec::new();
+    if matches!(p.day.stage, DayStage::Working) {
+        p.work(input, newly, &mut own);
+    }
+    p.toast_for(&own);
+    p.prev_input = *input;
+    p.frame += 1;
+    // What the practice does is heard; its day and its mastery are not the
+    // port's.
+    events.extend(own.into_iter().filter(|e| {
+        !matches!(
+            e,
+            Event::DayStarted { .. } | Event::DayEnded { .. } | Event::MasteryUp { .. } | Event::GoalMet { .. } | Event::Reputation { .. }
+        )
+    }));
+}
+
+/// The course passed: the job learned, the first time counted as its first
+/// clean work, and an arrow to its place.
+fn pass(world: &mut World, job: Job, first: bool, events: &mut Vec<Event>) {
+    events.push(Event::CoursePassed { job });
+    if !first {
+        return;
+    }
+    world.training.passed.push(job);
+    world.training.unvisited.retain(|j| *j != job);
+    world.training.unvisited.push(job);
+    let from = events.len();
+    world.mastery.credit(job, 1, &world.tuning, events);
+    for event in &events[from..] {
+        if let Event::MasteryUp { job, level } = event {
+            world.day.stats.mastered.push((*job, *level));
+        }
+    }
+}
+
+/// A step of the day with the shed shut: a job's place you were sent to,
+/// once reached, is found.
+pub fn look_around(world: &mut World) {
+    if world.training.unvisited.is_empty() {
+        return;
+    }
+    let here = world.worker.pos;
+    let found: Vec<Job> =
+        world.training.unvisited.iter().copied().filter(|job| place(world, *job).distance(here) <= FOUND_REACH).collect();
+    world.training.unvisited.retain(|job| !found.contains(job));
+}
+
+/// Where a job is done or started: what the arrow points at, and where
+/// standing untrained earns a word on the hint line.
+pub fn place(world: &World, job: Job) -> Vec2 {
+    use crate::layout;
+    match job {
+        Job::Lines => layout::BOLLARDS[0],
+        Job::Fuel => layout::PUMP,
+        Job::Stores => layout::BINS[1],
+        Job::Lashing => vec2(480.0, 110.0),
+        Job::Forklift => world.quay.forklift.pos,
+        Job::Crane | Job::Fitter => world.terminal.crane.ladder(),
+        Job::Tractor => world.terminal.tractor.pos,
+        Job::Pilot => layout::deep::PILOT_STATION,
+        Job::Tug => layout::deep::TUG_STAIR,
+        Job::Reefer | Job::Customs => crate::crew::home(job),
+        Job::Stacker => world.terminal.stacker.pos,
+        Job::Bunker => crate::bunker::STAIR,
+        Job::Clerk => crate::checks::BOOTH,
+        Job::Fire => crate::fire::CABINET,
+        Job::Ferry => layout::ferry::RAMP_END,
+        Job::Fish => layout::market::COUNTER,
+        Job::Launch => layout::launch::STAIR,
+        Job::Shunter => layout::shunt::STEP,
+    }
+}
+
+/// Where a job's place is, in words for the passed card.
+pub fn whereabouts(job: Job) -> &'static str {
+    match job {
+        Job::Lines => "the pier's bollards",
+        Job::Fuel => "the pump, west on the pier",
+        Job::Stores => "the chandler's shed, on the pier",
+        Job::Lashing => "a coaster's locks, on the quay",
+        Job::Forklift => "the forklift, east on the quay",
+        Job::Crane => "the crane's ladder, at the berth",
+        Job::Tractor => "the tractor, east of the berth",
+        Job::Pilot => "the pilot post, east of the berth",
+        Job::Tug => "the tug's stair, by the quay's end",
+        Job::Reefer => "the power points, box yard",
+        Job::Customs => "flagged boxes, in the box yard",
+        Job::Stacker => "the stacker, south of the yard",
+        Job::Bunker => "the barge's stair, quay's east end",
+        Job::Fitter => "a broken crane's ladder",
+        Job::Clerk => "the gate house, by the road",
+        Job::Fire => "the red cabinet, by the box yard",
+        Job::Ferry => "the ferry ramp, west of the pier",
+        Job::Fish => "the fish stall, on the pier",
+        Job::Launch => "the launch's stair, on the pier",
+        Job::Shunter => "the yard engine, by the sidings",
+    }
+}
+
+/// An unlearned job whose place you stand at, if any.
+pub fn untrained_here(world: &World) -> Option<Job> {
+    let here = world.worker.pos;
+    waiting(world).into_iter().find(|job| place(world, *job).distance(here) <= FOUND_REACH)
+}
+
+/// What the arrow points at with the shed shut: the shed's door while a
+/// course waits, else the place of a job just learned.
+pub fn pointing_at(world: &World) -> Option<Vec2> {
+    if world.training.open.is_some() || world.board.is_some() || !matches!(world.day.stage, DayStage::Working) {
+        return None;
+    }
+    if built(world) && !waiting(world).is_empty() {
+        return (!world.worker.near(DOOR, DOOR_REACH)).then_some(DOOR);
+    }
+    world.training.unvisited.first().map(|job| place(world, *job))
+}
+
+/// The hint line for the shed while it is open, outside a practice.
+pub fn hint(world: &World) -> Option<String> {
+    let shed = world.training.open.as_ref()?;
+    Some(
+        match shed.stage {
+            Stage::List => "Z: take the course. X: leave.",
+            Stage::Brief { .. } => "Z: start the practice. X: back.",
+            Stage::Practice { .. } => return None,
+            Stage::Passed { .. } => "Z: back to work. X: more courses.",
+        }
+        .to_string(),
+    )
+}
+
+/// The hint line with the shed shut, where it has a word to say.
+pub fn door_hint(world: &World) -> Option<String> {
+    if at_door(world) {
+        let n = waiting(world).len();
+        return Some(match n {
+            0 => "Z: the training shed.".to_string(),
+            1 => "Z: the training shed. 1 new course.".to_string(),
+            n => format!("Z: the training shed. {n} new courses."),
+        });
+    }
+    let job = untrained_here(world)?;
+    Some(format!("{}: train first, at the shed.", job.name()))
+}

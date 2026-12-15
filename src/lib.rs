@@ -31,6 +31,7 @@ pub mod warehouse;
 pub mod fuel;
 pub mod harbor;
 pub mod hud;
+pub mod idle;
 pub mod layout;
 pub mod mastery;
 pub mod mooring;
@@ -54,6 +55,9 @@ pub mod shunt;
 pub mod shunt_scene;
 pub mod weather;
 pub mod worker;
+pub mod training;
+pub mod courses;
+pub mod training_scene;
 
 use crate::storm::Gale;
 use crate::weather::Weather;
@@ -71,6 +75,7 @@ use port::{Port, Project};
 use quay::Quay;
 use stores::Item;
 use terminal::Terminal;
+use training::Training;
 use worker::{Hands, Worker};
 
 /// Steps a second.
@@ -1028,6 +1033,16 @@ pub enum Event {
     GoalMet { goal: u32, reward: i64 },
     BoardOpened,
     BoardClosed,
+    /// You went into the training shed (M42): the day waits.
+    ShedOpened,
+    /// You came out of the training shed.
+    ShedClosed,
+    /// A card of the shed turned: a course's, or back to the list.
+    CardOpened,
+    /// A course's practice began.
+    CourseStarted { job: Job },
+    /// A course passed: its job done once cleanly in practice.
+    CoursePassed { job: Job },
     /// A ship waiting at anchor moved to the head of the queue.
     CalledIn { ship: u32 },
     FeederArriving { feeder: u32 },
@@ -1119,6 +1134,10 @@ pub struct Kept {
     /// What is built and building.
     #[serde(default)]
     pub port: Port,
+    /// The jobs whose course you have passed (M42). A save from before the
+    /// training shed has none: it knows every job its port has.
+    #[serde(default)]
+    pub trained: Option<Vec<Job>>,
 }
 
 /// Who acts: you, or a hire by index.
@@ -1181,6 +1200,10 @@ pub struct World {
     /// The shunting yard (M41).
     #[serde(default)]
     pub yard: shunt::Yard,
+    /// What you have learned at the training shed, and the shed while it is
+    /// open (M42).
+    #[serde(default)]
+    pub training: Training,
     /// The input of the last step, for `newly_pressed`.
     pub prev_input: Input,
 }
@@ -1212,6 +1235,7 @@ impl World {
             ferries: ferry::Ferries::default(),
             moorings: launch::Moorings::default(),
             yard: shunt::Yard::default(),
+            training: Training::default(),
             prev_input: Input::NONE,
             tuning,
         }
@@ -1254,6 +1278,7 @@ impl World {
             mastery: self.mastery.clone(),
             crew: self.crew.clone(),
             port: self.port.clone(),
+            trained: Some(self.training.passed.clone()),
         }
     }
 
@@ -1341,6 +1366,10 @@ impl World {
 
     /// Where each seat hears from: the middle of the view.
     pub fn ear(&self) -> Vec2 {
+        // In a practice you hear its world, not the port's (M42).
+        if let Some(p) = training::practice(self) {
+            return p.ear();
+        }
         vec2(self.camera_x() + layout::SCREEN_W / 2.0, self.camera_y() + layout::SCREEN_H / 2.0)
     }
 
@@ -1405,7 +1434,7 @@ impl World {
 
     /// Everyone on the pier with the jobs they do, and whether it is you.
     pub fn crews(&self) -> Vec<(&Worker, &[Job], bool)> {
-        let mut all: Vec<(&Worker, &[Job], bool)> = vec![(&self.worker, &Job::ALL, true)];
+        let mut all: Vec<(&Worker, &[Job], bool)> = vec![(&self.worker, &self.training.passed, true)];
         all.extend(self.hires.iter().map(|hire| (&hire.worker, std::slice::from_ref(&hire.hand.job), false)));
         all
     }
@@ -1662,9 +1691,11 @@ impl World {
         let wanted: Vec<Input> = self
             .hires
             .iter()
-            .map(|hire| {
+            .enumerate()
+            .map(|(k, hire)| {
                 let at = autopilot::berths(&hire.hand);
-                autopilot::drive(self, &hire.worker, hire.prev_a, &[hire.hand.job], crew::place(&hire.hand), at)
+                let (wait, _) = idle::wait_at(&hire.hand, k, self.frame);
+                autopilot::drive_waiting(self, &hire.worker, hire.prev_a, &[hire.hand.job], crew::place(&hire.hand), wait, at)
             })
             .collect();
         let mut hire_inputs = Vec::with_capacity(wanted.len());
@@ -1792,10 +1823,17 @@ impl World {
         let width = self.width();
         let walk = self.walk();
         let gale = self.gale();
+        // You work only the jobs you have learned at the training shed
+        // (M42); a hire knows their own.
+        let known: [bool; mastery::JOBS] = std::array::from_fn(|k| who != Who::You || self.training.knows(Job::ALL[k]));
+        let can = |job: Job| known[job.index()];
         let worker = match who {
             Who::You => &mut self.worker,
             Who::Hire(k) => &mut self.hires[k].worker,
         };
+        if worker.hands != Hands::Empty {
+            worker.stood = 0;
+        }
         if let Hands::Car { .. } = worker.hands {
             ferry::drive(
                 worker,
@@ -1928,7 +1966,7 @@ impl World {
             let boat = berth.map(|i| &mut self.boats[i]);
             used = stores::press(worker, boat, newly.a, newly.b, events);
         }
-        if !used && (self.port.market() || matches!(worker.hands, Hands::Crate { .. })) {
+        if !used && ((self.port.market() && can(Job::Fish)) || matches!(worker.hands, Hands::Crate { .. })) {
             let boat = berth.map(|i| &mut self.boats[i]);
             let (ledger, mastery, stats) = (&mut self.ledger, &mut self.mastery, &mut self.day.stats);
             used = market::press(worker, boat, newly.a, newly.b, self.day.clock, ledger, mastery, stats, &self.tuning, events);
@@ -1937,24 +1975,27 @@ impl World {
             used = fuel::press(worker, newly.a, newly.b, events);
         }
         if !used && self.port.quay_open() {
-            used = quay::lash(worker, &mut self.quay, newly.a, self.frame, self.terminal.weather, &mut self.mastery, &self.tuning, events);
+            if can(Job::Lashing) {
+                used = quay::lash(worker, &mut self.quay, newly.a, self.frame, self.terminal.weather, &mut self.mastery, &self.tuning, events);
+            }
             if !used {
-                used = forklift::mount(worker, &self.quay.forklift, forklift_taken, newly.a, &self.tuning, events);
+                let taken = forklift_taken || !can(Job::Forklift);
+                used = forklift::mount(worker, &self.quay.forklift, taken, newly.a, &self.tuning, events);
             }
             if !used && self.port.bunkers() {
-                used = bunker::mount(worker, &self.barge, barge_taken, newly.a, &self.tuning, events);
+                used = bunker::mount(worker, &self.barge, barge_taken || !can(Job::Bunker), newly.a, &self.tuning, events);
             }
         }
         if !used && self.port.moorings() {
-            used = launch::board(worker, &self.moorings, launch_taken, newly.a, &self.tuning, events);
+            used = launch::board(worker, &self.moorings, launch_taken || !can(Job::Launch), newly.a, &self.tuning, events);
         }
         if !used && self.port.yard() {
-            used = shunt::mount(worker, &self.yard, shunter_taken, newly.a, &self.tuning, events);
+            used = shunt::mount(worker, &self.yard, shunter_taken || !can(Job::Shunter), newly.a, &self.tuning, events);
         }
-        if !used && !self.ferries.cars.is_empty() {
+        if !used && !self.ferries.cars.is_empty() && can(Job::Ferry) {
             used = ferry::board(worker, &mut self.ferries, newly.a, &self.tuning, events);
         }
-        if !used && self.terminal.reefers {
+        if !used && self.terminal.reefers && can(Job::Reefer) {
             used = terminal::plug(
                 worker,
                 &mut self.terminal,
@@ -1966,7 +2007,7 @@ impl World {
                 events,
             );
         }
-        if !used && self.port.terminal_open() {
+        if !used && self.port.terminal_open() && can(Job::Fire) {
             used = fire::act(
                 worker,
                 &mut self.terminal,
@@ -1980,7 +2021,7 @@ impl World {
                 events,
             );
         }
-        if !used && self.port.panamax() {
+        if !used && self.port.panamax() && can(Job::Customs) {
             used = terminal::inspect(
                 worker,
                 &mut self.terminal,
@@ -1992,7 +2033,7 @@ impl World {
                 events,
             );
         }
-        if !used && self.terminal.crane.fault.is_some() {
+        if !used && self.terminal.crane.fault.is_some() && can(Job::Fitter) {
             used = repair::press(
                 worker,
                 &mut self.terminal,
@@ -2007,10 +2048,10 @@ impl World {
             );
         }
         if !used && self.port.terminal_open() {
-            used = terminal::mount(worker, &self.terminal, crane_taken, tractor_taken, newly.a, &self.tuning, events);
+            used = terminal::mount(worker, &self.terminal, crane_taken || !can(Job::Crane), tractor_taken || !can(Job::Tractor), newly.a, &self.tuning, events);
             worker.east = false;
         }
-        if !used && self.terminal.checks {
+        if !used && self.terminal.checks && can(Job::Clerk) {
             used = checks::press(
                 worker,
                 &mut self.terminal,
@@ -2024,18 +2065,19 @@ impl World {
             );
         }
         if !used && self.terminal.gate {
-            used = gate::mount(worker, &self.terminal, stacker_taken.0, newly.a, &self.tuning, events);
+            used = gate::mount(worker, &self.terminal, stacker_taken.0 || !can(Job::Stacker), newly.a, &self.tuning, events);
             worker.east = false;
         }
         if !used && self.port.panamax() {
-            used = deep::mount(worker, &self.terminal, pilot_taken, tug_taken, newly.a, &self.tuning, events);
+            used = deep::mount(worker, &self.terminal, pilot_taken || !can(Job::Pilot), tug_taken || !can(Job::Tug), newly.a, &self.tuning, events);
             worker.east = false;
         }
         if !used && east_open {
             // The east berth's yard and machines, in its own coordinates.
             let t = &mut self.east;
             worker.pos.x -= layout::east::DX;
-            used = fire::act(
+            used = can(Job::Fire)
+                && fire::act(
                 worker,
                 t,
                 input.a,
@@ -2047,7 +2089,7 @@ impl World {
                 &self.tuning,
                 events,
             );
-            if !used && t.reefers {
+            if !used && t.reefers && can(Job::Reefer) {
                 used = terminal::plug(
                     worker,
                     t,
@@ -2059,7 +2101,7 @@ impl World {
                     events,
                 );
             }
-            if !used {
+            if !used && can(Job::Customs) {
                 used = terminal::inspect(
                     worker,
                     t,
@@ -2072,7 +2114,7 @@ impl World {
                 );
             }
             let (crane, tractor, tug) = east_taken;
-            if !used && t.crane.fault.is_some() {
+            if !used && t.crane.fault.is_some() && can(Job::Fitter) {
                 used = repair::press(
                     worker,
                     t,
@@ -2087,10 +2129,10 @@ impl World {
                 );
             }
             if !used {
-                used = terminal::mount(worker, t, crane, tractor, newly.a, &self.tuning, events);
+                used = terminal::mount(worker, t, crane || !can(Job::Crane), tractor || !can(Job::Tractor), newly.a, &self.tuning, events);
                 worker.east = used;
             }
-            if !used && t.checks {
+            if !used && t.checks && can(Job::Clerk) {
                 used = checks::press(
                     worker,
                     t,
@@ -2104,11 +2146,11 @@ impl World {
                 );
             }
             if !used {
-                used = gate::mount(worker, t, stacker_taken.1, newly.a, &self.tuning, events);
+                used = gate::mount(worker, t, stacker_taken.1 || !can(Job::Stacker), newly.a, &self.tuning, events);
                 worker.east = used;
             }
             if !used {
-                used = deep::mount(worker, t, pilot_taken, tug, newly.a, &self.tuning, events);
+                used = deep::mount(worker, t, pilot_taken || !can(Job::Pilot), tug || !can(Job::Tug), newly.a, &self.tuning, events);
                 worker.east = used;
             }
             worker.pos.x += layout::east::DX;
@@ -2551,7 +2593,7 @@ impl Game for World {
         let start = tuning.start.clone();
         let mut world = World::empty(seed, tuning);
         match start.as_str() {
-            "pier" => {}
+            "pier" => world.training = Training::new_game(),
             name => scenarios::build(&mut world, name),
         }
         world
@@ -2559,12 +2601,19 @@ impl Game for World {
 
     fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
         let newly = input.newly_pressed(&self.prev_input);
-        if self.board.is_some() {
+        if self.training.open.is_some() {
+            // In the training shed the port's day waits (M42).
+            training::step(self, input, newly, events);
+        } else if self.board.is_some() {
             self.board_step(input, newly, events);
         } else {
             match self.day.stage {
                 Stage::Working if newly.start => self.open_board(Tab::Ships, events),
-                Stage::Working => self.work(input, newly, events),
+                Stage::Working if newly.a && training::at_door(self) => training::open(self, events),
+                Stage::Working => {
+                    self.work(input, newly, events);
+                    training::look_around(self);
+                }
                 Stage::Summary { since } => {
                     self.day.stage = Stage::Summary { since: since + 1 };
                     let clicked = if newly.mouse_left { board::target_at(self, input.pointer) } else { None };
@@ -2576,7 +2625,7 @@ impl Game for World {
                 }
             }
         }
-        if self.board.is_none() && matches!(self.day.stage, Stage::Working) {
+        if self.board.is_none() && self.training.open.is_none() && matches!(self.day.stage, Stage::Working) {
             goals::check(self, events);
         }
         self.toast_for(events);
@@ -2586,8 +2635,18 @@ impl Game for World {
 
     fn draw(&self, d: &mut DrawList) {
         d.clear(self.tuning.bg_color);
+        // A practice under way is drawn in place of the port (M42).
+        if let Some(p) = training::practice(self) {
+            scene::draw(p, d);
+            training_scene::marker(self, d);
+            hud::draw(p, d);
+            training_scene::practice_bars(self, d);
+            return;
+        }
         scene::draw(self, d);
+        training_scene::marker(self, d);
         hud::draw(self, d);
+        training_scene::card(self, d);
     }
 
     fn draw_cursor(&self, _seat: u32, pointer: Option<(i32, i32)>, d: &mut DrawList) {
@@ -2599,6 +2658,15 @@ impl Game for World {
     }
 
     fn check_invariants(&self) -> Result<(), String> {
+        if let Some(p) = training::practice(self) {
+            p.check_invariants().map_err(|problem| format!("the practice: {problem}"))?;
+        }
+        if let Some(shed) = &self.training.open
+            && matches!(shed.stage, training::Stage::List)
+            && shed.pick >= self.port.jobs().len().max(1)
+        {
+            return Err(format!("the shed's pick {} is past its {} courses", shed.pick, self.port.jobs().len()));
+        }
         let walk = self.walk();
         let workers = self.workers();
         for (k, w) in workers.iter().enumerate() {
@@ -2843,6 +2911,7 @@ impl Game for World {
         world.mastery = kept.mastery;
         world.crew = kept.crew;
         world.hires = crew::turn_out(&world.crew, world.day.number);
+        world.training.passed = kept.trained.unwrap_or_else(|| kept.port.jobs());
         world.port = kept.port;
         world.quay = Quay::for_day(world.day.number, &world.port, &world.tuning);
         world.terminal = Terminal::for_day(world.day.number, &world.port, &world.tuning);

@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 75] = [
+pub const NAMES: [&str; 77] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -102,6 +102,8 @@ pub const NAMES: [&str; 75] = [
     "moorings_crew",
     "shunt",
     "shunt_crew",
+    "training",
+    "course",
 ];
 
 /// Sets up the moment `name` names. Panics on a name it does not know.
@@ -162,6 +164,26 @@ pub fn build(world: &mut World, name: &str) {
             let clear = (31..).find(|day| Weather::of_day(*day, &world.tuning) == Weather::Clear).unwrap_or(31);
             let mut events = Vec::new();
             world.start_day(clear, &mut events);
+        }
+        // A new game's port the morning its small quay opens (M42): only the
+        // pier's jobs learned, the quay's two courses waiting at the training
+        // shed; you a few steps west of its door.
+        "training" => {
+            open_quay(world);
+            world.quay.due.clear();
+            world.training = crate::training::Training::new_game();
+            world.worker.pos = crate::layout::training::DOOR + vec2(-20.0, 0.0);
+        }
+        // The whole port built and only the pier's jobs learned, you in the
+        // shed in the pilot's course, at the post as the Panamax comes.
+        "course" => {
+            build(world, "full_port");
+            world.training = crate::training::Training::new_game();
+            world.worker.pos = crate::layout::training::DOOR;
+            let p = crate::training::practice_of(Job::Pilot, &world.tuning);
+            let pick = world.port.jobs().iter().position(|j| *j == Job::Pilot).unwrap_or(0);
+            let stage = crate::training::Stage::Practice { job: Job::Pilot, world: Box::new(p), step: 0, age: 0 };
+            world.training.open = Some(crate::training::Shed { pick, stage });
         }
         // The boat's lines waiting on a windy day: a thrown line blows east.
         "pier_wind" => {
@@ -1052,6 +1074,8 @@ pub fn build(world: &mut World, name: &str) {
             | "moorings_crew"
             | "shunt"
             | "shunt_crew"
+            | "training"
+            | "course"
     );
     debug_assert!(boat::at_berth(&world.boats).is_some() || empty);
 }

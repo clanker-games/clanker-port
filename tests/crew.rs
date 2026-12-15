@@ -156,8 +156,10 @@ fn step_in_and_the_hire_leaves_the_job_to_you() {
     // The fuel hand does not try for it while you hold it.
     play(&mut world, 120, |_| Input::NONE);
     assert_eq!(world.hires[fuel_hand].worker.hands, Hands::Empty);
+    // They wait: at their post, or leaning nearby.
     let worker: &Worker = &world.hires[fuel_hand].worker;
-    assert!(worker.pos.distance(crew::home(Job::Fuel)) < 2.0, "{:?}", worker.pos);
+    let (wait, _) = port::idle::wait_at(&world.hires[fuel_hand].hand, fuel_hand, world.frame);
+    assert!(worker.pos.distance(wait) < 2.0, "{:?} not at {wait:?}", worker.pos);
 }
 
 #[test]

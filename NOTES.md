@@ -11,6 +11,9 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Hands waiting for work pass the time: they lean on the pump or a lamp post, sit on a bollard, stroll a few steps, fold their arms, stretch or sip from a mug, and drop it the moment there is work. You do too if you stand still a while.
+- A training shed now stands at the west end of the small quay. Each job new to you (the quay's, the berth's, the pilot's and the rest) must be learned there before you can work it: a short practice in a copy of the port walks you through it step by step, and the port's day stands still while you train. Passing counts as your first clean job, and an arrow then shows you where the job is done. Old saves keep every job you already had.
+
 ## Interface
 
 ## Fixes

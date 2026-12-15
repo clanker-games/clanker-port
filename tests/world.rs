@@ -17,7 +17,9 @@ fn the_assets_folder_is_the_asset_list_and_it_loads() {
 
 #[test]
 fn every_start_draws_the_pier_the_worker_and_the_hud() {
-    for start in std::iter::once("pier").chain(port::scenarios::NAMES.iter().copied()) {
+    // "course" draws a practice in the training shed in place of the port;
+    // tests/training.rs looks at it.
+    for start in std::iter::once("pier").chain(port::scenarios::NAMES.iter().copied()).filter(|s| *s != "course") {
         let tuning = Tuning { start: start.to_string(), ..Tuning::default() };
         let world = World::new(1, tuning);
         let mut list = DrawList::new();
@@ -91,6 +93,7 @@ fn every_start_draws_the_pier_the_worker_and_the_hud() {
             "moorings_crew",
             "shunt",
             "shunt_crew",
+            "training",
         ];
         assert_eq!(boats == 0, empty.contains(&start), "{start}");
         assert_eq!(list.tagged("coaster").count() > 0, !world.quay.coasters.is_empty(), "{start}");

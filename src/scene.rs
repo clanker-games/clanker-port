@@ -122,6 +122,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         quay_scene::coasters(world, d);
         quay_scene::breakwater(world.frame, d);
         quay_scene::yard(world, d);
+        crate::training_scene::shed(world, d);
         if world.port.warehouse() {
             quay_scene::warehouse(world, d);
             quay_scene::dock_truck(world, d);
@@ -683,9 +684,10 @@ fn hose(world: &World, d: &mut DrawList) {
 
 fn worker(world: &World, d: &mut DrawList) {
     for (k, hire) in world.hires.iter().enumerate() {
-        figure(&hire.worker, "hire", "hire", k as u32, d);
+        let (_, spot) = crate::idle::wait_at(&hire.hand, k, world.frame);
+        figure(&hire.worker, "hire", "hire", k as u32, spot, d);
     }
-    figure(&world.worker, "worker", "worker", 0, d);
+    figure(&world.worker, "worker", "worker", 0, None, d);
 }
 
 /// Whoever drives the crane, in its cab, drawn over the crane.
@@ -702,8 +704,9 @@ fn crane_driver(world: &World, d: &mut DrawList) {
 }
 
 /// A worker on the pier: you in a yellow hard hat, a hire in white and red.
-/// On the forklift they sit in its cab.
-fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut DrawList) {
+/// On the forklift they sit in its cab. Idle, they lean or sit at `spot` if
+/// they are on it, and otherwise pass the time where they stand.
+fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, spot: Option<crate::idle::Spot>, d: &mut DrawList) {
     if matches!(w.hands, Hands::Crane | Hands::Car { .. } | Hands::Shunter) {
         return;
     }
@@ -728,9 +731,12 @@ fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, d: &mut 
     } else {
         0
     };
+    // Idle: the routine's frame, facing and place.
+    let seed = if tag == "hire" { id + 1 } else { 0 };
+    let look = crate::idle::look(w, seed, spot).unwrap_or(crate::idle::Look { frame, left: w.facing_left, at: w.pos });
     // A shadow under the feet, then the figure.
-    d.rect(Rect::new(w.pos.x - 3.0, w.pos.y - 1.0, 7.0, 2.0), pal::INK).blend(Blend::Darker);
-    d.sprite(sprite, w.pos).frame(frame).flip_x(w.facing_left).tag(tag, id);
+    d.rect(Rect::new(look.at.x - 3.0, look.at.y - 1.0, 7.0, 2.0), pal::INK).blend(Blend::Darker);
+    d.sprite(sprite, look.at).frame(look.frame).flip_x(look.left).tag(tag, id);
     if let Hands::Item { item } = w.hands {
         draw_item(item, w.pos - vec2(0.0, 14.0), d);
     }

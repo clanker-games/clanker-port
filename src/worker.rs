@@ -53,6 +53,10 @@ pub struct Worker {
     pub hands: Hands,
     /// Steps spent walking, for the walk's frames; 0 when standing.
     pub walked: u32,
+    /// Steps stood still with empty hands, for the idle routines; 0 when
+    /// walking or holding anything.
+    #[serde(default)]
+    pub stood: u32,
     /// The crane, tractor, ship or tug they are on is the east berth's.
     #[serde(default)]
     pub east: bool,
@@ -60,7 +64,7 @@ pub struct Worker {
 
 impl Worker {
     pub fn at(pos: Vec2) -> Worker {
-        Worker { pos, facing_left: false, hands: Hands::Empty, walked: 0, east: false }
+        Worker { pos, facing_left: false, hands: Hands::Empty, walked: 0, stood: 0, east: false }
     }
 
     /// Within `reach` of a point.
@@ -84,8 +88,12 @@ pub fn step(worker: &mut Worker, boat: Option<&Boat>, input: &Input, walk: Rect,
     }
     if busy || (way.x == 0.0 && way.y == 0.0) {
         worker.walked = 0;
+        if worker.hands == Hands::Empty {
+            worker.stood = worker.stood.saturating_add(1);
+        }
         return;
     }
+    worker.stood = 0;
     if way.x != 0.0 {
         worker.facing_left = way.x < 0.0;
     }

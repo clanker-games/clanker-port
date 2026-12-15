@@ -157,6 +157,8 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::DayStarted { .. } | Event::DayEnded { .. } => "day_bell",
         Event::BuildDone { .. } => "built",
         Event::BoardOpened | Event::BoardClosed | Event::Hired { .. } | Event::Fired { .. } => "click",
+        Event::ShedOpened | Event::ShedClosed | Event::CardOpened | Event::CourseStarted { .. } => "click",
+        Event::CoursePassed { .. } => "mastery",
         Event::CalledIn { .. } | Event::BuildStarted { .. } => "click",
         Event::PalletLifted { .. } => "lift",
         Event::PalletSet { damaged: true, .. } | Event::BoxSet { damaged: true, .. } => "parted",

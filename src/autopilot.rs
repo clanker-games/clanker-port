@@ -68,11 +68,17 @@ pub fn berths(hand: &Hand) -> Berths {
 /// The input for `worker`, who pressed `a` last step if `prev_a`, doing only
 /// `jobs` at `at`, and waiting at `home` when there is nothing to do.
 pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, at: Berths) -> Input {
+    drive_waiting(world, worker, prev_a, jobs, home, home, at)
+}
+
+/// `drive`, waiting at `wait` rather than at `home` when there is nothing to
+/// do: a hire's idle spot near their post.
+pub fn drive_waiting(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, wait: Vec2, at: Berths) -> Input {
     let east_open = world.port.east_open();
     let mounted =
         matches!(worker.hands, Hands::Crane | Hands::Tractor | Hands::Pilot | Hands::Tug | Hands::Stacker | Hands::Barge | Hands::Car { .. } | Hands::Launch | Hands::Shunter);
     if !east_open || (mounted && !worker.east) || (!mounted && at == Berths::West) {
-        return work(world, worker, prev_a, jobs, home, false).unwrap_or_else(|| walk_to(worker.pos, home));
+        return work(world, worker, prev_a, jobs, home, false).unwrap_or_else(|| walk_to(worker.pos, wait));
     }
     // The east berth's work is the box berth's, `DX` east: work it in its
     // own coordinates.
@@ -81,14 +87,14 @@ pub fn drive(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: V
     if mounted || at == Berths::East {
         let view = world.east_view();
         let me = view.workers()[k];
-        return work(&view, me, prev_a, jobs, east_home, true).unwrap_or_else(|| walk_to(worker.pos, home));
+        return work(&view, me, prev_a, jobs, east_home, true).unwrap_or_else(|| walk_to(worker.pos, wait));
     }
     if let Some(input) = work(world, worker, prev_a, jobs, home, false) {
         return input;
     }
     let view = world.east_view();
     let me = view.workers()[k];
-    work(&view, me, prev_a, jobs, east_home, true).unwrap_or_else(|| walk_to(worker.pos, home))
+    work(&view, me, prev_a, jobs, east_home, true).unwrap_or_else(|| walk_to(worker.pos, wait))
 }
 
 /// What `worker` does next in `world`, if anything: only the berth's jobs
@@ -106,7 +112,7 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
         Berths::West => !berth_only,
         Berths::Both => true,
     };
-    let mut others: Vec<Other> = vec![Other { worker: &world.worker, jobs: &Job::ALL, you: true }];
+    let mut others: Vec<Other> = vec![Other { worker: &world.worker, jobs: &world.training.passed, you: true }];
     others.extend(world.hires.iter().filter(|hire| here(&hire.hand)).map(|hire| Other {
         worker: &hire.worker,
         jobs: std::slice::from_ref(&hire.hand.job),
