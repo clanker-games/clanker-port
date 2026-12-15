@@ -192,6 +192,42 @@ fn left_too_long_its_own_crew_drives_the_cars_off_and_no_bonus() {
 }
 
 #[test]
+fn after_a_long_call_it_raises_its_ramp_before_it_pulls_away() {
+    let mut world = at("ferry");
+    world.worker.pos = port::layout::WORKER_START;
+    play_until(&mut world, seconds(90.0), |_| Input::NONE, |w| {
+        w.ferries.ferry.as_ref().is_none_or(|f| f.phase == Phase::Departing)
+    });
+    let full = seconds(world.tuning.ferry.ramp);
+    let docked_y = world.ferries.ferry.as_ref().expect("leaving").pos.y;
+    let longest = |world: &World| {
+        let mut list = DrawList::new();
+        world.draw(&mut list);
+        list.tagged("ferry_ramp")
+            .filter_map(|c| match c.op {
+                Op::Rect { rect, .. } => Some(rect.h),
+                _ => None,
+            })
+            .fold(0.0, f32::max)
+    };
+    let lowered = longest(&world);
+    let mut raised_at = None;
+    for step in 0..seconds(20.0) {
+        play(&mut world, 1, |_| Input::NONE);
+        let Some(f) = world.ferries.ferry.as_ref() else { break };
+        assert!(f.ramp <= full, "the ramp is down no further than all the way");
+        if f.ramp > 0 {
+            assert_eq!(f.pos.y, docked_y, "it waits at the pier with its ramp still down");
+        } else {
+            raised_at.get_or_insert(step);
+        }
+        assert!(longest(&world) <= lowered, "its ramp never stretches as it goes");
+    }
+    assert!(raised_at.is_some_and(|step| step <= full), "the ramp is up within its own time: {raised_at:?}");
+    assert!(world.ferries.ferry.is_none(), "and the ferry gone");
+}
+
+#[test]
 fn parked_cars_are_fetched_by_their_owners() {
     let mut world = at("ferry");
     world.worker.pos = port::layout::WORKER_START;

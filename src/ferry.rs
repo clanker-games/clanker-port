@@ -39,7 +39,8 @@ pub struct Ferry {
     pub phase: Phase,
     /// Cars still on its deck, not counting one on the ramp.
     pub aboard: u32,
-    /// The clock it docked at, and steps since the ramp went down.
+    /// The clock it docked at, and how far down the ramp is: steps of lowering
+    /// it, up to the ramp's seconds.
     pub docked_at: u32,
     pub ramp: u32,
     /// Steps until the next car rolls onto the ramp.
@@ -180,8 +181,8 @@ pub fn step(
             }
         }
         Phase::Docked => {
-            ferry.ramp += 1;
             if ferry.ramp < seconds(f.ramp) {
+                ferry.ramp += 1;
                 return;
             }
             let waited = clock.saturating_sub(ferry.docked_at);
@@ -218,7 +219,11 @@ pub fn step(
             }
         }
         Phase::Departing => {
-            ferry.ramp = ferry.ramp.saturating_sub(2);
+            // The ramp comes up before it pulls away.
+            if ferry.ramp > 0 {
+                ferry.ramp = ferry.ramp.min(seconds(f.ramp)).saturating_sub(2);
+                return;
+            }
             ferry.pos.y -= speed;
             if ferry.pos.y <= START.y {
                 ferries.ferry = None;

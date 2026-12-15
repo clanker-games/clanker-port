@@ -5,7 +5,7 @@ use engine::prelude::*;
 
 use crate::{World, vehicles};
 use crate::ferry::{Car, Ferry, Phase, Spot};
-use crate::layout::ferry::{BAY_H, BAY_W, BAYS, BEAM, LENGTH, RAMP_END};
+use crate::layout::ferry::{BAY_H, BAY_W, BAYS, BEAM, DOCK, LENGTH, RAMP_END};
 use crate::layout::QUAY_EDGE;
 use crate::scene::pal;
 use crate::worker::Hands;
@@ -85,8 +85,11 @@ fn hull(world: &World, f: &Ferry, d: &mut DrawList) {
     d.rect(Rect::new(bridge.x + 2.0, bridge.y + 4.0, bridge.w - 4.0, 2.0), pal::INK).tag("ferry_bridge", id);
     d.rect(Rect::new(f.pos.x - 1.0, bridge.y - 2.0, 3.0, 3.0), pal::RED_DARK).tag("ferry_funnel", id);
     // The stern ramp: up as it comes and goes, lowered onto the landing.
+    // Its length lowered is the gap from the stern to the landing as it lies
+    // at the dock, wherever the ferry is now.
     let lowered = (f.ramp as f32 / crate::seconds(world.tuning.ferry.ramp).max(1) as f32).min(1.0);
-    let reach = 2.0 + (RAMP_END.y - 6.0 - body.bottom()) * lowered;
+    let docked = Rect::centered(DOCK, BEAM, LENGTH);
+    let reach = 2.0 + (RAMP_END.y - 6.0 - docked.bottom()) * lowered;
     if f.phase == Phase::Docked || f.ramp > 0 {
         let ramp = Rect::new(f.pos.x - 7.0, body.bottom() - 1.0, 14.0, reach.max(1.0));
         d.rect(ramp, pal::IRON_LIT).tag("ferry_ramp", id);

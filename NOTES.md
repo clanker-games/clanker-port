@@ -25,6 +25,7 @@ v0.3, dated today, and commits nothing. -->
 
 ## Fixes
 
+- The car ferry raises its ramp before it pulls away, instead of leaving it stretched back to the pier like a long bridge.
 - The web version no longer opens to a black screen in browsers that list WebGPU but can't use it, such as some phone browsers: it draws with WebGL2 there instead.
 
 # v5 · 2026-12-15
