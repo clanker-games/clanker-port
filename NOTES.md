@@ -15,6 +15,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Fixes
 
+- The web version no longer opens to a black screen in browsers that list WebGPU but can't use it, such as some phone browsers: it draws with WebGL2 there instead.
+
 # v5 · 2026-12-15
 
 ## Gameplay
