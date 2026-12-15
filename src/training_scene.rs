@@ -91,7 +91,7 @@ pub fn marker(world: &World, d: &mut DrawList) {
 /// port's money and clock, and the step to do above the hint line.
 pub fn practice_bars(world: &World, d: &mut DrawList) {
     let Some(shed) = &world.training.open else { return };
-    let Stage::Practice { job, step, .. } = &shed.stage else { return };
+    let Stage::Practice { job, step, age, .. } = &shed.stage else { return };
     d.camera(Vec2::ZERO);
     d.rect(Rect::new(0.0, 0.0, W, 11.0), pal::GREEN_DARK).tag("training_bar", 0);
     d.rect(Rect::new(0.0, 10.0, W, 1.0), pal::INK).tag("training_bar", 0);
@@ -104,6 +104,12 @@ pub fn practice_bars(world: &World, d: &mut DrawList) {
         d.rect(Rect::new(0.0, H - 22.0, W, 11.0), pal::NIGHT).tag("training_step", 0);
         d.text(vec2(4.0, H - 20.0), &line, pal::YELLOW).tag("training_step", 1);
     }
+    // A step that has gone on a long while: say how to start over.
+    if *age >= training::STUCK {
+        let line = "Stuck? Enter, then Z: start over.";
+        d.rect(Rect::new(0.0, H - 33.0, W, 11.0), pal::NIGHT).tag("training_stuck", 0);
+        d.text(vec2(4.0, H - 31.0), line, pal::FOAM).tag("training_stuck", 1);
+    }
 }
 
 /// The shed's card over the waiting port: the list, a course's card, or a
@@ -115,6 +121,7 @@ pub fn card(world: &World, d: &mut DrawList) {
         Stage::List => "TRAINING SHED".to_string(),
         Stage::Brief { job } => format!("{} COURSE", job.name().to_uppercase()),
         Stage::Passed { .. } => "COURSE PASSED".to_string(),
+        Stage::Failed { .. } => "NOT CLEAN THIS TIME".to_string(),
         Stage::Practice { .. } => return,
     };
     frame(&title, d);
@@ -122,6 +129,7 @@ pub fn card(world: &World, d: &mut DrawList) {
         Stage::List => list(world, shed.pick, d),
         Stage::Brief { job } => brief(*job, d),
         Stage::Passed { job, first, .. } => passed(*job, *first, d),
+        Stage::Failed { why, .. } => failed(why, d),
         Stage::Practice { .. } => {}
     }
 }
@@ -174,6 +182,13 @@ fn brief(job: Job, d: &mut DrawList) {
     d.text(vec2(10.0, y + 10.0), "Do it once cleanly to pass.", pal::FOAM).tag("training_card", 2);
     d.text(vec2(10.0, PANEL.bottom() - 26.0), "Where it is done:", pal::YARD_LIT).tag("training_card", 3);
     d.text(vec2(10.0, PANEL.bottom() - 16.0), training::whereabouts(job), pal::YELLOW).tag("training_card", 3);
+}
+
+fn failed(why: &str, d: &mut DrawList) {
+    d.text(vec2(10.0, 34.0), why, pal::HULL_LIT).tag("training_failed", 0);
+    d.text(vec2(10.0, 45.0), "This practice can't pass now.", pal::HULL_LIT).tag("training_failed", 1);
+    d.text(vec2(10.0, 67.0), "Z: try again from the start.", pal::YELLOW).tag("training_failed", 2);
+    d.text(vec2(10.0, 78.0), "X: back to the course card.", pal::FOAM).tag("training_failed", 3);
 }
 
 fn passed(job: Job, first: bool, d: &mut DrawList) {

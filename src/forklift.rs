@@ -8,6 +8,9 @@
 //! it has to be nearly stopped to lift or set down. Set a pallet down too fast
 //! and it is damaged: it still counts, less the cost of the damage, and earns
 //! no mastery.
+//!
+//! A second forklift can be bought once the warehouse is built: it works
+//! the same yard, for you or a second driver.
 
 use crate::Place;
 use engine::prelude::*;
@@ -16,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::day::DayStats;
 use crate::economy::Ledger;
 use crate::layout::warehouse::{DOOR, DRIVE_BOTTOM, SHED};
-use crate::layout::{APRON, FORKLIFT_HOME, QUAY_X, YARD_SLOTS};
+use crate::layout::{APRON, FORKLIFT_HOME, QUAY_X, SECOND_HOME, YARD_SLOTS};
 use crate::quay::Quay;
 use crate::mastery::{Job, Mastery};
 use crate::worker::{Hands, Worker};
@@ -47,6 +50,8 @@ pub enum Spot {
     Apron,
     /// On the forks.
     Forks,
+    /// On the second forklift's forks.
+    SecondForks,
     /// In yard slot `slot`; a truck takes it in `left` steps.
     Yard { slot: usize, left: u32 },
 }
@@ -81,6 +86,11 @@ impl Forklift {
         Forklift { pos: FORKLIFT_HOME, vel: Vec2::ZERO, facing_left: true, lift: 0.0 }
     }
 
+    /// The second forklift, parked below the first.
+    pub fn second() -> Forklift {
+        Forklift { pos: SECOND_HOME, ..Forklift::parked() }
+    }
+
     /// The tip of the forks.
     pub fn forks(&self) -> Vec2 {
         self.pos + vec2(if self.facing_left { -FORKS } else { FORKS }, 0.0)
@@ -91,9 +101,21 @@ impl Forklift {
     }
 }
 
-/// The pallet on the forks, if any.
-pub fn on_forks(pallets: &[Pallet]) -> Option<usize> {
-    pallets.iter().position(|p| p.spot == Spot::Forks)
+/// Where a pallet on the first forklift's forks is, or with `second` the
+/// second's.
+pub fn forks_of(second: bool) -> Spot {
+    if second { Spot::SecondForks } else { Spot::Forks }
+}
+
+/// The pallet on the forks of the first forklift, or with `second` the
+/// second, if any.
+pub fn on_forks(pallets: &[Pallet], second: bool) -> Option<usize> {
+    pallets.iter().position(|p| p.spot == forks_of(second))
+}
+
+/// Where each forklift is parked each morning.
+pub fn home_of(second: bool) -> Vec2 {
+    if second { SECOND_HOME } else { FORKLIFT_HOME }
 }
 
 /// The yard pallet whose slot is within `reach` of `point`, nearest first.
@@ -135,12 +157,22 @@ pub fn free_slot_near(pallets: &[Pallet], point: Vec2) -> Option<usize> {
     best.map(|(k, _)| k)
 }
 
-/// Climbs on: an empty-handed worker by the forklift, nobody else on it.
-pub fn mount(worker: &mut Worker, forklift: &Forklift, taken: bool, newly_a: bool, tuning: &Tuning, events: &mut Vec<Event>) -> bool {
-    if !newly_a || taken || worker.hands != Hands::Empty || !worker.near(forklift.pos, tuning.forklift.mount_reach) {
+/// Climbs on: an empty-handed worker by a forklift nobody else is on, the
+/// nearest if both are in reach. `taken` says which are driven: the first,
+/// then the second.
+pub fn mount(worker: &mut Worker, quay: &Quay, taken: [bool; 2], newly_a: bool, tuning: &Tuning, events: &mut Vec<Event>) -> bool {
+    if !newly_a || worker.hands != Hands::Empty {
         return false;
     }
+    let Some((second, forklift)) = quay
+        .lifts()
+        .filter(|(second, f)| !taken[usize::from(*second)] && worker.near(f.pos, tuning.forklift.mount_reach))
+        .min_by(|a, b| a.1.pos.distance(worker.pos).total_cmp(&b.1.pos.distance(worker.pos)))
+    else {
+        return false;
+    };
     worker.hands = Hands::Forklift;
+    worker.second = second;
     worker.pos = forklift.pos;
     events.push(Event::Mounted { at: Place::NONE });
     true
@@ -162,7 +194,12 @@ pub fn drive(
 ) {
     let t = &tuning.forklift;
     let warehouse = quay.warehouse;
-    let forklift = &mut quay.forklift;
+    let second = driver.second;
+    let Some(forklift) = quay.lift_mut(second) else {
+        driver.hands = Hands::Empty;
+        driver.second = false;
+        return;
+    };
     let push = vec2(input.axis_x(), input.axis_y());
     if push.x != 0.0 || push.y != 0.0 {
         forklift.vel += push.normalized() * t.accel * DT;
@@ -189,15 +226,15 @@ pub fn drive(
         let speed = forklift.speed();
         let capacity = quay.capacity(tuning);
         let pallets = &mut quay.pallets;
-        match on_forks(pallets) {
+        match on_forks(pallets, second) {
             None => {
                 if let Some(k) = on_apron(pallets)
                     && forks.distance(APRON) <= t.reach
                 {
-                    pallets[k].spot = Spot::Forks;
+                    pallets[k].spot = forks_of(second);
                     events.push(Event::PalletLifted { pallet: pallets[k].id, at: Place::NONE });
                 } else if warehouse && let Some(k) = in_yard_near(pallets, forks, t.reach) {
-                    pallets[k].spot = Spot::Forks;
+                    pallets[k].spot = forks_of(second);
                     events.push(Event::PalletLifted { pallet: pallets[k].id, at: Place::NONE });
                 }
             }
@@ -231,11 +268,13 @@ pub fn drive(
         }
     }
     // The forks run up under a load and down without one.
-    let raised = if on_forks(&quay.pallets).is_some() { 1.0 } else { 0.0 };
-    let forklift = &mut quay.forklift;
-    forklift.lift += (raised - forklift.lift).clamp(-DT / LIFT, DT / LIFT);
+    let raised = if on_forks(&quay.pallets, second).is_some() { 1.0 } else { 0.0 };
+    if let Some(forklift) = quay.lift_mut(second) {
+        forklift.lift += (raised - forklift.lift).clamp(-DT / LIFT, DT / LIFT);
+    }
     if newly.b && slow {
         driver.hands = Hands::Empty;
+        driver.second = false;
         driver.walked = 0;
         events.push(Event::Dismounted { at: Place::NONE });
     }

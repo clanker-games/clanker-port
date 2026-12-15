@@ -186,6 +186,37 @@ fn on_the_pier_wind_blows_a_thrown_line_east_and_narrows_the_wrap() {
 }
 
 #[test]
+fn fog_banks_drift_east_and_thin_toward_you() {
+    let mut world = at("moored");
+    world.terminal.weather = Weather::Fog;
+    // The bank's field over one row, far from you, read by where its pattern
+    // sits: the camera it is drawn with, against the view's.
+    let bank = |world: &World| {
+        let list = drawn(world);
+        let mut camera = Vec2::ZERO;
+        let mut found = None;
+        for c in list.commands() {
+            match &c.op {
+                Op::Camera { pos } => camera = *pos,
+                Op::Noise { .. } if c.tag.as_ref().is_some_and(|t| t.kind == "fog_bank" && t.id == 0) => {
+                    found.get_or_insert(camera);
+                }
+                _ => {}
+            }
+        }
+        found.expect("a fog bank")
+    };
+    let first = bank(&world);
+    play(&mut world, 300, |_| Input::NONE);
+    let later = bank(&world);
+    assert!(first.x - later.x > 10.0, "{first:?} then {later:?}");
+    // The veil is thinner in the ring round the clear ground than far off.
+    let list = drawn(&world);
+    let levels: Vec<u32> = list.tagged("fog").filter_map(|c| c.tag.as_ref().map(|t| t.id)).collect();
+    assert!(levels.contains(&1) && levels.contains(&4), "{levels:?}");
+}
+
+#[test]
 fn weather_shows_on_the_pier_too() {
     let mut world = at("moored");
     world.terminal.weather = Weather::Fog;

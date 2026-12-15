@@ -158,6 +158,8 @@ pub const YARD_SLOTS: [Vec2; 6] = [
 ];
 /// Where the forklift is parked each morning.
 pub const FORKLIFT_HOME: Vec2 = at(606.0, 140.0);
+/// Where the second forklift is parked, below the first.
+pub const SECOND_HOME: Vec2 = at(606.0, 162.0);
 
 /// The training shed at the small quay's west end, built with the quay (M42):
 /// where you take a course before working a job that is new to you.

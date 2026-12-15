@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 77] = [
+pub const NAMES: [&str; 78] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -71,6 +71,7 @@ pub const NAMES: [&str; 77] = [
     "rail_crew",
     "warehouse",
     "warehouse_crew",
+    "lift_crew",
     "windy",
     "foggy",
     "contract",
@@ -1009,6 +1010,14 @@ pub fn build(world: &mut World, name: &str) {
             }
             world.hires = crew::turn_out(&world.crew, world.day.number);
         }
+        // The same with the second forklift bought and its driver hired.
+        "lift_crew" => {
+            world.port.lift = Build::Done;
+            build(world, "warehouse_crew");
+            world.crew.push(crew::second_candidate(Job::Forklift, 1, &world.tuning));
+            world.crew.sort_by_key(|hand| (hand.job.index(), hand.east, hand.second));
+            world.hires = crew::turn_out(&world.crew, world.day.number);
+        }
         other => panic!("no scenario named {other:?}: the starts are \"pier\" and {NAMES:?}"),
     }
     let empty = matches!(
@@ -1049,6 +1058,7 @@ pub fn build(world: &mut World, name: &str) {
             | "rail_crew"
             | "warehouse"
             | "warehouse_crew"
+            | "lift_crew"
             | "windy"
             | "foggy"
             | "contract"

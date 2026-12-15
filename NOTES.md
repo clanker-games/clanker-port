@@ -11,9 +11,17 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- A second forklift can be bought once the warehouse is built: an upgrade on the Build tab, $8000. It brings a second driver's post on the Crew tab. Two drivers share the work, one clearing the apron while the other takes pallets in at the warehouse door, so the derrick waits far less. You can climb on either forklift yourself.
+
 ## Interface
 
+- A training practice that can no longer be passed, such as the barge bumping a hull or fuel spilled, now stops and says why: Z tries it again from the start, X goes back to the course card. If you are stuck on one step for a long while, the step line says how to start over.
+- Fog now rolls in drifting banks across the port, and the clear ground round you fades softly into it, its edge stirring as the fog moves, instead of ending at a hard ring.
+
 ## Fixes
+
+- The bunker barge now moors further west, clear of the tug.
+- The east berth's reach stacker driver no longer strolls off the edge of the yard and walks on the spot at the grass while waiting.
 
 # v6 · 2026-12-15
 

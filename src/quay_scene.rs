@@ -181,7 +181,7 @@ pub fn yard(world: &World, d: &mut DrawList) {
         let at = match p.spot {
             Spot::Apron => APRON,
             Spot::Yard { slot, .. } => YARD_SLOTS[slot],
-            Spot::Forks => continue,
+            Spot::Forks | Spot::SecondForks => continue,
         };
         pallet(at, p.damaged, p.id, d);
     }
@@ -191,39 +191,51 @@ fn pallet(at: Vec2, damaged: bool, id: u32, d: &mut DrawList) {
     d.sprite("pallet", at).frame(u32::from(damaged)).tag("pallet", id);
 }
 
-/// The forklift, parked or driven: its wheels turning as it goes, its body
-/// on its springs, its exhaust and its beacon while it runs.
-pub fn forklift(world: &World, d: &mut DrawList) {
-    let f = &world.quay.forklift;
+/// The forklifts, parked or driven: their wheels turning as they go, their
+/// bodies on their springs, their exhaust and their beacons while they run.
+pub fn forklifts(world: &World, d: &mut DrawList) {
+    for (second, f) in world.quay.lifts() {
+        forklift(world, f, second, d);
+    }
+}
+
+/// One forklift, tagged 0 for the first and 1 for the second.
+fn forklift(world: &World, f: &crate::forklift::Forklift, second: bool, d: &mut DrawList) {
     let p = f.pos;
-    let run = vehicles::forklift(world);
+    let run = vehicles::forklift(world, second);
+    let id = u32::from(second);
+    let seed = id * 3;
+    // The tractor and stacker have 1 and 2 among the exhausts and beacons.
+    let lamp = if second { 3 } else { 0 };
     let dir = if f.facing_left { -1.0 } else { 1.0 };
-    let up = vehicles::lift(p, f.facing_left, run, world.frame, 0);
+    let up = vehicles::lift(p, f.facing_left, run, world.frame, seed);
     d.rect(Rect::new(p.x - 8.0, p.y - 1.0, 19.0, 3.0), pal::INK).blend(Blend::Darker);
-    let frame = vehicles::frame(p, f.facing_left, run, world.frame, 0);
-    d.sprite("forklift", p).frame(frame).flip_x(f.facing_left).tag("forklift", 0);
+    let frame = vehicles::frame(p, f.facing_left, run, world.frame, seed);
+    d.sprite("forklift", p).frame(frame).flip_x(f.facing_left).tag("forklift", id);
     // The mast and forks at the front, the forks running up under a load,
     // and the chain over the mast's top to the carriage.
     let mast = p + vec2(dir * 9.0, up);
-    d.rect(Rect::new(mast.x - 1.0, mast.y - 17.0, 2.0, 17.0), pal::IRON_DARK).tag("forklift", 0);
-    d.line(mast + vec2(-dir.max(0.0), -17.0), mast + vec2(-dir.max(0.0), -1.0), pal::YARD).tag("forklift", 0);
+    d.rect(Rect::new(mast.x - 1.0, mast.y - 17.0, 2.0, 17.0), pal::IRON_DARK).tag("forklift", id);
+    d.line(mast + vec2(-dir.max(0.0), -17.0), mast + vec2(-dir.max(0.0), -1.0), pal::YARD).tag("forklift", id);
     let fork_y = -2.0 - 3.0 * f.lift;
     let chain = mast + vec2(dir * 2.0 - dir.max(0.0), 0.0);
-    d.line(chain + vec2(0.0, -16.0), chain + vec2(0.0, fork_y - 2.0), pal::IRON).tag("chain", 0);
-    d.line(mast + vec2(0.0, fork_y), p + vec2(dir * FORKS, fork_y + up), pal::IRON_DARK).tag("forks", 0);
-    d.line(mast + vec2(0.0, fork_y - 1.0), mast + vec2(dir * 2.0, fork_y - 1.0), pal::IRON_DARK).tag("forks", 0);
-    vehicles::exhaust(d, vehicles::ahead(p, -8.0, -15.0 + up, f.facing_left), f.vel, run, world.frame, 0, "exhaust", 0);
-    vehicles::beacon(d, vehicles::forklift_beacon(p, f.facing_left) + vec2(0.0, up), run, world.frame, 0, "beacon", 0);
+    d.line(chain + vec2(0.0, -16.0), chain + vec2(0.0, fork_y - 2.0), pal::IRON).tag("chain", id);
+    d.line(mast + vec2(0.0, fork_y), p + vec2(dir * FORKS, fork_y + up), pal::IRON_DARK).tag("forks", id);
+    d.line(mast + vec2(0.0, fork_y - 1.0), mast + vec2(dir * 2.0, fork_y - 1.0), pal::IRON_DARK).tag("forks", id);
+    vehicles::exhaust(d, vehicles::ahead(p, -8.0, -15.0 + up, f.facing_left), f.vel, run, world.frame, seed, "exhaust", lamp);
+    vehicles::beacon(d, vehicles::forklift_beacon(p, f.facing_left) + vec2(0.0, up), run, world.frame, seed, "beacon", lamp);
 }
 
-/// The pallet riding the forks, drawn over the driver.
+/// The pallets riding the forks, drawn over the drivers.
 pub fn load_on_forks(world: &World, d: &mut DrawList) {
-    let f = &world.quay.forklift;
-    if let Some(k) = forklift::on_forks(&world.quay.pallets) {
-        let dir = if f.facing_left { -1.0 } else { 1.0 };
-        let up = vehicles::lift(f.pos, f.facing_left, vehicles::forklift(world), world.frame, 0);
-        let p = &world.quay.pallets[k];
-        pallet(f.pos + vec2(dir * (FORKS - 3.0), -3.0 * f.lift + up), p.damaged, p.id, d);
+    for (second, f) in world.quay.lifts() {
+        if let Some(k) = forklift::on_forks(&world.quay.pallets, second) {
+            let dir = if f.facing_left { -1.0 } else { 1.0 };
+            let seed = u32::from(second) * 3;
+            let up = vehicles::lift(f.pos, f.facing_left, vehicles::forklift(world, second), world.frame, seed);
+            let p = &world.quay.pallets[k];
+            pallet(f.pos + vec2(dir * (FORKS - 3.0), -3.0 * f.lift + up), p.damaged, p.id, d);
+        }
     }
 }
 

@@ -18,14 +18,15 @@ use crate::terminal::{Feeder, Phase, Terminal};
 use crate::worker::{Hands, Worker};
 use crate::{Event, Tuning, seconds};
 
-/// The barge's mooring, at the small quay's east end, and the stair to it.
-pub const HOME: Vec2 = Vec2 { x: 614.0, y: 94.0 };
-pub const STAIR: Vec2 = Vec2 { x: 614.0, y: 110.0 };
+/// The barge's mooring, at the small quay's east end clear of the
+/// coaster's stern line and the tug, and the stair to it.
+pub const HOME: Vec2 = Vec2 { x: 584.0, y: 94.0 };
+pub const STAIR: Vec2 = Vec2 { x: 584.0, y: 110.0 };
 /// Half its length and half its beam.
 pub const HALF: Vec2 = Vec2 { x: 10.0, y: 5.0 };
 /// The water it may drive in: from the small quay's east end along the
 /// berths, between the bars at the top of the view and the quay's edge.
-pub const WEST: f32 = 600.0;
+pub const WEST: f32 = 572.0;
 pub const TOP: f32 = 24.0;
 pub const BOTTOM: f32 = 96.0;
 

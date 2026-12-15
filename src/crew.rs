@@ -15,8 +15,8 @@ use crate::{Tuning, seconds};
 /// First names on offer, five for each job so two hires never share one,
 /// and five each for the east berth's crane driver, trucker and stacker
 /// driver; the stacker driver's own five come after them, then the
-/// shunter's.
-pub const NAMES: [&str; 100] = [
+/// shunter's, then the second forklift driver's.
+pub const NAMES: [&str; 105] = [
     "Ana", "Bram", "Cleo", "Dov", "Esme", "Finn", "Gus", "Hana", "Ivo", "Jude", "Kit", "Lev", "Mo",
     "Nell", "Otto", "Pia", "Quin", "Rosa", "Sol", "Tam", "Uma", "Vic", "Wren", "Yan", "Zed",
     "Abe", "Bea", "Cy", "Dot", "Eli", "Fay", "Gil", "Ida", "Jo", "Kai",
@@ -30,6 +30,7 @@ pub const NAMES: [&str; 100] = [
     "Arlo", "Bree", "Cove", "Dain", "Elsa",
     "Finn", "Gus", "Hana", "Iris", "Joss",
     "Kes", "Lyle", "Moss", "Nye", "Odo",
+    "Bryn", "Cato", "Dani", "Ezra", "Ford",
 ];
 
 /// A person hired for a job, as the save keeps them.
@@ -44,6 +45,9 @@ pub struct Hand {
     /// Hired for the east berth's crane or tractor.
     #[serde(default)]
     pub east: bool,
+    /// Hired to drive the second forklift.
+    #[serde(default)]
+    pub second: bool,
     /// Days they have worked here. Each one makes them a little steadier.
     #[serde(default)]
     pub days: u32,
@@ -95,10 +99,24 @@ pub fn home(job: Job) -> Vec2 {
     }
 }
 
-/// Where a hand waits: an east berth hand at the east berth.
+/// Where a hand waits: an east berth hand at the east berth, the second
+/// forklift's driver by it.
 pub fn place(hand: &Hand) -> Vec2 {
     let dx = if hand.east { crate::layout::east::DX } else { 0.0 };
-    home(hand.job) + vec2(dx, 0.0)
+    let dy = if hand.second { crate::layout::SECOND_HOME.y - crate::layout::FORKLIFT_HOME.y } else { 0.0 };
+    home(hand.job) + vec2(dx, dy)
+}
+
+/// The jobs with a second post once it is built: the second forklift.
+pub fn second_jobs(port: &crate::port::Port) -> Vec<Job> {
+    if port.second_lift() { vec![Job::Forklift] } else { Vec::new() }
+}
+
+/// The one person on offer for a job's second post.
+pub fn second_candidate(job: Job, day: u32, tuning: &Tuning) -> Hand {
+    let mut rng = Rng::new(u64::from(day) * 5303 + job.index() as u64 * 91_571 + 43);
+    let name = NAMES[100 + rng.index(5)].to_string();
+    Hand { second: true, ..offer(name, job, false, &mut rng, tuning) }
 }
 
 /// The jobs the east berth hires its own hand for: the rest work both.
@@ -137,7 +155,7 @@ fn offer(name: String, job: Job, east: bool, rng: &mut Rng, tuning: &Tuning) -> 
     let crew = &tuning.crew;
     let care = rng.range_f32(crew.care_min, crew.care_max);
     let wage = crew.wage_base + (care * crew.wage_care as f32).round() as i64;
-    Hand { name, job, care, wage, east, days: 0 }
+    Hand { name, job, care, wage, east, second: false, days: 0 }
 }
 
 /// Whether a job can be hired for: mastered to the top.
@@ -185,7 +203,9 @@ pub fn fumble(hire: &mut Hire, wanted: Input, tuning: &Tuning) -> Input {
 /// and a little steadier, up to `care_top`. Their wage stays what was agreed.
 pub fn learn(crew: &mut [Hand], hires: &[Hire], tuning: &Tuning) {
     for hand in crew.iter_mut() {
-        if hires.iter().any(|hire| hire.hand.name == hand.name && hire.hand.job == hand.job && hire.hand.east == hand.east) {
+        if hires.iter().any(|hire| {
+            hire.hand.name == hand.name && hire.hand.job == hand.job && hire.hand.east == hand.east && hire.hand.second == hand.second
+        }) {
             hand.days += 1;
             if hand.care < tuning.crew.care_top {
                 hand.care = (hand.care + tuning.crew.learn).min(tuning.crew.care_top);

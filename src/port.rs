@@ -48,6 +48,8 @@ pub enum Project {
     Trains,
     /// The warehouse made bigger: more places for pallets.
     Store,
+    /// A second forklift at the small quay, and a second driver's post.
+    Lift,
     /// A fuel barge moored at the small quay's east end: ships alongside the
     /// deep berths buy fuel from it (M30).
     Bunker,
@@ -67,7 +69,7 @@ pub enum Project {
 }
 
 impl Project {
-    pub const ALL: [Project; 22] = [
+    pub const ALL: [Project; 23] = [
         Project::Quay,
         Project::Dredge,
         Project::Berth,
@@ -88,6 +90,7 @@ impl Project {
         Project::Hoists,
         Project::Trains,
         Project::Store,
+        Project::Lift,
         Project::Checks,
         Project::Lights,
     ];
@@ -95,7 +98,7 @@ impl Project {
     /// Whether it changes what is there rather than adding something: the
     /// board lists these last.
     pub fn upgrade(self) -> bool {
-        matches!(self, Project::Hoists | Project::Trains | Project::Store | Project::Lights | Project::Checks)
+        matches!(self, Project::Hoists | Project::Trains | Project::Store | Project::Lift | Project::Lights | Project::Checks)
     }
 
     pub fn name(self) -> &'static str {
@@ -116,6 +119,7 @@ impl Project {
             Project::Hoists => "Fast hoists",
             Project::Trains => "Long trains",
             Project::Store => "Big warehouse",
+            Project::Lift => "Second forklift",
             Project::Lights => "Floodlights",
             Project::Bunker => "Bunker barge",
             Project::Ferry => "Ferry ramp",
@@ -142,6 +146,7 @@ impl Project {
             Project::Hoists => tuning.build.hoists_cost,
             Project::Trains => tuning.build.trains_cost,
             Project::Store => tuning.build.store_cost,
+            Project::Lift => tuning.build.lift_cost,
             Project::Lights => tuning.build.lights_cost,
             Project::Bunker => tuning.build.bunker_cost,
             Project::Checks => tuning.build.checks_cost,
@@ -170,6 +175,7 @@ impl Project {
             Project::Hoists => "The cranes lift and set down faster.",
             Project::Trains => "Trains bring more wagons.",
             Project::Store => "The warehouse holds twice as much.",
+            Project::Lift => "A second forklift: hire its driver.",
             Project::Lights => "Work goes on longer after dark.",
             Project::Bunker => "Ships alongside can buy fuel.",
             Project::Checks => "Trucks show passes; check them.",
@@ -197,6 +203,7 @@ impl Project {
             Project::Hoists => tuning.build.hoists_days,
             Project::Trains => tuning.build.trains_days,
             Project::Store => tuning.build.store_days,
+            Project::Lift => tuning.build.lift_days,
             Project::Lights => tuning.build.lights_days,
             Project::Bunker => tuning.build.bunker_days,
             Project::Checks => tuning.build.checks_days,
@@ -258,6 +265,9 @@ pub struct Port {
     pub trains: Build,
     #[serde(default)]
     pub store: Build,
+    /// The second forklift.
+    #[serde(default)]
+    pub lift: Build,
     /// Floodlights over the port (M20).
     #[serde(default)]
     pub lights: Build,
@@ -311,6 +321,7 @@ impl Port {
             Project::Hoists => self.hoists,
             Project::Trains => self.trains,
             Project::Store => self.store,
+            Project::Lift => self.lift,
             Project::Lights => self.lights,
             Project::Bunker => self.bunker,
             Project::Checks => self.checks,
@@ -338,6 +349,7 @@ impl Port {
             Project::Hoists => &mut self.hoists,
             Project::Trains => &mut self.trains,
             Project::Store => &mut self.store,
+            Project::Lift => &mut self.lift,
             Project::Lights => &mut self.lights,
             Project::Bunker => &mut self.bunker,
             Project::Checks => &mut self.checks,
@@ -422,6 +434,11 @@ impl Port {
         self.warehouse() && self.store == Build::Done
     }
 
+    /// A second forklift works the small quay, beside the warehouse.
+    pub fn second_lift(&self) -> bool {
+        self.warehouse() && self.lift == Build::Done
+    }
+
     /// Floodlights are up: the port works on longer after closing.
     pub fn floodlights(&self) -> bool {
         self.lights == Build::Done
@@ -504,6 +521,7 @@ impl Port {
             Build::Not if project == Project::Shunt && self.rail == Build::Not => Some("Build the railhead first."),
             Build::Not if project == Project::Trains && self.rail == Build::Not => Some("Build the railhead first."),
             Build::Not if project == Project::Store && self.warehouse == Build::Not => Some("Build the warehouse first."),
+            Build::Not if project == Project::Lift && self.warehouse == Build::Not => Some("Build the warehouse first."),
             Build::Not if project == Project::Bunker && self.deep == Build::Not => Some("Dredge to 9 m first."),
             Build::Not if project == Project::Ferry && self.quay == Build::Not => Some("Build the quay first."),
             Build::Not if project == Project::Lights && self.quay == Build::Not => Some("Build the quay first."),

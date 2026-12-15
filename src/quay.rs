@@ -104,6 +104,9 @@ pub struct Quay {
     pub coasters: Vec<Coaster>,
     pub pallets: Vec<Pallet>,
     pub forklift: Forklift,
+    /// The second forklift, once it is bought.
+    #[serde(default)]
+    pub second: Option<Forklift>,
     /// The quay's own luck, so the pier's boats come as they did before it.
     pub rng: Rng,
     /// The warehouse is open: the yard keeps its pallets for the forklift to
@@ -141,6 +144,7 @@ impl Quay {
             coasters: Vec::new(),
             pallets: Vec::new(),
             forklift: Forklift::parked(),
+            second: port.second_lift().then(Forklift::second),
             rng,
             warehouse: port.warehouse(),
             big_store: port.big_store(),
@@ -148,6 +152,20 @@ impl Quay {
             dock: None,
             next_dock: 0,
         }
+    }
+
+    /// The first forklift, or with `second` the second, if there is one.
+    pub fn lift(&self, second: bool) -> Option<&Forklift> {
+        if second { self.second.as_ref() } else { Some(&self.forklift) }
+    }
+
+    pub fn lift_mut(&mut self, second: bool) -> Option<&mut Forklift> {
+        if second { self.second.as_mut() } else { Some(&mut self.forklift) }
+    }
+
+    /// Each forklift there is, and whether it is the second.
+    pub fn lifts(&self) -> impl Iterator<Item = (bool, &Forklift)> {
+        std::iter::once((false, &self.forklift)).chain(self.second.iter().map(|f| (true, f)))
     }
 
     /// The coaster alongside, if any.

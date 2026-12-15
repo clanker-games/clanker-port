@@ -75,7 +75,7 @@ fn a_careful_hand_is_never_late_and_a_careless_one_often_is() {
 #[test]
 fn a_late_press_still_comes() {
     let tuning = Tuning::default();
-    let hand = Hand { name: "Test".into(), job: Job::Lines, care: 0.0, wage: 0, east: false, days: 0 };
+    let hand = Hand { name: "Test".into(), job: Job::Lines, care: 0.0, wage: 0, east: false, second: false, days: 0 };
     let mut hire: Hire = crew::turn_out(&[hand], 1).remove(0);
     hire.late = Some(crew::Late { a: true, left: 3 });
     let got: Vec<bool> = (0..5).map(|_| crew::fumble(&mut hire, Input::NONE, &tuning).a).collect();
@@ -158,7 +158,7 @@ fn step_in_and_the_hire_leaves_the_job_to_you() {
     assert_eq!(world.hires[fuel_hand].worker.hands, Hands::Empty);
     // They wait: at their post, or leaning nearby.
     let worker: &Worker = &world.hires[fuel_hand].worker;
-    let (wait, _) = port::idle::wait_at(&world.hires[fuel_hand].hand, fuel_hand, world.frame);
+    let (wait, _) = port::idle::wait_at(&world.hires[fuel_hand].hand, fuel_hand, world.frame, world.walk());
     assert!(worker.pos.distance(wait) < 2.0, "{:?} not at {wait:?}", worker.pos);
 }
 

@@ -70,10 +70,12 @@ fn driven(world: &World, hands: Hands, east: bool) -> bool {
     world.workers().iter().any(|w| w.hands == hands && w.east == east)
 }
 
-/// The forklift: on while someone drives it.
-pub fn forklift(world: &World) -> Run {
-    let f = &world.quay.forklift;
-    let on = world.workers().iter().any(|w| w.hands == Hands::Forklift) || f.speed() > 0.0;
+/// The forklift, or with `second` the second: on while someone drives it.
+pub fn forklift(world: &World, second: bool) -> Run {
+    let Some(f) = world.quay.lift(second) else {
+        return Run { on: false, speed: 0.0, top: world.tuning.forklift.top };
+    };
+    let on = world.workers().iter().any(|w| w.hands == Hands::Forklift && w.second == second) || f.speed() > 0.0;
     Run { on, speed: f.speed(), top: world.tuning.forklift.top }
 }
 
@@ -264,8 +266,10 @@ pub fn lamps(world: &World) -> Vec<Lamp> {
         }
     };
     if world.port.quay_open() {
-        let f = &world.quay.forklift;
-        machine(forklift(world), f.pos, f.facing_left, vec2(7.0, -15.0), forklift_beacon(f.pos, f.facing_left), 0, &mut all);
+        for (second, f) in world.quay.lifts() {
+            let beacon = forklift_beacon(f.pos, f.facing_left);
+            machine(forklift(world, second), f.pos, f.facing_left, vec2(7.0, -15.0), beacon, u32::from(second) * 3, &mut all);
+        }
     }
     if world.port.terminal_open() {
         let gate = world.port.gate();
@@ -327,7 +331,9 @@ pub fn voices(world: &World, voices: &mut Voices) {
         }
     };
     if world.port.quay_open() {
-        hum(voices, "small_engine", forklift(world), world.quay.forklift.pos, 1.0, 1.15);
+        for (second, f) in world.quay.lifts() {
+            hum(voices, "small_engine", forklift(world, second), f.pos, 1.0, if second { 1.1 } else { 1.15 });
+        }
     }
     if world.port.terminal_open() {
         let gate = world.port.gate();

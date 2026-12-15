@@ -120,7 +120,7 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
     }));
     others.retain(|other| !std::ptr::eq(other.worker, worker));
     match worker.hands {
-        Hands::Forklift => return Some(forklift_work(world, prev_a, jobs.len() > 1, home)),
+        Hands::Forklift => return Some(forklift_work(world, worker.second, prev_a, jobs.len() > 1)),
         Hands::Crane => return Some(crane_work(world, prev_a, jobs.len() > 1)),
         Hands::Tractor => return Some(tractor_work(world, prev_a, jobs.len() > 1, home)),
         Hands::Pilot => return Some(pilot_work(world)),
@@ -553,55 +553,103 @@ fn quay_work(
             return Some(if on && !prev_a { Input { a: true, ..Input::NONE } } else { Input::NONE });
         }
     }
-    let lift = &world.quay.forklift;
-    let taken = world.workers().iter().any(|w| w.hands == Hands::Forklift);
-    if jobs.contains(&Job::Forklift)
-        && !taken
-        && (forklift::on_apron(&world.quay.pallets).is_some() || to_store(world).is_some())
-        && !nearer(others, worker, Job::Forklift, lift.pos)
-    {
-        return Some(arrive(worker.pos, lift.pos, tuning.forklift.mount_reach - 3.0, press));
+    // The nearest forklift nobody drives, while there is anything to move.
+    let work = forklift::on_apron(&world.quay.pallets).is_some() || !to_store(world, world.quay.forklift.forks()).is_empty();
+    if jobs.contains(&Job::Forklift) && work {
+        let free = world
+            .quay
+            .lifts()
+            .filter(|(second, lift)| !driven(world, *second) && !nearer(others, worker, Job::Forklift, lift.pos))
+            .min_by(|a, b| a.1.pos.distance(worker.pos).total_cmp(&b.1.pos.distance(worker.pos)));
+        if let Some((_, lift)) = free {
+            return Some(arrive(worker.pos, lift.pos, tuning.forklift.mount_reach - 3.0, press));
+        }
     }
     None
 }
 
-/// With the warehouse open and room in it, the yard pallet nearest the
-/// forklift's forks, to take in.
-fn to_store(world: &World) -> Option<Vec2> {
+/// Whether someone drives the first forklift, or with `second` the second.
+fn driven(world: &World, second: bool) -> bool {
+    world.workers().iter().any(|w| w.hands == Hands::Forklift && w.second == second)
+}
+
+/// With the warehouse open and room in it, the yard pallets to take in,
+/// nearest `forks` first.
+fn to_store(world: &World, forks: Vec2) -> Vec<Vec2> {
     let q = &world.quay;
     if !q.warehouse || !crate::warehouse::room(q, &world.tuning) {
-        return None;
+        return Vec::new();
     }
-    let forks = q.forklift.forks();
-    q.pallets
+    let mut at: Vec<Vec2> = q
+        .pallets
         .iter()
         .filter_map(|p| match p.spot {
             forklift::Spot::Yard { slot, .. } => Some(YARD_SLOTS[slot]),
             _ => None,
         })
-        .min_by(|a, b| a.distance(forks).total_cmp(&b.distance(forks)))
+        .collect();
+    at.sort_by(|a, b| a.distance(forks).total_cmp(&b.distance(forks)));
+    at
+}
+
+/// Where a forklift's driver would go next, best first, minding nobody:
+/// with a pallet on, the warehouse door while it has room, else the free
+/// yard slots; empty, the apron's pallet, then the yard's for the warehouse.
+fn lift_wants(world: &World, second: bool) -> Vec<Vec2> {
+    let q = &world.quay;
+    let Some(lift) = q.lift(second) else {
+        return Vec::new();
+    };
+    let pallets = &q.pallets;
+    let forks = lift.forks();
+    match forklift::on_forks(pallets, second) {
+        Some(_) if q.warehouse && crate::warehouse::room(q, &world.tuning) => vec![DOOR],
+        Some(_) => {
+            let mut free: Vec<Vec2> =
+                (0..YARD_SLOTS.len()).filter(|k| !forklift::slot_taken(pallets, *k)).map(|k| YARD_SLOTS[k]).collect();
+            free.sort_by(|a, b| a.distance(forks).total_cmp(&b.distance(forks)));
+            free
+        }
+        None => forklift::on_apron(pallets).map(|_| APRON).into_iter().chain(to_store(world, forks)).collect(),
+    }
+}
+
+/// Where a forklift's driver goes next: the first of what they want that
+/// the other forklift, driven, is not going for from nearer. The door takes
+/// both.
+fn lift_target(world: &World, second: bool) -> Option<Vec2> {
+    let mine = world.quay.lift(second)?.forks();
+    let theirs = world
+        .quay
+        .lift(!second)
+        .filter(|_| driven(world, !second))
+        .and_then(|other| lift_wants(world, !second).first().map(|at| (*at, other.forks())));
+    lift_wants(world, second).into_iter().find(|at| match theirs {
+        Some((there, forks)) if there == *at && *at != DOOR => {
+            // The first forklift wins a tie.
+            let (d, e) = (forks.distance(*at), mine.distance(*at));
+            if second { d > e } else { d >= e }
+        }
+        _ => true,
+    })
 }
 
 /// The driver's next move: lift the pallet off the apron, set it down gently
 /// in the nearest free yard slot, park when there is nothing to move. With
 /// the warehouse open, take pallets in at its door while it has room, the
-/// apron's first. You climb off once parked, `leave`, for the other jobs; a
-/// hired driver stays on.
-fn forklift_work(world: &World, prev_a: bool, leave: bool, home: Vec2) -> Input {
+/// apron's first. With two forklifts driven, each leaves the other what it
+/// is nearer. You climb off once parked, `leave`, for the other jobs; a
+/// hired driver stays on, and parks where that forklift is kept.
+fn forklift_work(world: &World, second: bool, prev_a: bool, leave: bool) -> Input {
     let t = &world.tuning.forklift;
-    let lift = &world.quay.forklift;
-    let pallets = &world.quay.pallets;
-    let store = world.quay.warehouse && crate::warehouse::room(&world.quay, &world.tuning);
-    let target = match forklift::on_forks(pallets) {
-        Some(_) if store => Some(DOOR),
-        Some(_) => forklift::free_slot_near(pallets, lift.forks()).map(|k| YARD_SLOTS[k]),
-        None => forklift::on_apron(pallets).map(|_| APRON).or_else(|| to_store(world)),
+    let Some(lift) = world.quay.lift(second) else {
+        return Input { b: true, ..Input::NONE };
     };
-    let Some(target) = target else {
+    let Some(target) = lift_target(world, second) else {
         if leave && lift.speed() <= t.gentle {
             return Input { b: true, ..Input::NONE };
         }
-        let park = if leave { lift.pos } else { home + vec2(0.0, 14.0) };
+        let park = if leave { lift.pos } else { forklift::home_of(second) };
         return steer(lift, park, 30.0);
     };
     let reach = t.reach - 2.0;
@@ -1126,11 +1174,19 @@ fn hand_for(world: &World, job: Job) -> bool {
     world.hires.iter().any(|hire| hire.hand.job == job)
 }
 
-/// Whether the yard wants you, with no hand of its own: a reefer to plug in
-/// or a box to inspect. You climb down from the crane or the tractor for it.
+/// Whether the yard wants you, with no hand of its own: a reefer to plug in,
+/// a box to inspect or a fire to put out. You climb down from the crane,
+/// the tractor or the stacker for it.
 fn yard_calls(world: &World) -> bool {
     (unplugged(world).is_some() && !hand_for(world, Job::Reefer))
         || (held(world).is_some() && !hand_for(world, Job::Customs))
+        || fire_calls(world)
+}
+
+/// A box burning in either yard with no fire warden at work.
+fn fire_calls(world: &World) -> bool {
+    let east = world.port.east_open() && world.east.fire.is_some();
+    (world.terminal.fire.is_some() || east) && !hand_for(world, Job::Fire)
 }
 
 /// The linesman's next move, if a line wants one: catch, pick up, call for,
@@ -1247,6 +1303,11 @@ fn shunter_work(world: &World, prev_a: bool, leave: bool) -> Input {
     let y = &world.yard;
     let t = &world.tuning.shunt;
     let e = &y.engine;
+    // A fire with nobody to see to it: stop and climb down.
+    if leave && fire_calls(world) {
+        let stop = if e.v > 0.4 { Input { left: true, ..Input::NONE } } else if e.v < -0.4 { Input { right: true, ..Input::NONE } } else { Input::NONE };
+        return Input { b: e.v.abs() < 0.5 && world.frame.is_multiple_of(2), ..stop };
+    }
     let on = y.hooked();
     let weight = 1.0 + t.load * on.len() as f32;
     let (pull, brake) = (t.accel / weight, t.brake / weight);

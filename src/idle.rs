@@ -92,8 +92,9 @@ pub fn spots(job: Job) -> Vec<Spot> {
 }
 
 /// Where hire `k` waits now with nothing to do, and the spot if it is not
-/// their post.
-pub fn wait_at(hand: &Hand, k: usize, frame: u64) -> (Vec2, Option<Spot>) {
+/// their post: a stroll that would leave `walk`, the ground workers may stand
+/// on, goes the other way along the post, or not at all.
+pub fn wait_at(hand: &Hand, k: usize, frame: u64, walk: Rect) -> (Vec2, Option<Spot>) {
     let post = crew::place(hand);
     let spots = spots(hand.job);
     let k64 = k as u64;
@@ -103,8 +104,11 @@ pub fn wait_at(hand: &Hand, k: usize, frame: u64) -> (Vec2, Option<Spot>) {
     match spots.get(pick) {
         Some(s) => {
             let east = post - crew::home(hand.job);
-            let s = Spot { at: s.at + east, ..*s };
-            (s.at, Some(s))
+            let mut s = Spot { at: s.at + east, ..*s };
+            if !walk.contains(s.at) && s.rest == Rest::Stand {
+                s = Spot { at: post * 2.0 - s.at, left: !s.left, ..s };
+            }
+            if walk.contains(s.at) { (s.at, Some(s)) } else { (post, None) }
         }
         None => (post, None),
     }

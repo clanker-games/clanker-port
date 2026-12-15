@@ -1,13 +1,16 @@
 //! The warehouse (M13): building it after the gate, the forklift taking
 //! pallets in at its door, the yard keeping its pallets, trucks at its dock
-//! paying for what they take, a full warehouse, and a whole day of coasters
-//! with a crew.
+//! paying for what they take, a full warehouse, a whole day of coasters
+//! with a crew, and the second forklift and its driver.
 
 mod common;
 
-use common::{A, at, play, play_until};
+use common::{A, at, play, play_until, press};
 use engine::prelude::*;
 use port::autopilot;
+use port::board::{self, Tab};
+use port::mastery::Job;
+use port::worker::Hands;
 use port::forklift::{self, Pallet, Spot};
 use port::gate::Phase;
 use port::layout::warehouse::DOOR;
@@ -47,14 +50,14 @@ fn you_set_a_pallet_in_at_the_door() {
     let events = play(&mut world, 1, |_| A);
     assert!(events.iter().any(|e| matches!(e, Event::PalletStored { .. })), "{events:?}");
     assert_eq!(world.quay.stock.len(), 4);
-    assert!(forklift::on_forks(&world.quay.pallets).is_none());
+    assert!(forklift::on_forks(&world.quay.pallets, false).is_none());
     assert_eq!(world.ledger.money, money, "paid already when it was set in the yard");
 }
 
 #[test]
 fn a_pallet_straight_off_the_apron_is_paid_as_it_goes_in() {
     let mut world = at("warehouse");
-    let k = forklift::on_forks(&world.quay.pallets).unwrap();
+    let k = forklift::on_forks(&world.quay.pallets, false).unwrap();
     world.quay.pallets[k].paid = false;
     let money = world.ledger.money;
     play(&mut world, 1, |_| A);
@@ -99,7 +102,7 @@ fn a_full_warehouse_takes_no_more() {
     }
     let events = play(&mut world, 1, |_| A);
     assert!(events.iter().any(|e| matches!(e, Event::WarehouseFull { .. })));
-    assert!(forklift::on_forks(&world.quay.pallets).is_some(), "still on the forks");
+    assert!(forklift::on_forks(&world.quay.pallets, false).is_some(), "still on the forks");
 }
 
 #[test]
@@ -148,4 +151,100 @@ fn a_day_of_coasters_with_the_warehouse_sends_pallets_by_truck_and_saves() {
     let loaded = World::load(3, Tuning::default(), &save).unwrap();
     assert!(loaded.quay.warehouse);
     assert!(loaded.quay.dock.is_none(), "a fresh morning");
+}
+
+#[test]
+fn the_second_forklift_comes_after_the_warehouse_with_a_second_drivers_post() {
+    let tuning = Tuning::default();
+    let mut world = at("warehouse_crew");
+    world.ledger.money = 50_000;
+    let mut events = Vec::new();
+    // No second post before the second forklift.
+    let hands = world.crew.len();
+    world.toggle_second(Job::Forklift, &mut events);
+    assert_eq!(world.crew.len(), hands);
+    let names = |world: &World| -> Vec<String> {
+        board::rows(world, Tab::Crew).iter().map(|row| row.cells[0].1.clone()).collect()
+    };
+    assert!(!names(&world).contains(&"Forklift 2".to_string()));
+    world.port.warehouse = Build::Not;
+    assert_eq!(world.port.cannot_buy(Project::Lift, 50_000, &tuning), Some("Build the warehouse first."));
+    world.port.warehouse = Build::Done;
+    let (port, money) = (&mut world.port, &mut world.ledger.money);
+    assert!(port.buy(Project::Lift, money, &tuning, &mut events));
+    for _ in 0..tuning.build.lift_days {
+        port.morning(&mut events);
+    }
+    assert!(world.port.second_lift());
+    // A row of its own on the Crew tab, and a hand of its own.
+    let rows = names(&world);
+    let first = rows.iter().position(|name| name == "Forklift").unwrap();
+    assert_eq!(rows[first + 1], "Forklift 2");
+    world.toggle_second(Job::Forklift, &mut events);
+    assert_eq!(world.crew.len(), hands + 1);
+    let second = world.crew.iter().find(|hand| hand.second).unwrap().clone();
+    let first_hand = world.crew.iter().find(|hand| hand.job == Job::Forklift && !hand.second).unwrap();
+    assert_ne!(second.name, first_hand.name);
+    // Both keep in a save, and the next morning has two forklifts.
+    let world = World::load(1, tuning, &Save::of(&world.kept())).unwrap();
+    assert!(world.quay.second.is_some());
+    assert!(world.crew.contains(&second));
+    assert_eq!(world.quay.lifts().count(), 2);
+    assert!(world.hires.iter().any(|hire| hire.hand.second), "the second driver turns out");
+}
+
+#[test]
+fn you_can_drive_either_forklift_and_the_other_stays_put() {
+    let mut world = at("lift_crew");
+    world.hires.clear();
+    let second = world.quay.second.clone().expect("a second forklift");
+    world.worker.pos = second.pos + vec2(-8.0, 0.0);
+    world.worker.hands = Hands::Empty;
+    let events = press(&mut world, A);
+    assert!(events.iter().any(|e| matches!(e, Event::Mounted { .. })));
+    assert_eq!(world.worker.hands, Hands::Forklift);
+    assert!(world.worker.second, "on the second, the one in reach");
+    let first = world.quay.forklift.pos;
+    play(&mut world, 40, |_| Input { left: true, ..Input::NONE });
+    let moved = world.quay.second.as_ref().unwrap().pos;
+    assert!(moved.x < second.pos.x - 5.0, "{moved:?}");
+    assert_eq!(world.quay.forklift.pos, first);
+    assert_eq!(world.worker.pos, moved);
+    // Off again, and nobody is marked as on it.
+    play_until(&mut world, port::seconds(5.0), |w| Input { b: w.frame % 2 == 0, ..Input::NONE }, |w| {
+        w.worker.hands == Hands::Empty
+    });
+    assert!(!world.worker.second);
+}
+
+/// A day of coasters at the warehouse run by its crew, you standing by:
+/// how long a pallet waited on the apron, the pallets taken in, and the
+/// steps each forklift was driven.
+fn crew_day(start: &str) -> (u32, usize, [u32; 2]) {
+    let mut world = at(start);
+    let (mut waited, mut stored, mut driven) = (0, 0, [0, 0]);
+    while world.day.working() {
+        let events = play(&mut world, 1, |_| Input::NONE);
+        stored += count(&events, |e| matches!(e, Event::PalletStored { .. }));
+        waited += u32::from(forklift::on_apron(&world.quay.pallets).is_some());
+        for hire in &world.hires {
+            if hire.worker.hands == Hands::Forklift {
+                driven[usize::from(hire.worker.second)] += 1;
+            }
+        }
+    }
+    (waited, stored, driven)
+}
+
+#[test]
+fn two_forklift_drivers_keep_the_apron_clearer_than_one() {
+    let (one_waited, one_stored, one) = crew_day("warehouse_crew");
+    let (two_waited, two_stored, two) = crew_day("lift_crew");
+    assert_eq!(one[1], 0);
+    assert!(two[0] > 0 && two[1] > 0, "both forklifts were driven: {two:?}");
+    assert!(two_stored >= one_stored, "{two_stored} against {one_stored}");
+    assert!(
+        (two_waited as f32) < one_waited as f32 * 0.75,
+        "pallets waited {two_waited} steps on the apron, against {one_waited} with one driver"
+    );
 }

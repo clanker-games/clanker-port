@@ -79,6 +79,8 @@ pub enum Act {
     Hire(Job),
     /// The same, for the east berth's crane or tractor.
     HireEast(Job),
+    /// The same, for a job's second post: the second forklift.
+    HireSecond(Job),
     /// Pick the next berth for a ship at the outer anchorage, and call it
     /// in next.
     Pick(u32),
@@ -444,10 +446,17 @@ fn boat_wants(b: &boat::Boat) -> String {
 
 /// Each job: your mastery, who is hired or on offer, and the hire button.
 fn crew_rows(world: &World) -> Vec<Row> {
-    let mut rows: Vec<Row> = world.port.jobs().iter().map(|job| crew_row(world, *job, false)).collect();
+    let mut rows: Vec<Row> = Vec::new();
+    for job in world.port.jobs() {
+        rows.push(crew_row(world, job, false, false));
+        // The second forklift has its own driver.
+        if crew::second_jobs(&world.port).contains(&job) {
+            rows.push(crew_row(world, job, false, true));
+        }
+    }
     // The east berth has its own crane driver and trucker.
     if world.port.east_open() {
-        rows.extend(crew::east_jobs(&world.port).iter().map(|job| crew_row(world, *job, true)));
+        rows.extend(crew::east_jobs(&world.port).iter().map(|job| crew_row(world, *job, true, false)));
         // The one hand of a job can go to the other berth.
         for job in crew::east_jobs(&world.port) {
             let hands: Vec<&crew::Hand> = world.crew.iter().filter(|h| h.job == job).collect();
@@ -468,18 +477,29 @@ fn crew_rows(world: &World) -> Vec<Row> {
     rows
 }
 
-/// A job's row: at the east berth if `east`.
-fn crew_row(world: &World, job: Job, east: bool) -> Row {
+/// A job's row: at the east berth if `east`, its second post if `second`.
+fn crew_row(world: &World, job: Job, east: bool, second: bool) -> Row {
     let tuning = &world.tuning;
     let working = world.day.working();
-    let name = if east { format!("{} E", job.name()) } else { job.name().to_string() };
-    let hire = if east { Act::HireEast(job) } else { Act::Hire(job) };
+    let name = match (east, second) {
+        (true, _) => format!("{} E", job.name()),
+        (_, true) => format!("{} 2", job.name()),
+        _ => job.name().to_string(),
+    };
+    let hire = match (east, second) {
+        (true, _) => Act::HireEast(job),
+        (_, true) => Act::HireSecond(job),
+        _ => Act::Hire(job),
+    };
     let level = world.mastery.level(job, tuning);
     let mut cells = vec![(8.0, name, pal::HULL_LIT), (80.0, crate::hud::stars(level), pal::YELLOW)];
-    let hired = world.crew.iter().find(|hand| hand.job == job && hand.east == east);
-    let at_work = world.hires.iter().any(|hire| hire.hand.job == job && hire.hand.east == east);
+    let post = |hand: &crew::Hand| hand.job == job && hand.east == east && hand.second == second;
+    let hired = world.crew.iter().find(|hand| post(hand));
+    let at_work = world.hires.iter().any(|hire| post(&hire.hand));
     let offer = if east {
         crew::east_candidate(job, world.day.number, tuning)
+    } else if second {
+        crew::second_candidate(job, world.day.number, tuning)
     } else {
         crew::candidate(job, world.day.number, tuning)
     };

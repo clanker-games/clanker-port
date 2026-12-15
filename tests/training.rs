@@ -38,6 +38,7 @@ fn stage(world: &World) -> &'static str {
         Some(Stage::Brief { .. }) => "brief",
         Some(Stage::Practice { .. }) => "practice",
         Some(Stage::Passed { .. }) => "passed",
+        Some(Stage::Failed { .. }) => "failed",
     }
 }
 
@@ -194,6 +195,78 @@ fn a_course_can_be_taken_again() {
     assert_eq!(stage(&world), "list");
     let pick = world.training.open.as_ref().unwrap().pick;
     assert_eq!(world.port.jobs()[pick], Job::Forklift);
+}
+
+/// The practice under way, to change.
+fn practice_mut(world: &mut World) -> &mut World {
+    match &mut world.training.open.as_mut().unwrap().stage {
+        Stage::Practice { world, .. } => world,
+        other => panic!("no practice: {other:?}"),
+    }
+}
+
+#[test]
+fn a_practice_that_goes_wrong_stops_and_offers_it_again() {
+    let mut world = at("full_port");
+    world.training = training::Training::new_game();
+    open_course(&mut world, Job::Bunker);
+    tap(&mut world, A);
+    assert_eq!(stage(&world), "practice");
+    // The barge knocks a hull: this practice's ship can no longer be a
+    // clean job.
+    practice_mut(&mut world).barge.bumped = true;
+    let events = press(&mut world, Input::NONE);
+    assert_eq!(stage(&world), "failed");
+    assert!(events.iter().any(|e| matches!(e, port::Event::CourseFailed { job: Job::Bunker })));
+    assert!(drawn(&world, "training_failed", 0) > 0, "the card says why");
+    assert_eq!(port::hud::hint(&world), "Z: try again. X: back to the card.");
+    // Held still under the card.
+    let frame = training::failed(&world).unwrap().frame;
+    play(&mut world, 40, |_| Input::NONE);
+    assert_eq!(training::failed(&world).unwrap().frame, frame);
+    // Z starts it again from the beginning.
+    tap(&mut world, A);
+    assert_eq!(stage(&world), "practice");
+    assert!(!practice_mut(&mut world).barge.bumped);
+    // X from a failed practice goes back to the card.
+    practice_mut(&mut world).barge.bumped = true;
+    press(&mut world, Input::NONE);
+    play(&mut world, 40, |_| Input::NONE);
+    tap(&mut world, B);
+    assert_eq!(stage(&world), "brief");
+    assert!(!world.training.knows(Job::Bunker));
+}
+
+#[test]
+fn the_pier_courses_fail_on_a_spill_or_a_wrong_item() {
+    for (job, spoil) in [
+        (Job::Fuel, (|p: &mut World| p.boats.iter_mut().for_each(|b| b.spilled = 1.0)) as fn(&mut World)),
+        (Job::Stores, |p: &mut World| p.boats.iter_mut().for_each(|b| b.wrong_items = 1)),
+    ] {
+        let mut world = at("full_port");
+        world.training = training::Training::new_game();
+        world.training.passed.retain(|j| *j != job);
+        open_course(&mut world, job);
+        tap(&mut world, A);
+        play(&mut world, 30, |_| Input::NONE);
+        assert_eq!(stage(&world), "practice", "{job:?} does not fail by itself");
+        spoil(practice_mut(&mut world));
+        press(&mut world, Input::NONE);
+        assert_eq!(stage(&world), "failed", "{job:?}");
+    }
+}
+
+#[test]
+fn a_step_long_stuck_says_how_to_start_over() {
+    let mut world = at("full_port");
+    world.training = training::Training::new_game();
+    open_course(&mut world, Job::Tug);
+    tap(&mut world, A);
+    assert_eq!(drawn(&world, "training_stuck", 1), 0);
+    if let Stage::Practice { age, .. } = &mut world.training.open.as_mut().unwrap().stage {
+        *age = training::STUCK;
+    }
+    assert!(drawn(&world, "training_stuck", 1) > 0);
 }
 
 #[test]

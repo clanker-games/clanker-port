@@ -381,6 +381,14 @@ After M41, each its own milestone if the yard plays well:
 - Checks: `tests/training.rs`, 10 tests, one of them every course passed by the autopilot (the times run from a second for the gate clerk to 48 s for the tug); `tests/world.rs` draws the new starts.
 - Starts: `training` and `course`, in `docs/try-it.md`.
 
+### After v6: the second forklift, fog and a stroll: done
+
+- Asked on 2026-12-15: the warehouse backed up behind one forklift; a hand at the far east strolled into the grass; and a pass on the fog.
+- The second forklift is an upgrade after the warehouse (`Project::Lift`, $8000, a day), parked below the first (`layout::SECOND_HOME`). `Quay::second` is the machine, `Worker::second` marks who drives it, a pallet on its forks is `Spot::SecondForks`, and a hand hired for it has `Hand::second` and a `Forklift 2` row on the Crew tab, waiting by it. A driver of either goes for what they would want unless the other forklift's driver wants the same and is nearer (the first wins a tie; the door takes both). On a day of coasters at the warehouse, pallets wait on the apron about half as long. `tests/warehouse.rs` checks it; the start `lift_crew` shows it.
+- A hand's stroll that would leave the ground workers stand on goes the other way along their post (`idle::wait_at`): the east stacker driver's ran past the yard's east edge.
+- Then: the bunker barge moored on the tug (`bunker::HOME` 614, the tug's 630); it lies at 584 now, between the coaster's stern line and the tug. A practice that can no longer pass stops on a card of its own (`Stage::Failed`, each course's `failed`, `courses::failed` for a day over or a boat gone), Z to try again; after 40 s on one step the step line says Enter, then Z, starts over. Moving the barge showed the long run that the autopilot never left a machine for a fire: an unattended fire is now among `yard_calls`, and the yard engine stops and climbs down for one too.
+- Fog is a grey-white veil in four steps out from the clear ground, the edge wobbling row by row, with two banks of value noise drifting east through it, drawn with the camera set back by their drift.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

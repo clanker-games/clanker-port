@@ -245,6 +245,8 @@ pub struct BuildTuning {
     pub trains_days: u32,
     pub store_cost: i64,
     pub store_days: u32,
+    pub lift_cost: i64,
+    pub lift_days: u32,
     pub lights_cost: i64,
     pub lights_days: u32,
     pub bunker_cost: i64,
@@ -1044,6 +1046,8 @@ pub enum Event {
     CourseStarted { job: Job },
     /// A course passed: its job done once cleanly in practice.
     CoursePassed { job: Job },
+    /// A course's practice went wrong and can no longer pass.
+    CourseFailed { job: Job },
     /// A ship waiting at anchor moved to the head of the queue.
     CalledIn { ship: u32 },
     FeederArriving { feeder: u32 },
@@ -1498,20 +1502,34 @@ impl World {
 
     /// The same, for the box berth's job or, with `east`, the east berth's.
     pub fn toggle_hand(&mut self, job: Job, east: bool, events: &mut Vec<Event>) {
+        self.toggle_post(job, east, false, events);
+    }
+
+    /// The same, for a job's second post: the second forklift's driver.
+    pub fn toggle_second(&mut self, job: Job, events: &mut Vec<Event>) {
+        self.toggle_post(job, false, true, events);
+    }
+
+    fn toggle_post(&mut self, job: Job, east: bool, second: bool, events: &mut Vec<Event>) {
         if east && (!crew::east_jobs(&self.port).contains(&job) || !self.port.east_open()) {
             return;
         }
-        if let Some(k) = self.crew.iter().position(|hand| hand.job == job && hand.east == east) {
+        if second && !crew::second_jobs(&self.port).contains(&job) {
+            return;
+        }
+        if let Some(k) = self.crew.iter().position(|hand| hand.job == job && hand.east == east && hand.second == second) {
             self.crew.remove(k);
             events.push(Event::Fired { job });
         } else if crew::can_hire(self.mastery.level(job, &self.tuning)) {
             let hand = if east {
                 crew::east_candidate(job, self.day.number, &self.tuning)
+            } else if second {
+                crew::second_candidate(job, self.day.number, &self.tuning)
             } else {
                 crew::candidate(job, self.day.number, &self.tuning)
             };
             self.crew.push(hand);
-            self.crew.sort_by_key(|hand| (hand.job.index(), hand.east));
+            self.crew.sort_by_key(|hand| (hand.job.index(), hand.east, hand.second));
             events.push(Event::Hired { job });
         }
     }
@@ -1695,7 +1713,7 @@ impl World {
             .enumerate()
             .map(|(k, hire)| {
                 let at = autopilot::berths(&hire.hand);
-                let (wait, _) = idle::wait_at(&hire.hand, k, self.frame);
+                let (wait, _) = idle::wait_at(&hire.hand, k, self.frame, self.walk());
                 autopilot::drive_waiting(self, &hire.worker, hire.prev_a, &[hire.hand.job], crew::place(&hire.hand), wait, at)
             })
             .collect();
@@ -1806,7 +1824,8 @@ impl World {
     ) {
         let berth = self.berth();
         let nozzle_free = self.nozzle_holder().is_none();
-        let forklift_taken = self.workers().iter().any(|w| w.hands == Hands::Forklift);
+        let forklift_taken =
+            [false, true].map(|second| self.workers().iter().any(|w| w.hands == Hands::Forklift && w.second == second));
         // Each berth has its own crane, tractor and tug; one pilot boards
         // whichever ship waits.
         let on = |hands: Hands, east: bool| self.workers().iter().any(|w| w.hands == hands && w.east == east);
@@ -1980,8 +1999,8 @@ impl World {
                 used = quay::lash(worker, &mut self.quay, newly.a, self.frame, self.terminal.weather, &mut self.mastery, &self.tuning, events);
             }
             if !used {
-                let taken = forklift_taken || !can(Job::Forklift);
-                used = forklift::mount(worker, &self.quay.forklift, taken, newly.a, &self.tuning, events);
+                let taken = forklift_taken.map(|taken| taken || !can(Job::Forklift));
+                used = forklift::mount(worker, &self.quay, taken, newly.a, &self.tuning, events);
             }
             if !used && self.port.bunkers() {
                 used = bunker::mount(worker, &self.barge, barge_taken || !can(Job::Bunker), newly.a, &self.tuning, events);
@@ -2191,6 +2210,7 @@ impl World {
             }
             worker.hands = Hands::Empty;
             worker.east = false;
+            worker.second = false;
         }
         self.terminal.tug = deep::Tug::default();
         self.east.tug = deep::Tug::at(self.east.tug_home());
@@ -2397,6 +2417,7 @@ impl World {
             }
             Act::Hire(job) => self.toggle_hire(job, events),
             Act::HireEast(job) => self.toggle_hand(job, true, events),
+            Act::HireSecond(job) => self.toggle_second(job, events),
             Act::Pick(id) => {
                 harbor::pick(&mut self.harbor, id);
                 events.push(Event::CalledIn { ship: id });
@@ -2658,6 +2679,13 @@ impl Game for World {
             training_scene::practice_bars(self, d);
             return;
         }
+        // One that went wrong is held still under its card.
+        if let Some(p) = training::failed(self) {
+            scene::draw(p, d);
+            hud::draw(self, d);
+            training_scene::card(self, d);
+            return;
+        }
         scene::draw(self, d);
         training_scene::marker(self, d);
         hud::draw(self, d);
@@ -2743,13 +2771,17 @@ impl Game for World {
         // Hired or let go during the day takes effect the next morning, so
         // the crew and those at work may differ; each job has one hand.
         for job in Job::ALL {
-            for east in [false, true] {
-                let at_work = self.hires.iter().filter(|hire| hire.hand.job == job && hire.hand.east == east).count();
-                let hired = self.crew.iter().filter(|hand| hand.job == job && hand.east == east).count();
+            for (east, second) in [(false, false), (true, false), (false, true)] {
+                let post = |hand: &Hand| hand.job == job && hand.east == east && hand.second == second;
+                let at_work = self.hires.iter().filter(|hire| post(&hire.hand)).count();
+                let hired = self.crew.iter().filter(|hand| post(hand)).count();
                 if at_work > 1 || hired > 1 {
                     return Err(format!("{} has {hired} hands hired and {at_work} at work", job.name()));
                 }
             }
+        }
+        if let Some(hand) = self.crew.iter().find(|hand| hand.second && (hand.east || hand.job != Job::Forklift)) {
+            return Err(format!("{} is hired for a second post {} has not got", hand.name, hand.job.name()));
         }
         if let Some(hand) = self.crew.iter().find(|hand| hand.east && !crew::EAST_JOBS.contains(&hand.job)) {
             return Err(format!("{} is hired for the east berth, which has no job of its own for it", hand.name));
@@ -2794,14 +2826,28 @@ impl Game for World {
                 return Err(format!("boat {} was handed more stores than it ordered", boat.id));
             }
         }
-        let drivers: Vec<&&Worker> = workers.iter().filter(|w| w.hands == Hands::Forklift).collect();
-        if drivers.len() > 1 {
-            return Err(format!("{} workers drive the one forklift", drivers.len()));
+        for second in [false, true] {
+            let drivers: Vec<&&Worker> = workers.iter().filter(|w| w.hands == Hands::Forklift && w.second == second).collect();
+            if drivers.len() > 1 {
+                return Err(format!("{} workers drive the one forklift", drivers.len()));
+            }
+            let Some(lift) = self.quay.lift(second) else {
+                if !drivers.is_empty() {
+                    return Err("a worker drives a second forklift that is not there".to_string());
+                }
+                if self.quay.pallets.iter().any(|p| p.spot == forklift::Spot::SecondForks) {
+                    return Err("a pallet is on a second forklift that is not there".to_string());
+                }
+                continue;
+            };
+            if let Some(driver) = drivers.first()
+                && driver.pos.distance(lift.pos) > 0.01
+            {
+                return Err("the forklift's driver is not on it".to_string());
+            }
         }
-        if let Some(driver) = drivers.first()
-            && driver.pos.distance(self.quay.forklift.pos) > 0.01
-        {
-            return Err("the forklift's driver is not on it".to_string());
+        if let Some(w) = workers.iter().find(|w| w.second && w.hands != Hands::Forklift) {
+            return Err(format!("a worker holding {:?} is marked as on the second forklift", w.hands));
         }
         for hands in [Hands::Crane, Hands::Tractor, Hands::Tug] {
             for east in [false, true] {
@@ -2854,9 +2900,11 @@ impl Game for World {
         if !self.day.working() && !(t.feeders.is_empty() && self.east.feeders.is_empty()) {
             return Err("the day is over with a feeder still in sight".to_string());
         }
-        let on_forks = self.quay.pallets.iter().filter(|p| p.spot == forklift::Spot::Forks).count();
-        if on_forks > 1 {
-            return Err(format!("{on_forks} pallets on the one forklift's forks"));
+        for spot in [forklift::Spot::Forks, forklift::Spot::SecondForks] {
+            let on_forks = self.quay.pallets.iter().filter(|p| p.spot == spot).count();
+            if on_forks > 1 {
+                return Err(format!("{on_forks} pallets on the one forklift's forks"));
+            }
         }
         let on_apron = self.quay.pallets.iter().filter(|p| p.spot == forklift::Spot::Apron).count();
         if on_apron > 1 {

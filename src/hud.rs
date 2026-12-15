@@ -675,24 +675,25 @@ fn quay_gauges(world: &World, d: &mut DrawList) {
     if !world.port.quay_open() {
         return;
     }
-    let lift = &world.quay.forklift;
-    let driving = world.workers().iter().any(|w| w.hands == Hands::Forklift);
-    if !driving {
-        return;
-    }
     let t = &world.tuning.forklift;
-    // Over the guard and its beacon.
-    let at = lift.pos + vec2(-10.0, -27.0);
-    d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 8);
-    let share = (lift.speed() / t.top).clamp(0.0, 1.0);
-    let color = if lift.speed() <= t.gentle {
-        pal::GREEN
-    } else if lift.speed() <= t.pick {
-        pal::YELLOW
-    } else {
-        pal::RED
-    };
-    d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 8);
+    for (second, lift) in world.quay.lifts() {
+        let driving = world.workers().iter().any(|w| w.hands == Hands::Forklift && w.second == second);
+        if !driving {
+            continue;
+        }
+        // Over the guard and its beacon.
+        let at = lift.pos + vec2(-10.0, -27.0);
+        d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 8);
+        let share = (lift.speed() / t.top).clamp(0.0, 1.0);
+        let color = if lift.speed() <= t.gentle {
+            pal::GREEN
+        } else if lift.speed() <= t.pick {
+            pal::YELLOW
+        } else {
+            pal::RED
+        };
+        d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 8);
+    }
 }
 
 /// The berthed boat's name and its jobs, each green when done.
@@ -1200,12 +1201,24 @@ fn work_hint(world: &World) -> String {
 /// The next thing to do on the small quay.
 fn quay_hint(world: &World) -> String {
     let w = &world.worker;
-    let lift = &world.quay.forklift;
     let t = &world.tuning.forklift;
     let pallets = &world.quay.pallets;
+    // The forklift you drive, or the nearest nobody does.
+    let driven = |second: bool| world.workers().iter().any(|o| o.hands == Hands::Forklift && o.second == second);
+    let free = world
+        .quay
+        .lifts()
+        .filter(|(second, _)| !driven(*second))
+        .min_by(|a, b| a.1.pos.distance(w.pos).total_cmp(&b.1.pos.distance(w.pos)));
+    let lift = match (w.hands, free) {
+        (Hands::Forklift, _) => world.quay.lift(w.second).unwrap_or(&world.quay.forklift),
+        (_, Some((_, lift))) => lift,
+        _ => &world.quay.forklift,
+    };
     if w.hands == Hands::Forklift {
         let store = world.quay.warehouse && crate::warehouse::room(&world.quay, &world.tuning);
-        if forklift::on_forks(pallets).is_some() && store {
+        let loaded = forklift::on_forks(pallets, w.second).is_some();
+        if loaded && store {
             if lift.forks().distance(crate::layout::warehouse::DOOR) > t.reach {
                 return "Take it in at the warehouse door.".to_string();
             }
@@ -1215,7 +1228,7 @@ fn quay_hint(world: &World) -> String {
                 "Slow down to set it in gently.".to_string()
             };
         }
-        if forklift::on_forks(pallets).is_some() {
+        if loaded {
             let near = YARD_SLOTS
                 .iter()
                 .enumerate()
@@ -1253,8 +1266,7 @@ fn quay_hint(world: &World) -> String {
             }
             return "Free its locks: stand at each mark.".to_string();
         }
-        let driving = world.workers().iter().any(|w| w.hands == Hands::Forklift);
-        if pallets.iter().any(|p| p.spot == Spot::Apron) && !driving {
+        if pallets.iter().any(|p| p.spot == Spot::Apron) && free.is_some() {
             if w.near(lift.pos, t.mount_reach) {
                 return "Z: climb on the forklift.".to_string();
             }

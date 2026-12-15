@@ -39,6 +39,8 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 - `coaster_lashing`: unlocking a coaster's lashings.
 - `forklift`: on the forklift with a pallet.
 - `warehouse`: pallets at the warehouse door, the dock truck coming.
+- `lift_crew`: a day of coasters with the warehouse and the second forklift,
+  a driver on each.
 
 ### The container berth and the deep basin (M7, M8)
 

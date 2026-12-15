@@ -29,7 +29,7 @@ fn build(port: &mut Port, project: Project, tuning: &Tuning) {
 fn each_upgrade_comes_after_what_it_improves_and_the_board_lists_them_last() {
     let tuning = Tuning::default();
     let mut port = Port::default();
-    for project in [Project::Hoists, Project::Trains, Project::Store] {
+    for project in [Project::Hoists, Project::Trains, Project::Store, Project::Lift] {
         assert!(project.upgrade());
         assert!(port.cannot_buy(project, 100_000, &tuning).is_some_and(|why| why.ends_with("first.")));
     }
@@ -40,17 +40,19 @@ fn each_upgrade_comes_after_what_it_improves_and_the_board_lists_them_last() {
     assert!(port.fast_hoists());
     assert_eq!(port.cannot_buy(Project::Trains, 100_000, &tuning), Some("Build the railhead first."));
     assert_eq!(port.cannot_buy(Project::Store, 100_000, &tuning), Some("Build the warehouse first."));
+    assert_eq!(port.cannot_buy(Project::Lift, 100_000, &tuning), Some("Build the warehouse first."));
     build(&mut port, Project::Rail, &tuning);
     build(&mut port, Project::Trains, &tuning);
     build(&mut port, Project::Warehouse, &tuning);
     build(&mut port, Project::Store, &tuning);
-    assert!(port.long_trains() && port.big_store());
+    build(&mut port, Project::Lift, &tuning);
+    assert!(port.long_trains() && port.big_store() && port.second_lift());
 
     let world = World::empty(1, tuning);
     let rows = board::rows(&world, Tab::Build);
     assert_eq!(rows.len(), Project::ALL.len());
-    let names: Vec<&str> = rows[rows.len() - 5..].iter().map(|row| row.cells[0].1.as_str()).collect();
-    assert_eq!(names, ["Fast hoists", "Long trains", "Big warehouse", "Gate checks", "Floodlights"]);
+    let names: Vec<&str> = rows[rows.len() - 6..].iter().map(|row| row.cells[0].1.as_str()).collect();
+    assert_eq!(names, ["Fast hoists", "Long trains", "Big warehouse", "Second forklift", "Gate checks", "Floodlights"]);
     assert!(Project::ALL.iter().skip_while(|p| !p.upgrade()).all(|p| p.upgrade()), "upgrades last");
 }
 

@@ -72,6 +72,30 @@ fn every_spot_is_a_short_walk_from_the_post_and_on_the_quay() {
 }
 
 #[test]
+fn every_hand_waits_where_they_can_stand_at_either_berth() {
+    let world = at("full_port");
+    let walk = world.walk();
+    for job in Job::ALL {
+        for east in [false, true] {
+            if east && !crew::EAST_JOBS.contains(&job) {
+                continue;
+            }
+            let hand = crew::Hand { name: "Ana".into(), job, care: 1.0, wage: 0, east, second: false, days: 0 };
+            let post = crew::place(&hand);
+            let mut strolls = 0;
+            for k in 0..4 {
+                for frame in (0..20_000).step_by(90) {
+                    let (wait, spot) = idle::wait_at(&hand, k, frame, walk);
+                    assert!(walk.contains(wait), "{job:?} east {east} waits at {wait:?}, off the ground");
+                    strolls += usize::from(spot.is_some());
+                }
+            }
+            assert!(strolls > 0, "{job:?} east {east} never leaves {post:?}");
+        }
+    }
+}
+
+#[test]
 fn hires_lean_and_sit_at_their_spots_while_they_wait() {
     let mut world = at("port_crew");
     let (mut leant, mut sat, mut away) = (false, false, false);
@@ -79,7 +103,7 @@ fn hires_lean_and_sit_at_their_spots_while_they_wait() {
         play(&mut world, 1, |_| Input::NONE);
         for (k, hire) in world.hires.iter().enumerate() {
             let (frame, left, pos) = drawn(&world, "hire", k as u32);
-            let (wait, spot) = idle::wait_at(&hire.hand, k, world.frame);
+            let (wait, spot) = idle::wait_at(&hire.hand, k, world.frame, world.walk());
             if wait != crew::place(&hire.hand) && hire.worker.pos.distance(wait) < 2.0 {
                 away = true;
             }

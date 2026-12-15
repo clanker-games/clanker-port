@@ -110,7 +110,7 @@ fn a_running_engine_shudders_puffs_and_turns_its_beacon_and_a_parked_one_does_no
 #[test]
 fn the_forks_run_up_under_a_load_and_down_without_one() {
     let mut world = at("forklift");
-    assert!(forklift::on_forks(&world.quay.pallets).is_some());
+    assert!(forklift::on_forks(&world.quay.pallets, false).is_some());
     assert_eq!(world.quay.forklift.lift, 0.0);
     let forks_y = |world: &World| {
         drawn(world)

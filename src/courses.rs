@@ -30,6 +30,9 @@ pub struct Course {
     /// What the trainee is asked to do, in order; the last is the clean
     /// work that passes it.
     pub steps: &'static [Step],
+    /// Why the practice can no longer be passed, once it cannot: a slip
+    /// that spoils the one clean job it has to offer.
+    pub failed: fn(&World) -> Option<&'static str>,
 }
 
 /// Whether the job has been done once cleanly in its practice.
@@ -40,6 +43,46 @@ pub fn passed(p: &World, job: Job) -> bool {
         Job::Stores => p.boat().is_some_and(|b| !b.delivered.is_empty() && b.wrong_items == 0),
         _ => p.mastery.done[job.index()] > 0,
     }
+}
+
+/// Why a practice of `job` can no longer be passed, if it cannot: its own
+/// course's reason, or its day over or its boat gone.
+pub fn failed(p: &World, job: Job) -> Option<&'static str> {
+    if passed(p, job) {
+        return None;
+    }
+    if !matches!(p.day.stage, crate::day::Stage::Working) {
+        return Some("The practice's day is over.");
+    }
+    if Job::PIER.contains(&job) && p.boat().is_none() {
+        return Some("The boat has gone.");
+    }
+    (course(job).failed)(p)
+}
+
+fn never(_: &World) -> Option<&'static str> {
+    None
+}
+
+fn lines_failed(p: &World) -> Option<&'static str> {
+    let fast = p.boat()?.lines.iter().all(|l| l.state == LineState::Fast);
+    fast.then_some("Both lines are fast, neither cleanly.")
+}
+
+fn fuel_failed(p: &World) -> Option<&'static str> {
+    (p.boat()?.spilled > 0.0).then_some("Fuel was spilled.")
+}
+
+fn stores_failed(p: &World) -> Option<&'static str> {
+    (p.boat()?.wrong_items > 0).then_some("The boat was handed the wrong thing.")
+}
+
+fn bunker_failed(p: &World) -> Option<&'static str> {
+    if p.barge.bumped {
+        return Some("The barge hit a hull.");
+    }
+    let fueled = p.terminal.feeders.iter().chain(&p.east.feeders).any(|f| f.bunker == crate::bunker::Bunker::Fueled);
+    fueled.then_some("The ship took its fuel, not cleanly.")
 }
 
 /// The course for `job`.
@@ -62,6 +105,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Lines,
         start: "lines_waiting",
+        failed: lines_failed,
         setup: keep,
         steps: &[
             Step::new("lines_ask", "Z: ask the crew for the bow line", |w| {
@@ -83,6 +127,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Fuel,
         start: "moored",
+        failed: fuel_failed,
         setup: keep,
         steps: &[
             Step::new("fuel_nozzle", "Z at the pump: take the nozzle", |w| {
@@ -96,6 +141,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Stores,
         start: "stores_order",
+        failed: stores_failed,
         setup: keep,
         steps: &[
             Step::new("stores_take", "Z at the bin of what it wants", |w| matches!(w.worker.hands, Hands::Item { .. }))
@@ -107,6 +153,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Lashing,
         start: "coaster_lashing",
+        failed: never,
         setup: keep,
         steps: &[Step::new("lashing_free", "Z as the light crosses the lock", |w| passed(w, Job::Lashing)).marker(|w| {
             let c = w.quay.coaster()?;
@@ -117,6 +164,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Forklift,
         start: "coaster_unloading",
+        failed: never,
         setup: keep,
         steps: &[
             Step::new("forklift_on", "Z by the forklift to climb on", |w| holds(w, Hands::Forklift))
@@ -134,6 +182,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Crane,
         start: "feeder",
+        failed: never,
         setup: |w| {
             w.worker.hands = Hands::Empty;
             w.worker.pos = w.terminal.crane.ladder() + vec2(-8.0, 6.0);
@@ -152,6 +201,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Tractor,
         start: "feeder",
+        failed: never,
         setup: |w| {
             let id = w.ids.next_id();
             w.terminal.boxes.push(Boxed::new(id, Spot::Ground { spot: 3 }, 0));
@@ -174,6 +224,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Pilot,
         start: "basin",
+        failed: never,
         setup: keep,
         steps: &[
             Step::new("pilot_board", "Z at the pilot post when she waits", |w| holds(w, Hands::Pilot))
@@ -185,6 +236,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Tug,
         start: "turning",
+        failed: never,
         setup: |w| {
             w.worker.hands = Hands::Empty;
             w.worker.pos = TUG_STAIR + vec2(12.0, 4.0);
@@ -198,6 +250,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Reefer,
         start: "reefer",
+        failed: never,
         setup: keep,
         steps: &[Step::new("reefer_plug", "Z by the reefer to plug it in", |w| passed(w, Job::Reefer))
             .marker(|_| over(slot(0, 4)))],
@@ -205,6 +258,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Customs,
         start: "customs",
+        failed: never,
         setup: keep,
         steps: &[Step::new("customs_hold", "Hold Z by the flagged box", |w| passed(w, Job::Customs))
             .marker(|_| over(slot(1, 6)))],
@@ -212,6 +266,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Stacker,
         start: "gate",
+        failed: never,
         setup: keep,
         steps: &[
             Step::new("stacker_on", "Z by the stacker to climb on", |w| holds(w, Hands::Stacker))
@@ -226,6 +281,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Bunker,
         start: "bunker",
+        failed: bunker_failed,
         setup: keep,
         steps: &[
             Step::new("bunker_board", "Z at the barge's stair", |w| holds(w, Hands::Barge))
@@ -237,6 +293,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Fitter,
         start: "broken_crane",
+        failed: never,
         setup: keep,
         steps: &[Step::new("fitter_fix", "Z when the needle is in the green", |w| passed(w, Job::Fitter))
             .marker(|w| over(w.terminal.crane.ladder()))],
@@ -244,6 +301,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Clerk,
         start: "gate_checks",
+        failed: never,
         setup: keep,
         steps: &[Step::new("clerk_judge", "Z waves in, X turns away a forgery", |w| passed(w, Job::Clerk))
             .marker(|_| over(crate::checks::BOOTH))],
@@ -251,6 +309,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Fire,
         start: "yard_fire",
+        failed: never,
         setup: keep,
         steps: &[
             Step::new("fire_take", "Z at the red cabinet", |w| holds(w, Hands::Extinguisher))
@@ -265,6 +324,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Ferry,
         start: "ferry",
+        failed: never,
         setup: keep,
         steps: &[
             Step::new("ferry_take", "Z by the car at the ramp's foot", |w| matches!(w.worker.hands, Hands::Car { .. }))
@@ -276,6 +336,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Fish,
         start: "market",
+        failed: never,
         setup: keep,
         steps: &[
             Step::new("fish_take", "Z at the boat's hatch for a crate", |w| matches!(w.worker.hands, Hands::Crate { .. }))
@@ -287,6 +348,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Launch,
         start: "moorings",
+        failed: never,
         setup: |w| {
             w.worker.hands = Hands::Empty;
             w.worker.pos = crate::layout::launch::STAIR + vec2(12.0, 6.0);
@@ -303,6 +365,7 @@ pub const COURSES: [Course; 20] = [
     Course {
         job: Job::Shunter,
         start: "shunt",
+        failed: never,
         setup: keep,
         steps: &[Step::new("shunt_sort", "Set the points, Z lets a wagon go", |w| passed(w, Job::Shunter))
             .marker(|_| over(vec2(crate::layout::shunt::POINTS_X, crate::layout::shunt::LEAD_Y)))],

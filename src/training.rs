@@ -79,7 +79,14 @@ pub enum Stage {
     Practice { job: Job, world: Box<World>, step: usize, age: u32 },
     /// Just passed, `since` steps ago.
     Passed { job: Job, first: bool, since: u32 },
+    /// The practice can no longer be passed, `why`, `since` steps ago: held
+    /// still under a card that offers it again.
+    Failed { job: Job, world: Box<World>, why: String, since: u32 },
 }
+
+/// Steps on one step of a practice before the step line says how to start
+/// it over.
+pub const STUCK: u32 = 40 * 60;
 
 /// The jobs the port has that you have not yet learned.
 pub fn waiting(world: &World) -> Vec<Job> {
@@ -117,6 +124,14 @@ pub fn practice(world: &World) -> Option<&World> {
     }
 }
 
+/// A practice that went wrong, held still under its card.
+pub fn failed(world: &World) -> Option<&World> {
+    match &world.training.open.as_ref()?.stage {
+        Stage::Failed { world, .. } => Some(world),
+        _ => None,
+    }
+}
+
 /// A practice of `job`'s course: its start, set up.
 pub fn practice_of(job: Job, tuning: &Tuning) -> World {
     let course = courses::course(job);
@@ -128,7 +143,9 @@ pub fn practice_of(job: Job, tuning: &Tuning) -> World {
 
 /// A step with the shed open: the port's day waits. On the list, up and
 /// down pick a course, Z opens its card and X leaves; on a card Z starts
-/// the practice and X goes back; in the practice Enter stops it.
+/// the practice and X goes back; in the practice Enter stops it. A practice
+/// that can no longer be passed stops by itself: Z starts it again, X or
+/// Enter goes back to the card.
 pub fn step(world: &mut World, input: &Input, newly: Input, events: &mut Vec<Event>) {
     let Some(mut shed) = world.training.open.take() else { return };
     let jobs = world.port.jobs();
@@ -185,9 +202,23 @@ pub fn step(world: &mut World, input: &Input, newly: Input, events: &mut Vec<Eve
                     let first = !world.training.knows(job);
                     pass(world, job, first, events);
                     Stage::Passed { job, first, since: 0 }
+                } else if let Some(why) = courses::failed(&p, job) {
+                    events.push(Event::CourseFailed { job });
+                    Stage::Failed { job, world: p, why: why.to_string(), since: 0 }
                 } else {
                     Stage::Practice { job, world: p, step, age }
                 }
+            }
+        }
+        Stage::Failed { job, world: p, why, since } => {
+            if since >= seconds(0.5) && newly.a {
+                events.push(Event::CourseStarted { job });
+                Stage::Practice { job, world: Box::new(practice_of(job, &world.tuning)), step: 0, age: 0 }
+            } else if since >= seconds(0.5) && (newly.b || newly.start) {
+                events.push(Event::CardOpened);
+                Stage::Brief { job }
+            } else {
+                Stage::Failed { job, world: p, why, since: since + 1 }
             }
         }
         Stage::Passed { job, first, since } => {
@@ -357,6 +388,7 @@ pub fn hint(world: &World) -> Option<String> {
             Stage::Brief { .. } => "Z: start the practice. X: back.",
             Stage::Practice { .. } => return None,
             Stage::Passed { .. } => "Z: back to work. X: more courses.",
+            Stage::Failed { .. } => "Z: try again. X: back to the card.",
         }
         .to_string(),
     )

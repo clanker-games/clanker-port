@@ -26,6 +26,7 @@ pub mod pal {
     pub const YARD_DARK: Color = Color::hex(0x4f565e);
     pub const YARD: Color = Color::hex(0x6b737c);
     pub const YARD_LIT: Color = Color::hex(0x8b939b);
+    pub const HULL: Color = Color::hex(0xd8dee9);
     pub const HULL_LIT: Color = Color::hex(0xf4f6fa);
     pub const RED: Color = Color::hex(0xc94a3a);
     pub const RED_DARK: Color = Color::hex(0x8a2a2a);
@@ -158,7 +159,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
         crate::ferry_scene::cars(world, d);
     }
     if quay {
-        quay_scene::forklift(world, d);
+        quay_scene::forklifts(world, d);
     }
     if berth {
         terminal_scene::tractor(world, d);
@@ -244,42 +245,78 @@ fn weather(world: &World, d: &mut DrawList) {
             streaks(world, view, d);
             storm(world, view, d);
         }
-        Weather::Fog => {
-            // A pale veil over every row, but for a circle round you, and
-            // half as thick in a ring at its edge so it fades in.
-            let here = world.focus();
-            let r = world.tuning.weather.fog_clear;
-            let rim = 10.0;
-            let thick = pal::FOAM.with_alpha(150);
-            let thin = pal::FOAM.with_alpha(70);
-            let (left, right) = (view.x, view.right());
-            let span = |d: &mut DrawList, a: f32, b: f32, y: f32, color: Color, id: u32| {
-                let (a, b) = (a.max(left), b.min(right));
-                if b > a {
-                    d.rect(Rect::new(a, y, b - a, 1.0), color).tag("fog", id);
-                }
-            };
-            for i in 0..view.h as u32 {
-                let y = view.y + i as f32;
-                let dy = (y + 0.5 - here.y).abs();
-                let half = |radius: f32| if dy < radius { (radius * radius - dy * dy).sqrt().round() } else { 0.0 };
-                let (outer, inner) = (half(r + rim), half(r));
-                if outer == 0.0 {
-                    span(d, left, right, y, thick, 0);
-                    continue;
-                }
-                let (x0, x1) = (here.x.round() - outer, here.x.round() + outer);
-                span(d, left, x0, y, thick, 0);
-                span(d, x1, right, y, thick, 0);
-                if inner == 0.0 {
-                    span(d, x0, x1, y, thin, 1);
-                } else {
-                    span(d, x0, here.x.round() - inner, y, thin, 1);
-                    span(d, here.x.round() + inner, x1, y, thin, 1);
-                }
+        Weather::Fog => fog(world, view, d),
+    }
+}
+
+/// Steps of the fog's edge round you, out from the clear ground: each a ring
+/// `FOG_RING` pixels wide, thicker than the one inside it.
+const FOG_STEPS: [f32; 4] = [0.2, 0.45, 0.7, 1.0];
+const FOG_RING: f32 = 6.0;
+
+/// Fog: a grey-white veil over the view and banks of it drifting slowly east
+/// through the veil, thinning in steps to the ground round you, whose edge
+/// stirs as the fog moves.
+fn fog(world: &World, view: Rect, d: &mut DrawList) {
+    let here = world.focus();
+    let t = world.frame as f32 / 60.0;
+    let clear = world.tuning.weather.fog_clear - FOG_RING;
+    let (left, right) = (view.x, view.right());
+    // Each row cut into spans by how thick the fog is: 0 the clear ground,
+    // `FOG_STEPS.len()` all of it.
+    let mut spans: Vec<(f32, f32, f32, usize)> = Vec::new();
+    for i in 0..view.h as u32 {
+        let y = view.y + i as f32;
+        let dy = (y + 0.5 - here.y).abs();
+        // The edge wanders a pixel or three, row by row and as time goes.
+        let wobble = 2.0 * engine::trig::sin(y * 0.21 + t * 0.9) + 1.2 * engine::trig::sin(y * 0.07 - t * 0.5);
+        let half = |radius: f32| if dy < radius { (radius * radius - dy * dy).sqrt().round() } else { -1.0 };
+        let cx = here.x.round();
+        // From the outside in: the widest ring first.
+        let mut outer = (left, right);
+        let mut level = FOG_STEPS.len();
+        for ring in (0..FOG_STEPS.len()).rev() {
+            let h = half(clear + wobble + FOG_RING * ring as f32);
+            if h < 0.0 {
+                continue;
+            }
+            let (a, b) = ((cx - h).max(outer.0), (cx + h).min(outer.1));
+            if outer.0 < a {
+                spans.push((y, outer.0, a, level));
+            }
+            if b < outer.1 {
+                spans.push((y, b, outer.1, level));
+            }
+            outer = (a.max(left), b.min(right));
+            level = ring;
+            if outer.0 >= outer.1 {
+                break;
             }
         }
+        if level > 0 && outer.0 < outer.1 {
+            spans.push((y, outer.0, outer.1, level));
+        }
     }
+    let veil = |level: usize| pal::HULL.with_alpha((96.0 * FOG_STEPS[level - 1]) as u8);
+    for &(y, a, b, level) in &spans {
+        d.rect(Rect::new(a, y, b - a, 1.0), veil(level)).tag("fog", level as u32);
+    }
+    // Banks: two noise fields of the same spans, drawn with the camera set
+    // back by how far each has drifted, so their pattern moves east.
+    let banks = [(72, 31, 5.0, 3), (36, 57, 9.0, 2)];
+    for (k, &(cell, seed, speed, octaves)) in banks.iter().enumerate() {
+        let drift = vec2(t * speed, engine::trig::sin(t * 0.13 + k as f32) * 4.0);
+        d.camera(vec2(view.x, view.y) - drift);
+        for &(y, a, b, level) in &spans {
+            let s = FOG_STEPS[level - 1];
+            let tint = |alpha: f32| pal::HULL_LIT.with_alpha((alpha * s) as u8);
+            let colors = [0.0, 0.0, 0.0, 14.0, 28.0, 42.0, 56.0, 70.0, 84.0, 98.0].map(tint);
+            d.noise(Rect::new(a - drift.x, y - drift.y, b - a, 1.0), &colors, cell, seed)
+                .octaves(octaves)
+                .tag("fog_bank", k as u32);
+        }
+    }
+    d.camera(vec2(view.x, view.y));
 }
 
 /// The chandler's shed in the yard and its three bins: ice, rope, provisions.
@@ -686,7 +723,7 @@ fn hose(world: &World, d: &mut DrawList) {
 
 fn worker(world: &World, d: &mut DrawList) {
     for (k, hire) in world.hires.iter().enumerate() {
-        let (_, spot) = crate::idle::wait_at(&hire.hand, k, world.frame);
+        let (_, spot) = crate::idle::wait_at(&hire.hand, k, world.frame, world.walk());
         figure(&hire.worker, "hire", "hire", k as u32, spot, d);
     }
     figure(&world.worker, "worker", "worker", 0, None, d);
