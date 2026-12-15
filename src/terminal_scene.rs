@@ -85,9 +85,13 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
     d.sprite(sprite, f.pos + vec2(2.0, 3.0)).flip_x(big).rotate(f.heading).blend(Blend::Darker);
     d.sprite(sprite, f.pos).flip_x(big).rotate(f.heading).tag("feeder", f.id);
     // The hull is drawn at its nearest turned copy, so what stands on it
-    // goes by that copy's angle and stays on the deck.
+    // goes by that copy's angle and stays on the deck. It is placed from the
+    // pixel the hull's middle lands on, each offset whole pixels: placed
+    // from the ship's own position, an offset at an angle rounds one way or
+    // the other as the ship glides, and the deck would shiver on its hull.
     let (sin, cos) = trig::sin_cos(shown(f.heading));
-    let at = |local: Vec2| f.pos + vec2(cos, sin) * local.x + vec2(-sin, cos) * local.y;
+    let middle = snap(f.pos);
+    let at = |local: Vec2| middle + snap(vec2(cos, sin) * local.x + vec2(-sin, cos) * local.y);
     // The bridge aft, raised: drawn up the screen from the deck.
     let aft = at(vec2(-(h.x - 12.0) * sign, -h.y + 2.0));
     d.sprite("bridge", aft).frame(look).tag("bridge", f.id);
@@ -108,6 +112,11 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
         d.line(stern + vec2(-2.0 * sign, -4.0 - wiggle), stern + vec2(back, -6.0), pal::FOAM);
         d.line(stern + vec2(-2.0 * sign, 4.0 + wiggle), stern + vec2(back, 6.0), pal::FOAM);
     }
+}
+
+/// The whole pixel a point is drawn on, as the engine snaps it.
+fn snap(p: Vec2) -> Vec2 {
+    vec2((p.x + 0.5).floor(), (p.y + 0.5).floor())
 }
 
 /// Turned copies of each ship's sprite (its `rotsprite` line in the art).

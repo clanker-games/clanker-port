@@ -25,6 +25,7 @@ v0.3, dated today, and commits nothing. -->
 
 ## Fixes
 
+- A big ship piloted or pushed at an angle no longer shivers: its boxes and bridge stay put on the deck as it moves.
 - The car ferry raises its ramp before it pulls away, instead of leaving it stretched back to the pier like a long bridge.
 - The web version no longer opens to a black screen in browsers that list WebGPU but can't use it, such as some phone browsers: it draws with WebGL2 there instead.
 
