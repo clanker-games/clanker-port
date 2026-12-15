@@ -310,6 +310,45 @@ def slab(seed, kind):
     return c
 
 
+def turf(seed):
+    """The headland's grass, 32 by 16 and seamless: dark turf, soft patches of
+    moss and of shade dithered into it, and blades lit at the tip."""
+    c = Canvas(32, 16, "l")
+
+    def patch(n, key, most):
+        for p in range(n):
+            cx, cy = mix(seed, p, n, 41) * 32, mix(seed, p, n, 42) * 16
+            rx, ry = 5 + mix(seed, p, n, 43) * 7, 2.5 + mix(seed, p, n, 44) * 3
+            for y in range(16):
+                for x in range(32):
+                    # Measured round the tile, so a patch at one edge carries on at the other.
+                    dx = min(abs(x - cx), 32 - abs(x - cx)) / rx
+                    dy = min(abs(y - cy), 16 - abs(y - cy)) / ry
+                    d = dx * dx + dy * dy + (mix(seed, x, y, p, 45) - 0.5) * 0.4
+                    if d < 1 and dither(x, y, most * (1 - d) + 0.06):
+                        c.g[y][x] = key
+
+    patch(3, "M", 0.34)
+    patch(2, "L", 0.24)
+    for b in range(9):
+        x, y = int(mix(seed, b, 46) * 32), int(mix(seed, b, 47) * 16)
+        c.px(x, (y + 1) % 16, "M")
+        c.px(x, y, "n" if mix(seed, b, 48) < 0.25 else "L")
+    return c
+
+
+def gorse(seed):
+    """A gorse bush from above, lit from the top left, in yellow flower."""
+    rx, ry = 5 + mix(seed, 51) * 2, 3.5 + mix(seed, 52) * 1.5
+    c = Canvas(16, 11)
+    ball(c, 8, 5.5, rx, ry, ("M", "M", "l", "l", "l", "L"))
+    for f in range(10 + int(mix(seed, 53) * 5)):
+        x, y = 1 + mix(seed, f, 54) * (c.w - 2), 1 + mix(seed, f, 55) * (c.h - 2)
+        if c.get(int(x), int(y)) in ("l", "L"):
+            c.px(x, y, "j" if mix(seed, f, 56) < 0.7 else "J")
+    return c
+
+
 def speckle(c, seed, y0, y1, keys, share):
     """Clusters of two or three pixels of other shades, never lone specks."""
     for y in range(y0, y1):
@@ -1408,6 +1447,8 @@ def build():
     add("apron", [apron(s) for s in (1, 2, 3)], comment="A concrete quay's edge, 40 wide, with its steel coping.")
     add("slab", [slab(1, "plain"), slab(2, "plain"), slab(3, "crack"), slab(4, "stain"), slab(5, "drain"), slab(6, "tyres")],
         comment="The yard's paving, 32 by 16: plain, plain, cracked, stained, a drain, tyre marks.")
+    add("turf", [turf(s) for s in (1, 2, 3, 4)], comment="The headland's grass, 32 by 16, seamless.")
+    add("gorse", [gorse(s) for s in (1, 2, 3)], origin=(8, 6), outline="k", comment="Gorse bushes on the headland.")
     add("ripple", ripples(), origin=(4, 1), comment="A ripple, rising and fading.")
     add("boat", boat(), origin=(28, 9), outline="k", rotsprite=64, comment="The fishing boat from above, bow to the left. The yellow mark is its fuel point.")
     add("bollard", bollard(), origin=(3, 3), outline="k", comment="A mooring bollard, from above.")

@@ -26,7 +26,9 @@ fn channel(world: &World, x0: f32, x1: f32, d: &mut DrawList) {
     // a concrete wall along its top, and grass behind with the lighthouse.
     d.rect(Rect::new(x0, SOUTH_BANK + 6.0, w, QUAY_EDGE - SOUTH_BANK - 6.0), pal::SHALLOW).blend(Blend::Lighter);
     let land = Rect::new(x0, QUAY_EDGE, w, world.bottom().max(crate::layout::gate::RAIL_BOTTOM) - QUAY_EDGE);
-    d.rect(land, pal::GREEN).tag("headland", 0);
+    let light = vec2(x1 - 30.0, QUAY_EDGE + 52.0);
+    d.rect(land, pal::GREEN_DARK).tag("headland", 0);
+    turf(land, QUAY_EDGE + 17.0, light, d);
     d.rect(Rect::new(x0, QUAY_EDGE, w, 8.0), pal::YARD_DARK);
     let wall = Rect::new(x0, QUAY_EDGE + 8.0, w, 9.0);
     d.rect(Rect::new(wall.x, wall.y + 2.0, wall.w, wall.h), pal::INK).blend(Blend::Darker);
@@ -37,13 +39,6 @@ fn channel(world: &World, x0: f32, x1: f32, d: &mut DrawList) {
     while x < x1 {
         d.line(vec2(x, wall.y + 1.0), vec2(x, wall.bottom() - 2.0), pal::YARD_DARK).tag("headland", 0);
         x += 24.0;
-    }
-    // Tufts in the grass: dark below, lit on top, as the light falls.
-    for i in 0..70u32 {
-        let k = scene::hash(i, 41);
-        let at = vec2(x0 + (k % w as u32) as f32, wall.bottom() + 5.0 + ((k >> 10) % 58) as f32);
-        d.line(at, at + vec2(3.0, 0.0), pal::GREEN_DARK);
-        d.line(at + vec2(1.0, -1.0), at + vec2(1.0, -1.0), pal::GREEN_LIT);
     }
     // The rocks along the water, in a staggered row.
     let mut k = 0u32;
@@ -70,7 +65,10 @@ fn channel(world: &World, x0: f32, x1: f32, d: &mut DrawList) {
             d.line(vec2(x, QUAY_EDGE - 1.0), vec2(x + 4.0, QUAY_EDGE - 1.0), pal::FOAM);
         }
     }
-    let light = vec2(x1 - 30.0, QUAY_EDGE + 52.0);
+    // The paved round the lighthouse stands on, where the footpath ends.
+    for (dx, dy, w, h, color) in [(-7.0, -3.0, 20.0, 6.0, pal::YARD_DARK), (-9.0, -2.0, 24.0, 4.0, pal::YARD_DARK), (-6.0, -3.0, 18.0, 5.0, pal::YARD), (-8.0, -2.0, 22.0, 3.0, pal::YARD)] {
+        d.rect(Rect::new(light.x + dx, light.y + dy, w, h), color).tag("headland", 0);
+    }
     d.rect(Rect::new(light.x - 4.0, light.y - 2.0, 14.0, 4.0), pal::INK).blend(Blend::Darker);
     d.sprite("lighthouse", light).tag("lighthouse", 0);
     if (world.frame / 30).is_multiple_of(3) {
@@ -87,6 +85,53 @@ fn channel(world: &World, x0: f32, x1: f32, d: &mut DrawList) {
         }
         k += 1;
         x += 64.0;
+    }
+}
+
+/// The headland below the wall from `top`: turf tiles, gorse in flower, and a
+/// sandy footpath wandering along it out to the lighthouse at `light`.
+fn turf(land: Rect, top: f32, light: Vec2, d: &mut DrawList) {
+    let (x0, w, bottom) = (land.x, land.w, land.bottom());
+    let mut y = top;
+    while y < bottom {
+        let mut x = x0;
+        while x < x0 + w {
+            d.sprite("turf", vec2(x, y)).frame(scene::hash(x as u32 / 32, y as u32) % 4).tag("headland", 0);
+            x += 32.0;
+        }
+        y += 16.0;
+    }
+    // The wall's shade on the grass.
+    d.rect(Rect::new(x0, top, w, 2.0), pal::INK).blend(Blend::Darker);
+    // The footpath, its lower edge worn darker, with a few pebbles in it.
+    let path_y = |x: f32| {
+        let phase = ((x - x0) as u32 / 4) % 24;
+        light.y - 4.0 + (if phase < 12 { phase } else { 24 - phase } as f32 / 4.0).round()
+    };
+    let mut x = x0;
+    while x < light.x - 6.0 {
+        let y = path_y(x);
+        d.rect(Rect::new(x, y + 1.0, 4.0, 3.0), pal::PLANK).tag("footpath", 0);
+        d.rect(Rect::new(x, y, 4.0, 3.0), pal::PLANK_LIT).tag("footpath", 0);
+        x += 4.0;
+    }
+    for i in 0..(w / 10.0) as u32 {
+        let k = scene::hash(i, 47);
+        let px = x0 + (k % w as u32) as f32;
+        if px < light.x - 8.0 {
+            let at = vec2(px, path_y(px) + 1.0 + ((k >> 12) % 2) as f32);
+            d.line(at, at, if (k >> 14).is_multiple_of(2) { pal::ROPE } else { pal::PLANK });
+        }
+    }
+    // Gorse, clear of the path and the lighthouse.
+    for i in 0..(w / 30.0) as u32 {
+        let k = scene::hash(i, 59);
+        let at = vec2(x0 + (k % w as u32) as f32, top + 9.0 + ((k >> 10) % 54) as f32);
+        if (at.y - light.y).abs() < 10.0 || (at.x - light.x).abs() < 18.0 && at.y < light.y + 8.0 {
+            continue;
+        }
+        d.sprite("gorse", at + vec2(1.0, 2.0)).frame((k >> 20) % 3).blend(Blend::Darker);
+        d.sprite("gorse", at).frame((k >> 20) % 3).tag("gorse", i);
     }
 }
 

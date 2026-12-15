@@ -464,6 +464,116 @@ hgggggggggggggggggghgggggggggggG
 hghhgggggggggggggggggggggggggggG
 GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG
 
+# The headland's grass, 32 by 16, seamless.
+sprite turf
+llllLlllLlLlLlllLlllllllllllMllL
+lllllllllMlllllllllllllllllllllM
+llLlMlLlLlLlLlLlMlLlllLlllllllll
+lllllllllllMlllMllllllMlllllllll
+llllLlLlLlLlLlLlLlLlLlLlLlllllll
+lllllllllMlMlLlllLllllllllllllll
+llMlMlLlMlLlMlLlLlLlllLlllllllll
+llllllllllnlllllllllllllllLlllll
+llllllMlMlMlMlMlMlLlMlMlMlMlllll
+llllllllllllllllllMllMllllllllll
+llllllllllMlllllllMlMlMlMlMlllnl
+lllllllllllllllllllMllllllllllMl
+llllllllllllllllllMlMlMlMlllllll
+lllllllllllllLllllllllllllllllll
+lllllllllllllMlllllLllMlllllllll
+lllllllllllllllllllMllllllllnlll
+
+llllMlMlMlMlMlllllllllllMlllllll
+nllllMlllMlllLllllllllllllllllll
+MlMlMlMlMlMlMMMlllllllllllllllll
+lllMlllMllllllllllllllllllllllll
+MlMlMlMlMlMlMlllllllllllllllMlMl
+lllllMlllMlllllllllllllllllllMll
+MlMlMlMlMlMlllllllllllllllMlMlMl
+llllllLllllllllllllllllllllllllM
+LlLlLlMlLLLlLlLlLllllllLLlLlLlLl
+lMlllllllMlllllllllllllMlLlllLll
+LlLlllLlllLlLlLllllLllLlLMLlLlLl
+lllllllllllllllllllMllllllllllll
+LlLlLlLlLLMlLlMlllllLlLlLlLlLlLl
+lllllMlllMlllMllllllllllllllllll
+llLlMlLlMlMlMlMlllllllllllllllLl
+llllllllllllllllllllllllLlllllll
+
+MlllllllllLlMlllMlMlMlLlLlMlMlMl
+llllllllllMllllllMlMlMMMlMlllMll
+LlLlllllllllLlMlMlMlMlLlLlLlMlLl
+llllllllnLllMllllllMlllMlllllllM
+LlLlLlllMMllllllMlMlMlLlLlLlLlLl
+lMlllllllllllllllllllllllllllMll
+MlMlllllllllllllllllllLlllLlMlMl
+llllllllllllllllllllllllllllllll
+MlllllllllllllllllllllLlllllMlMl
+lllllllLllllllllllllllMlllllllll
+lllllllMlllllLMlllllllllllllllll
+lllllllllllllMlllLllllllllllllll
+llllllllMlMlMlMlMMMlMlllllllllll
+lllllllllllllMlllMllllllllllllll
+llllllllllMlMlMlMlMlllMlllMlllll
+llllllllllllllllllllllllllllllll
+
+llllLLllLlllLlMlMlMlMlMlLlnllMll
+lllllMlllLllllllnMllllllllMlllll
+llLlLlLlLlLlLlLlMlMlMlLlllLlllMl
+llllllllllllllllllllllllllllllll
+MlLlLlLlLlLlLlllMlllLlLlLlLlLlMl
+lllllllllllllllllllllllLlLlMlMll
+MlMlllllllllllllllllLlLMLlLlMlMl
+lllllllllllllllllllllllMllllllll
+llllllllllllLlllllMlLlLlLlMlMlll
+llllllllllllMllllllllMlllMllllll
+llllllllllllllllllMlMlMlMlMlMlMl
+lllllllllllllllllllllllMllllllll
+llllllllllllMlMlMlMlMlMlMlMllllL
+lllllllLlllllllllMllllllllLllllM
+lllllllMllllllMlMlMlMlMlllMlllll
+lllllllllllllllMlllMlllllllllLll
+
+# Gorse bushes on the headland.
+sprite gorse
+origin 8 6
+outline k
+................
+......LLll......
+...jLLLLLllll...
+..jLLLJLjllllM..
+.lLLLLLllllllMM.
+.lllllllllJlMMM.
+.lllllJlllMMMMM.
+..lllllljMMMMM..
+...MMMMMMMMMM...
+......MMMM......
+................
+
+................
+......LLll......
+....LLLJLlll....
+...LLLLLllllM...
+...LLLLlllllM...
+...llllllllMM...
+...llllljlMMM...
+...lllllJMMMM...
+....MMMMMMMM....
+......MMMM......
+................
+
+................
+......LLll......
+...LLLLLLllll...
+..LLjLLJllJllM..
+.lLLLLLlllllljM.
+.llllljjllllJMM.
+.lllllllllMMMMM.
+..llJlllMMMMMM..
+...MMMMjMMMMM...
+......MMMM......
+................
+
 # A ripple, rising and fading.
 sprite ripple
 origin 4 1

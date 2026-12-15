@@ -459,3 +459,32 @@ fn the_board_and_the_scene_show_the_panamax_and_the_tug() {
         }
     }
 }
+
+#[test]
+fn the_headland_is_turf_and_gorse_with_a_path_to_the_lighthouse() {
+    let world = at("channel");
+    let mut list = DrawList::new();
+    world.draw(&mut list);
+    let sprites = |tag: &str, want: &str| {
+        list.tagged(tag).filter(|c| matches!(c.op, Op::Sprite { name, .. } if name == want)).count()
+    };
+    assert!(sprites("headland", "turf") > 40, "the grass is laid in turf tiles");
+    assert!(sprites("gorse", "gorse") > 3, "gorse grows on it");
+    // No flat bright green under it any more.
+    let bright = list.tagged("headland").filter(|c| matches!(c.op, Op::Rect { color, .. } if color == port::scene::pal::GREEN)).count();
+    assert_eq!(bright, 0);
+    // The footpath runs to the lighthouse and stops at it.
+    let lighthouse = list.tagged("lighthouse").find_map(|c| match c.op {
+        Op::Sprite { pos, .. } => Some(pos),
+        _ => None,
+    });
+    let path_end = list
+        .tagged("footpath")
+        .filter_map(|c| match c.op {
+            Op::Rect { rect, .. } => Some(rect.right()),
+            _ => None,
+        })
+        .fold(f32::MIN, f32::max);
+    let light = lighthouse.expect("the lighthouse");
+    assert!((light.x - 12.0..=light.x).contains(&path_end), "path ends at {path_end}, light at {}", light.x);
+}

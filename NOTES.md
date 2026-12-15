@@ -22,6 +22,7 @@ v0.3, dated today, and commits nothing. -->
 ## Interface
 
 - The forklift's speed gauge sits a little higher, clear of its beacon.
+- The headland by the deep-water channel is softer to look at: darker, mottled turf in place of the flat bright green, gorse in yellow flower, and a sandy footpath out to the lighthouse on its paved base.
 
 ## Fixes
 
