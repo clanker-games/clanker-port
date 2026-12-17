@@ -346,6 +346,12 @@ crew_after = 90.0      # seconds a rake lies untouched before the railway's crew
 crew_takes = 25.0      # and how long they take to bring the cut to the siding
 mark_reach = 6.0       # how near the mark the cut's first wagon must stop
 mount_reach = 12.0
+burn = 0.00012         # the fire burnt down each pixel the engine runs, times its load
+drink = 0.0002         # and the water used
+low = 0.25             # below this much fire or water the engine weakens
+weak = 0.35            # its pull and top speed with the fire out or the tank dry
+coal_rate = 0.3        # coal taken on each second at the coal stage, of a full bunker
+water_rate = 0.4       # water taken on each second at the water crane, of a full tank
 
 [warehouse]
 capacity = 12          # pallets it holds

@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 78] = [
+pub const NAMES: [&str; 79] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -103,6 +103,7 @@ pub const NAMES: [&str; 78] = [
     "moorings_crew",
     "shunt",
     "shunt_crew",
+    "coal",
     "training",
     "course",
 ];
@@ -966,6 +967,17 @@ pub fn build(world: &mut World, name: &str) {
             world.worker.hands = Hands::Shunter;
             world.worker.pos = world.yard.engine.pos();
         }
+        // The yard engine low on coal and water (after M42): the rake on
+        // the lead as in `shunt`, and you on the engine at the water crane,
+        // its fire and tank nearly gone.
+        "coal" => {
+            build(world, "shunt");
+            world.yard.engine.x = crate::layout::shunt::WATER_X;
+            world.yard.engine.road = crate::shunt::Road::Lead;
+            world.yard.fire = 0.15;
+            world.yard.water = 0.1;
+            world.worker.pos = world.yard.engine.pos();
+        }
         // A whole day with both berths, the gate, the railhead and the yard,
         // a hand at every job.
         "shunt_crew" => {
@@ -1084,6 +1096,7 @@ pub fn build(world: &mut World, name: &str) {
             | "moorings_crew"
             | "shunt"
             | "shunt_crew"
+            | "coal"
             | "training"
             | "course"
     );

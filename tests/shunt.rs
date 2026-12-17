@@ -381,6 +381,7 @@ fn a_day_with_the_yard_and_a_hand_at_every_job_sorts_both_berths_rakes_and_saves
     assert!(sorted >= 20, "both rakes sorted: {sorted}");
     assert!(rough <= 2, "{rough}");
     assert_eq!(crew, 0, "the shunter got to every rake");
+    assert_eq!(count(&events, |e| matches!(e, Event::SteamLow { .. })), 0, "the shunter kept it topped up");
     assert!(world.day.stats.railed >= 3, "{}", world.day.stats.railed);
     assert_eq!(world.day.stats.sorted as usize, sorted);
     let save = world.save().unwrap();

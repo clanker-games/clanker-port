@@ -411,6 +411,64 @@ hz = [400, 1800]
 count = 20
 level = 0.3
 
+# Coal rattling down the coal stage's chute into the engine's bunker.
+[coal]
+energy = -36.0
+vary = 0.5
+
+[[coal.layer]]
+kind = "grains"
+over = 0.4
+hz = [300, 1600]
+count = 18
+each = [0.4, 1.0]
+level = 0.7
+
+[[coal.layer]]
+kind = "noise"
+filter = "low"
+hz = 600
+rise = 0.03
+decay = 0.25
+level = 0.35
+
+# Water rushing from the water crane's bag into the engine's tank.
+[water]
+energy = -38.0
+vary = 0.3
+
+[[water.layer]]
+kind = "noise"
+filter = "band"
+hz = 500
+q = 0.9
+rise = 0.08
+hold = 0.25
+decay = 0.2
+level = 0.7
+
+[[water.layer]]
+kind = "grains"
+over = 0.5
+hz = [900, 2400]
+count = 10
+each = [0.2, 0.5]
+level = 0.3
+
+# The engine's steam failing as its fire or water runs low: a falling sigh.
+[hiss]
+energy = -34.0
+
+[[hiss.layer]]
+kind = "noise"
+filter = "high"
+hz = [4200, 2200]
+sweep = 0.6
+glide = "line"
+rise = 0.04
+decay = 0.35
+level = 0.7
+
 # The points thrown: a lever's clack and the blades sliding over.
 [points]
 energy = -33.0

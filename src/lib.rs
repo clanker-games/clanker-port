@@ -536,6 +536,17 @@ pub struct ShuntTuning {
     /// How near the mark a cut's first wagon must stop to be set.
     pub mark_reach: f32,
     pub mount_reach: f32,
+    /// The fire burnt down and the water used for each pixel the engine
+    /// runs, times its load as for its pull.
+    pub burn: f32,
+    pub drink: f32,
+    /// Below `low` of either the engine weakens, down to `weak` of its pull
+    /// and top speed with none.
+    pub low: f32,
+    pub weak: f32,
+    /// A full bunker's and a full tank's share taken on each second.
+    pub coal_rate: f32,
+    pub water_rate: f32,
 }
 
 /// The car ferry (M36).
@@ -1114,6 +1125,11 @@ pub enum Event {
     WagonSorted { wagon: u32, right: bool, pay: i64, at: Place },
     /// The yard engine's beat as it works.
     Chuff { at: Place },
+    /// The yard engine taking on coal or water, every half second it is
+    /// held there and once more as it fills.
+    TakingOn { supply: shunt::Supply, full: bool, at: Place },
+    /// Its fire or its water run low: it weakens.
+    SteamLow { supply: shunt::Supply, at: Place },
     /// The forklift set a pallet inside the warehouse's door.
     PalletStored { pallet: u32, at: Place },
     /// The warehouse is full: the pallet stays on the forks.
@@ -1870,7 +1886,7 @@ impl World {
             return;
         }
         if worker.hands == Hands::Shunter {
-            shunt::drive(worker, &mut self.yard, east_open, input, newly, walk, events);
+            shunt::drive(worker, &mut self.yard, east_open, input, newly, walk, &self.tuning, events);
             return;
         }
         if worker.hands == Hands::Launch {

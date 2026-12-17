@@ -351,6 +351,12 @@ pub mod shunt {
     /// While a goods train is on the lead the engine keeps to its spur, west
     /// of this.
     pub const SPUR_EAST: f32 = 52.0;
+    /// Where the engine's middle stands to take on coal under the coal
+    /// stage's chute, west of home, and water from the water crane, east of
+    /// it; stopped within `FILL_REACH` of either.
+    pub const COAL_X: f32 = 28.0;
+    pub const WATER_X: f32 = 50.0;
+    pub const FILL_REACH: f32 = 5.0;
     /// Where the engine's step is, to climb on.
     pub const STEP: Vec2 = Vec2 { x: ENGINE_HOME, y: EAST_Y + 4.0 };
     /// The middle of the last wagon of a rake as the goods train leaves it.

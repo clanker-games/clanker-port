@@ -10,6 +10,11 @@
 //!
 //! Everything here is in world coordinates, along the yard's tracks: each
 //! wagon and the engine has an x, a speed and the track it is on.
+//!
+//! The engine burns coal and uses water as it works, more with wagons on.
+//! Low on either it weakens; it takes on coal under the coal stage's chute
+//! and water from the water crane, both by its spur, stopped there with Z
+//! held. Each morning it starts full.
 
 use crate::Place;
 use engine::prelude::*;
@@ -127,6 +132,34 @@ impl Wagon {
     }
 }
 
+/// Where the engine takes on what it burns: the coal stage or the water
+/// crane, by its spur.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Supply {
+    Coal,
+    Water,
+}
+
+impl Supply {
+    pub const ALL: [Supply; 2] = [Supply::Coal, Supply::Water];
+
+    /// Where the engine's middle stands to take it on.
+    pub fn x(self) -> f32 {
+        match self {
+            Supply::Coal => COAL_X,
+            Supply::Water => WATER_X,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Supply::Coal => "coal",
+            Supply::Water => "water",
+        }
+    }
+}
+
 /// The yard's engine: its middle's x, its speed east, its track.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Engine {
@@ -192,6 +225,7 @@ pub struct CrewCut {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Yard {
     pub engine: Engine,
     /// The track the points are set for.
@@ -210,6 +244,13 @@ pub struct Yard {
     pub lever: bool,
     /// Pixels run since the last chuff.
     pub chuff: f32,
+    /// The engine's fire and the water in its tanks, 0 to 1.
+    pub fire: f32,
+    pub water: f32,
+    /// What its driver is taking on, Z held at the stage or crane.
+    pub filling: Option<Supply>,
+    /// Seconds taken on since the last sound of it.
+    pub poured: f32,
 }
 
 impl Default for Yard {
@@ -226,11 +267,52 @@ impl Default for Yard {
             throttle: 0.0,
             lever: false,
             chuff: 0.0,
+            fire: 1.0,
+            water: 1.0,
+            filling: None,
+            poured: 0.0,
         }
     }
 }
 
 impl Yard {
+    /// How much of its pull and top speed the engine has: all of it until
+    /// its fire or its water runs low, then less, down to `weak` with none.
+    pub fn steam(&self, tuning: &Tuning) -> f32 {
+        let t = &tuning.shunt;
+        let of = |level: f32| if level >= t.low { 1.0 } else { t.weak + (1.0 - t.weak) * (level / t.low).max(0.0) };
+        of(self.fire).min(of(self.water))
+    }
+
+    /// Its pull and brake with what is on it, pixels a second a second.
+    pub fn pull_brake(&self, tuning: &Tuning) -> (f32, f32) {
+        let t = &tuning.shunt;
+        let weight = 1.0 + t.load * self.hooked().len() as f32;
+        (t.accel * self.steam(tuning) / weight, t.brake / weight)
+    }
+
+    /// Its top speed, with the steam it has.
+    pub fn top(&self, tuning: &Tuning) -> f32 {
+        tuning.shunt.top * self.steam(tuning)
+    }
+
+    /// How full the engine is of what `stage` gives.
+    pub fn level(&self, stage: Supply) -> f32 {
+        match stage {
+            Supply::Coal => self.fire,
+            Supply::Water => self.water,
+        }
+    }
+
+    /// The stage or crane the engine stands at, stopped on its spur.
+    pub fn at_supply(&self) -> Option<Supply> {
+        let e = &self.engine;
+        if e.road != Road::Lead || e.v.abs() > 0.5 {
+            return None;
+        }
+        Supply::ALL.into_iter().find(|s| (e.x - s.x()).abs() <= FILL_REACH)
+    }
+
     /// The wagons on the engine, west to east.
     pub fn hooked(&self) -> Vec<usize> {
         let mut on: Vec<usize> = (0..self.wagons.len()).filter(|&k| self.wagons[k].hooked).collect();
@@ -469,8 +551,19 @@ pub fn mount(worker: &mut Worker, yard: &Yard, taken: bool, newly_a: bool, tunin
 }
 
 /// On the engine: left and right drive it, up and down throw the points, Z
-/// lets the front wagon go, X climbs off once it has stopped.
-pub fn drive(driver: &mut Worker, yard: &mut Yard, east: bool, input: &Input, newly: Input, walk: Rect, events: &mut Vec<Event>) {
+/// lets the front wagon go, or held at the coal stage or the water crane
+/// takes it on, X climbs off once it has stopped.
+#[allow(clippy::too_many_arguments)]
+pub fn drive(
+    driver: &mut Worker,
+    yard: &mut Yard,
+    east: bool,
+    input: &Input,
+    newly: Input,
+    walk: Rect,
+    tuning: &Tuning,
+    events: &mut Vec<Event>,
+) {
     yard.throttle = input.axis_x();
     if input.axis_x() != 0.0 {
         driver.facing_left = input.axis_x() < 0.0;
@@ -487,7 +580,32 @@ pub fn drive(driver: &mut Worker, yard: &mut Yard, east: bool, input: &Input, ne
         }
     }
     yard.lever = pulled;
+    // Stopped at the coal stage or the water crane, Z held takes it on.
+    let at = yard.at_supply();
+    yard.filling = None;
+    if let Some(stage) = at
+        && input.a
+        && yard.level(stage) < 1.0
+    {
+        let rate = match stage {
+            Supply::Coal => tuning.shunt.coal_rate,
+            Supply::Water => tuning.shunt.water_rate,
+        };
+        let level = match stage {
+            Supply::Coal => &mut yard.fire,
+            Supply::Water => &mut yard.water,
+        };
+        *level = (*level + rate * DT).min(1.0);
+        yard.filling = Some(stage);
+        if yard.poured == 0.0 || yard.poured >= 0.5 || *level >= 1.0 {
+            yard.poured = 0.0;
+            events.push(Event::TakingOn { supply: stage, full: *level >= 1.0, at: Place::NONE });
+        }
+    }
+    // Each time Z is held anew its sound starts at once.
+    yard.poured = if yard.filling.is_some() { yard.poured + DT } else { 0.0 };
     if newly.a
+        && at.is_none()
         && let Some(k) = yard.front()
     {
         let w = &mut yard.wagons[k];
@@ -525,7 +643,11 @@ pub fn roll(
     let t = &tuning.shunt;
     let n = yard.wagons.iter().filter(|w| w.hooked).count() as f32;
     let weight = 1.0 + t.load * n;
-    let (pull, brake) = (t.accel / weight, t.brake / weight);
+    let (pull, brake) = yard.pull_brake(tuning);
+    let top = yard.top(tuning);
+    if !driven {
+        yard.filling = None;
+    }
     let e = &mut yard.engine;
     let th = if driven { yard.throttle } else { 0.0 };
     let toward_zero = |v: f32, by: f32| if v > 0.0 { (v - by).max(0.0) } else { (v + by).min(0.0) };
@@ -536,7 +658,13 @@ pub fn roll(
     } else {
         e.v = toward_zero(e.v, if driven { t.coast } else { brake } * DT);
     }
-    e.v = e.v.clamp(-t.top, t.top);
+    // Over its top speed, as when its steam fails, it slows as if braked.
+    if e.v.abs() > top {
+        e.v = toward_zero(e.v, brake * DT).clamp(-t.top, t.top);
+        if e.v.abs() < top {
+            e.v = top * e.v.signum();
+        }
+    }
     yard.throttle = 0.0;
     let points = yard.points;
     let cross = |road: Road, x: f32| {
@@ -566,7 +694,18 @@ pub fn roll(
         e.v = 0.0;
     }
     e.road = cross(e.road, e.x);
-    yard.chuff += (e.v * DT).abs();
+    // It burns coal and uses water as it runs, more for what it pulls.
+    let run = (e.v * DT).abs() * weight;
+    let low = |level: f32| level < t.low;
+    let (fire, water) = (yard.fire, yard.water);
+    yard.fire = (yard.fire - t.burn * run).max(0.0);
+    yard.water = (yard.water - t.drink * run).max(0.0);
+    for (stage, was, now) in [(Supply::Coal, fire, yard.fire), (Supply::Water, water, yard.water)] {
+        if low(now) && !low(was) {
+            events.push(Event::SteamLow { supply: stage, at: Place::NONE });
+        }
+    }
+    yard.chuff += (yard.engine.v * DT).abs();
     if yard.chuff >= 24.0 {
         yard.chuff -= 24.0;
         events.push(Event::Chuff { at: Place::NONE });

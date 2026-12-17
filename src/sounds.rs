@@ -86,6 +86,8 @@ macro_rules! placed {
             | Event::WagonLoaded { at: $at, .. }
             | Event::CutSet { at: $at, .. }
             | Event::Chuff { at: $at, .. }
+            | Event::TakingOn { at: $at, .. }
+            | Event::SteamLow { at: $at, .. }
             | Event::Coupled { at: $at, .. }
             | Event::Buffered { at: $at, .. }
             | Event::RoughShunt { at: $at, .. }
@@ -207,6 +209,9 @@ pub fn of(event: &Event) -> Option<&'static str> {
         Event::WagonLoaded { .. } => "box_down",
         Event::RakeComing { .. } | Event::CutSet { .. } => "whistle",
         Event::Chuff { .. } => "chuff",
+        Event::TakingOn { supply: crate::shunt::Supply::Coal, .. } => "coal",
+        Event::TakingOn { supply: crate::shunt::Supply::Water, .. } => "water",
+        Event::SteamLow { .. } => "hiss",
         Event::Coupled { .. } | Event::Buffered { .. } => "buffers",
         Event::RoughShunt { .. } => "buffers_hard",
         Event::PointsThrown { .. } => "points",

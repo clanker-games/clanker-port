@@ -28,7 +28,7 @@ use crate::mooring::{self, in_band, meter};
 use crate::seconds;
 use crate::layout::gate::WAGON_PITCH;
 use crate::layout::shunt::{ENGINE_HOME, ENGINE_WEST, MARKS, WAGON_HALF, ZONE_E, ZONE_W};
-use crate::shunt::{self, Road, Yard};
+use crate::shunt::{self, Road, Supply, Yard};
 use crate::stores::BIN_REACH;
 use crate::worker::{Hands, Worker};
 
@@ -1246,7 +1246,32 @@ fn lines_work(
 fn yard_work(world: &World) -> bool {
     let y = &world.yard;
     let lead = y.wagons.iter().any(|w| !w.hooked && w.road == Road::Lead);
-    lead || !y.hooked().is_empty() || stuck(world).is_some() || deliverable(world).is_some() || (!y.engine.home() && !y.waiting.is_empty())
+    lead || !y.hooked().is_empty()
+        || stuck(world).is_some()
+        || deliverable(world).is_some()
+        || (!y.engine.home() && !y.waiting.is_empty())
+        || top_up(world, TOP_UP).is_some()
+}
+
+/// Below this share of coal or water a shunter with nothing else to do
+/// tops the engine up, and below `REFILL` before taking on a rake.
+const TOP_UP: f32 = 0.9;
+const REFILL: f32 = 0.6;
+
+/// What the engine should take on, with nothing on it: coal under `below`,
+/// then water; or whatever it is taking on already, until it is full.
+fn top_up(world: &World, below: f32) -> Option<Supply> {
+    let y = &world.yard;
+    if !y.hooked().is_empty() {
+        return None;
+    }
+    if let Some(s) = y.filling
+        && y.at_supply() == Some(s)
+        && y.level(s) < 1.0
+    {
+        return Some(s);
+    }
+    Supply::ALL.into_iter().find(|s| y.level(*s) < below)
 }
 
 /// A wagon at rest over the points, blocking them.
@@ -1309,8 +1334,8 @@ fn shunter_work(world: &World, prev_a: bool, leave: bool) -> Input {
         return Input { b: e.v.abs() < 0.5 && world.frame.is_multiple_of(2), ..stop };
     }
     let on = y.hooked();
-    let weight = 1.0 + t.load * on.len() as f32;
-    let (pull, brake) = (t.accel / weight, t.brake / weight);
+    let (pull, brake) = y.pull_brake(&world.tuning);
+    let top = y.top(&world.tuning);
     let speed = |want: f32| -> Input {
         if want > e.v + 0.4 {
             Input { right: true, ..Input::NONE }
@@ -1386,9 +1411,12 @@ fn shunter_work(world: &World, prev_a: bool, leave: bool) -> Input {
             .fold(f32::INFINITY, f32::min);
         let stop = (tail - WAGON_PITCH).min(end - WAGON_HALF);
         let roll = (stop - LET_GO - 3.0).max(0.0);
-        let let_go = (2.0 * t.roll * roll).sqrt().clamp(10.5, t.top - 3.0);
+        let let_go = (2.0 * t.roll * roll).sqrt().max(10.5).min(top - 1.0).min(t.top - 3.0);
+        // Too slow there, as when it braked behind the last wagon let go:
+        // back off for another run, rather than let it go to stop on the
+        // points.
         if w.x >= LET_GO - 0.5 {
-            if e.v >= 0.85 * let_go || w.x + WAGON_HALF > ZONE_W {
+            if e.v >= 0.85 * let_go {
                 return if prev_a { speed(e.v) } else { Input { a: true, ..speed(e.v) } };
             }
             return speed(-12.0);
@@ -1403,11 +1431,15 @@ fn shunter_work(world: &World, prev_a: bool, leave: bool) -> Input {
         }
         return if e.v > 0.5 { speed(0.0) } else { speed(-12.0) };
     }
+    // Nothing on and low: coal and water before the next rake.
+    let stage = top_up(world, REFILL);
     // Nothing on: couple to the lead's wagons, or one stopped over the
     // points, then a siding's flats to deliver.
     let lead_west =
         y.wagons.iter().filter(|w| !w.hooked && w.road == Road::Lead).map(|w| w.x).fold(f32::INFINITY, f32::min);
-    let target = if lead_west.is_finite() {
+    let target = if stage.is_some() {
+        None
+    } else if lead_west.is_finite() {
         Some((Road::Lead, lead_west))
     } else if let Some(k) = stuck(world) {
         Some((y.wagons[k].road, y.wagons[k].x))
@@ -1431,9 +1463,19 @@ fn shunter_work(world: &World, prev_a: bool, leave: bool) -> Input {
         let gap = x - WAGON_HALF - front;
         return speed(if gap > 30.0 { 20.0 } else { 6.0 });
     }
-    // Home to the spur.
+    // Home to the spur, topping up on the way.
     if e.road != Road::Lead {
         return back_to_lead(e.road);
+    }
+    if let Some(s) = stage.or_else(|| top_up(world, TOP_UP)) {
+        let dist = e.x - s.x();
+        if dist.abs() > 1.5 {
+            return speed(-dist.signum() * ((2.0 * brake * dist.abs()).sqrt() * 0.6).clamp(3.0, 20.0));
+        }
+        if e.v.abs() > 0.5 {
+            return speed(0.0);
+        }
+        return Input { a: true, ..Input::NONE };
     }
     let dist = e.x - ENGINE_HOME;
     if dist > 1.5 {

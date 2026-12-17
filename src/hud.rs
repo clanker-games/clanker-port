@@ -231,11 +231,22 @@ fn shunt_gauge(world: &World, d: &mut DrawList) {
     }
     let t = &world.tuning.shunt;
     let e = &world.yard.engine;
-    let at = e.pos() + vec2(-10.0, -26.0);
+    let at = e.pos() + vec2(-10.0, -36.0);
     d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 9);
     let share = (e.v.abs() / t.top).clamp(0.0, 1.0);
     let color = if e.v.abs() <= t.rough { pal::GREEN } else { pal::RED };
     d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
+    // Under it, the fire and the water, each flashing red once low.
+    let y = &world.yard;
+    d.rect(Rect::new(at.x, at.y + 4.0, 20.0, 4.0), pal::INK).tag("hud", 9);
+    let flash = (world.frame / 15).is_multiple_of(2);
+    for (k, (level, full)) in [(y.fire, pal::VEST), (y.water, pal::SHALLOW)].into_iter().enumerate() {
+        let color = if level < t.low && flash { pal::RED } else { full };
+        let w = (18.0 * level).round();
+        if w > 0.0 {
+            d.rect(Rect::new(at.x + 1.0, at.y + 5.0 + k as f32, w, 1.0), color).tag("hud", 9);
+        }
+    }
 }
 
 /// What a wagon is, for the hint line.
@@ -281,7 +292,16 @@ fn shunt_hint(world: &World) -> Option<String> {
     if w.hands != Hands::Shunter {
         return None;
     }
-    let hint = if let Some(f) = y.front() {
+    let low = |level: f32| level < t.shunt.low;
+    let hint = if let Some(s) = y.filling {
+        format!("Taking on {}.", s.name())
+    } else if let Some(s) = y.at_supply().filter(|s| y.level(*s) < 1.0) {
+        format!("Hold Z: take on {}.", s.name())
+    } else if y.front().is_none() && low(y.fire) {
+        "Low fire: coal at the spur's end.".to_string()
+    } else if y.front().is_none() && low(y.water) {
+        "Low water: water crane by the spur.".to_string()
+    } else if let Some(f) = y.front() {
         let v = &y.wagons[f];
         if v.road != Road::Lead {
             match v.road.berth() {
@@ -303,6 +323,8 @@ fn shunt_hint(world: &World) -> Option<String> {
         "Couple the flats; push to the mark.".to_string()
     } else if !y.engine.home() {
         if y.waiting.is_empty() { "All sorted. Back to the spur." } else { "A rake waits. Back to the spur." }.to_string()
+    } else if y.fire < 1.0 || y.water < 1.0 {
+        "Top up coal and water, or X: off.".to_string()
     } else {
         "Nothing to shunt. X: climb off.".to_string()
     };

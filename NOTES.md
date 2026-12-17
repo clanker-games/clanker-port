@@ -13,6 +13,8 @@ v0.3, dated today, and commits nothing. -->
 
 - A second forklift can be bought once the warehouse is built: an upgrade on the Build tab, $8000. It brings a second driver's post on the Crew tab. Two drivers share the work, one clearing the apron while the other takes pallets in at the warehouse door, so the derrick waits far less. You can climb on either forklift yourself.
 
+- The yard engine now burns coal and uses water as it works, more with wagons on. Run low and it weakens to a crawl. Stop under the coal stage's chute at the spur's west end, or at the water crane east of where the engine is put away, and hold Z to take them on. A hired shunter keeps it topped up.
+
 ## Interface
 
 - A training practice that can no longer be passed, such as the barge bumping a hull or fuel spilled, now stops and says why: Z tries it again from the start, X goes back to the course card. If you are stuck on one step for a long while, the step line says how to start over.

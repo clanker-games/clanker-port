@@ -356,11 +356,11 @@ impl Job {
                 "Counts: each rider landed.",
             ],
             Job::Shunter => &[
-                "Z at the yard engine's step. Push",
-                "the rake to the points, up/down to",
-                "set them, Z to let a wagon roll on.",
+                "Push the rake to the points, up/down",
+                "to set them, Z to let a wagon roll.",
                 "Flats to a siding, vans and tanks to",
                 "the hold. Push flats to the mark.",
+                "Coal and water at the spur: hold Z.",
                 "Counts: a wagon sorted, no bump.",
             ],
         }
