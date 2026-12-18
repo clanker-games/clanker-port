@@ -32,7 +32,7 @@ A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is 
 - Write tests with the code. A feature without a headless test is not finished.
 - Keep tool output short by default, because it lands in an agent's context. Write full dumps to files.
 - `cargo test` and `cargo lint` both pass when the work is done.
-- A change a player would notice adds its line under `# Next` in `NOTES.md`, in the player's words, in the commit that makes it. Before a release is tagged, `cargo ship notes TAG` makes the draft that tag's notes: commit it, then tag.
+- A change a player would notice adds its line under `# Next` in `NOTES.md`, in the player's words, in the commit that makes it. Before a release is tagged, `cargo ship notes TAG` makes the draft that tag's notes: commit it, then tag. A tag is `v0.N`, the one after the last, or `v0.N.M` for a fix (the engine's A187): `v0.10` was `v10`, and the next is `v0.11`.
 
 ## Environment
 
