@@ -17,8 +17,9 @@ use crate::terminal::{Spot, Terminal, box_at};
 use crate::worker::{Hands, Worker};
 use crate::{Event, Tuning, seconds};
 
-/// The red cabinet with the extinguisher, at the yard's west end.
-pub const CABINET: Vec2 = Vec2 { x: SLOT_X0 - 22.0, y: ROWS[0] + 6.0 };
+/// The red cabinet with the extinguisher, at the yard's west end, clear of
+/// row A's sign.
+pub const CABINET: Vec2 = Vec2 { x: SLOT_X0 - 34.0, y: ROWS[0] + 6.0 };
 
 /// A box on fire: which, how long it has burnt, and how long it has been
 /// sprayed.

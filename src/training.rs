@@ -195,8 +195,10 @@ pub fn step(world: &mut World, input: &Input, newly: Input, events: &mut Vec<Eve
                 events.push(Event::CardOpened);
                 Stage::Brief { job }
             } else {
+                let from = events.len();
                 practise(&mut p, input, events);
                 let course = courses::course(job);
+                let spoilt = events[from..].iter().find_map(course.spoils);
                 let next = shown(course, &p, step);
                 if next != step {
                     step = next;
@@ -208,7 +210,7 @@ pub fn step(world: &mut World, input: &Input, newly: Input, events: &mut Vec<Eve
                     let first = !world.training.knows(job);
                     pass(world, job, first, events);
                     Stage::Passed { job, first, since: 0 }
-                } else if let Some(why) = courses::failed(&p, job) {
+                } else if let Some(why) = spoilt.or_else(|| courses::failed(&p, job)) {
                     events.push(Event::CourseFailed { job });
                     Stage::Failed { job, world: p, why: why.to_string(), since: 0 }
                 } else {
@@ -257,17 +259,12 @@ pub fn step(world: &mut World, input: &Input, newly: Input, events: &mut Vec<Eve
 /// The rows of the list's first column, before the second.
 pub const ROWS: usize = 10;
 
-/// The step to show: past the latest from `step` on whose test holds.
-fn shown(course: &Course, p: &World, step: usize) -> usize {
+/// The step to show: the one after the latest whose test holds, so a step
+/// done early skips those before it, and one undone, such as a box set down
+/// roughly that must be picked again, shows again.
+fn shown(course: &Course, p: &World, _step: usize) -> usize {
     let last = course.steps.len().saturating_sub(1);
-    let mut at = step.min(last);
-    for k in (step..course.steps.len()).rev() {
-        if (course.steps[k].done)(p) {
-            at = (k + 1).min(last);
-            break;
-        }
-    }
-    at
+    (0..course.steps.len()).rev().find(|k| (course.steps[*k].done)(p)).map_or(0, |k| (k + 1).min(last))
 }
 
 /// A step of the practice's own world, as a step of the port's day: no

@@ -805,6 +805,9 @@ pub struct PilotTuning {
     pub slow: f32,
     pub reach: f32,
     pub bank_cost: i64,
+    /// How fast the hull must come onto a bank, in pixels a second, for it
+    /// to count as a touch: slower, it only leans on it.
+    pub bank_ok: f32,
     pub mount_reach: f32,
 }
 

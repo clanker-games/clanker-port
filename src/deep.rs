@@ -218,16 +218,18 @@ pub fn sail(
     ship.torque = 0.0;
     match ship.phase {
         Phase::Channel => {
-            if banks(ship, water) {
-                if !ship.contact {
+            if let Some(closing) = banks(ship, water) {
+                // Coming onto it under way, turning or sliding, is a touch;
+                // leaning on it, as the tide sets her, is not.
+                if !ship.contact && closing > tuning.pilot.bank_ok {
                     let cost = tuning.pilot.bank_cost;
                     ledger.money -= cost;
                     stats.earned -= cost;
                     stats.damaged += 1;
                     ship.touched = true;
+                    ship.contact = true;
                     events.push(Event::BankTouched { ship: ship.id, cost, at: Place::NONE });
                 }
-                ship.contact = true;
             } else if bank_push(ship, water, CLEAR) == Vec2::ZERO {
                 // A graze that has not yet come clear is the same touch.
                 ship.contact = false;
@@ -335,19 +337,46 @@ fn pushed(ship: &mut Feeder, tuning: &Tuning) {
     ship.pos.y -= t.wind * DT;
 }
 
-/// The hull's four corners now.
-fn corners(ship: &Feeder) -> [Vec2; 4] {
+/// How far in from its tip the bow's side is, at so many rows in from the
+/// rail, as the hulls are drawn: the north side, then the south side.
+const BOW: [[(f32, f32); 5]; 2] = [
+    [(1.0, 26.0), (2.0, 15.0), (3.0, 11.0), (5.0, 7.0), (8.0, 3.0)],
+    [(1.0, 16.0), (2.0, 12.0), (3.0, 10.0), (5.0, 7.0), (8.0, 3.0)],
+];
+
+/// The hull's outline as drawn, in its own coordinates (x along, y across):
+/// the square stern, points along both sides, and the bow's taper to its
+/// tip. A Panamax's bow is to the west, a feeder's to the east.
+pub fn outline(ship: &Feeder) -> Vec<Vec2> {
     let h = ship.class.half();
-    [ship.at(vec2(-h.x, -h.y)), ship.at(vec2(h.x, -h.y)), ship.at(vec2(h.x, h.y)), ship.at(vec2(-h.x, h.y))]
+    let bow = if ship.class.big() { -1.0 } else { 1.0 };
+    // The deck's rails, a row in from the sprite's edge.
+    let side = h.y - 1.0;
+    let mut points = vec![vec2(-bow * h.x, -side), vec2(-bow * h.x, side), vec2(bow * (h.x - 1.0), 0.0)];
+    // From the stern toward the bow, as far as its taper begins.
+    let mut t = 20.0;
+    while t < 2.0 * h.x - 26.0 {
+        let x = bow * (t - h.x);
+        points.push(vec2(x, -side));
+        points.push(vec2(x, side));
+        t += 20.0;
+    }
+    for (k, sign) in [(0, -1.0), (1, 1.0)] {
+        for (rows, inset) in BOW[k] {
+            points.push(vec2(bow * (h.x - inset), sign * (side - rows + 1.0)));
+        }
+    }
+    points
 }
 
 /// Keeps the hull off the banks of the channel, the top of the basin, the
 /// quay, the small quay's end and any ship at the east berth; whether it
-/// touched one now.
-fn banks(ship: &mut Feeder, water: &Water) -> bool {
+/// met one now, and if so how fast it was coming onto it.
+fn banks(ship: &mut Feeder, water: &Water) -> Option<f32> {
+    let closing = closing(ship, water);
     let push = bank_push(ship, water, 0.0);
     if push == Vec2::ZERO {
-        return false;
+        return None;
     }
     ship.pos += push;
     // It scrapes along: the way into the bank goes, and a little of the rest.
@@ -361,32 +390,53 @@ fn banks(ship: &mut Feeder, water: &Water) -> bool {
     if push.x != 0.0 {
         ship.vel.x = ship.vel.x.max(0.0);
     }
-    true
+    Some(closing)
+}
+
+/// The fastest any point of the hull past a bank is moving onto it, its
+/// turn included: the bow swung into a bank moves fast though the ship
+/// barely makes way.
+fn closing(ship: &Feeder, water: &Water) -> f32 {
+    let (along, across) = ship.axes();
+    let mut fastest = 0.0f32;
+    for local in outline(ship) {
+        let c = ship.at(local);
+        let v = ship.vel + (across * local.x - along * local.y) * ship.spin;
+        let (top, bottom) = limits(c.x, water);
+        if c.y < top {
+            fastest = fastest.max(-v.y);
+        }
+        if c.y > bottom {
+            fastest = fastest.max(v.y);
+        }
+        if c.x < BASIN_WEST {
+            fastest = fastest.max(-v.x);
+        }
+    }
+    fastest
+}
+
+/// The north and south limits at `x`: the channel's banks or the basin's,
+/// and the north side of a ship beside.
+fn limits(x: f32, water: &Water) -> (f32, f32) {
+    let (top, mut bottom) = if x > water.x0 { (NORTH_BANK, SOUTH_BANK) } else { (BASIN_TOP, BASIN_BOTTOM) };
+    for [x0, x1, north] in &water.beside {
+        if x >= *x0 && x <= *x1 {
+            bottom = bottom.min(*north);
+        }
+    }
+    (top, bottom)
 }
 
 /// How far the hull must move to lie `margin` clear of every bank: zero
 /// when it does.
 fn bank_push(ship: &Feeder, water: &Water, margin: f32) -> Vec2 {
     let mut push = Vec2::ZERO;
-    // The corners, and with a ship beside, points along both long sides:
-    // a hull shorter than this one can lie between its ends.
-    let mut points = corners(ship).to_vec();
-    if !water.beside.is_empty() {
-        let h = ship.class.half();
-        let mut x = -h.x + 20.0;
-        while x < h.x {
-            points.push(ship.at(vec2(x, h.y)));
-            points.push(ship.at(vec2(x, -h.y)));
-            x += 20.0;
-        }
-    }
-    for c in points {
-        let (top, mut bottom) = if c.x > water.x0 { (NORTH_BANK, SOUTH_BANK) } else { (BASIN_TOP, BASIN_BOTTOM) };
-        for [x0, x1, north] in &water.beside {
-            if c.x >= *x0 && c.x <= *x1 {
-                bottom = bottom.min(*north);
-            }
-        }
+    // The hull as drawn: its bow tapers, so a bow swung toward a bank does
+    // not meet it before the bow you see does.
+    for local in outline(ship) {
+        let c = ship.at(local);
+        let (top, bottom) = limits(c.x, water);
         let (top, bottom, west) = (top + margin, bottom - margin, BASIN_WEST + margin);
         if c.y < top {
             push.y = push.y.max(top - c.y);

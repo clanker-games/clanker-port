@@ -488,3 +488,56 @@ fn the_headland_is_turf_and_gorse_with_a_path_to_the_lighthouse() {
     let light = lighthouse.expect("the lighthouse");
     assert!((light.x - 12.0..=light.x).contains(&path_end), "path ends at {path_end}, light at {}", light.x);
 }
+
+/// The highest (least y) point of the hull as drawn, and of its rectangle.
+fn tops(s: &Feeder) -> (f32, f32) {
+    let drawn = port::deep::outline(s).into_iter().map(|p| s.at(p).y).fold(f32::MAX, f32::min);
+    let h = s.class.half();
+    let boxed = [vec2(-h.x, -h.y), vec2(h.x, -h.y)].into_iter().map(|p| s.at(p).y).fold(f32::MAX, f32::min);
+    (drawn, boxed)
+}
+
+#[test]
+fn a_big_ships_bow_meets_a_bank_only_where_it_is_drawn() {
+    let mut world = at("channel");
+    let north = port::layout::deep::NORTH_BANK;
+    let s = &mut world.terminal.feeders[0];
+    // Bow swung north: the rectangle's corner is past the bank, the drawn
+    // bow, tapering to its tip, is not.
+    s.heading = 0.15;
+    s.pos = vec2(1150.0, 60.0);
+    s.vel = Vec2::ZERO;
+    s.spin = 0.0;
+    let lift = s.pos.y - tops(s).0;
+    s.pos.y = north + 1.0 + lift;
+    let (drawn, boxed) = tops(s);
+    assert!(boxed < north && drawn > north, "drawn {drawn}, rectangle {boxed}");
+    let at = s.pos;
+    let events = play(&mut world, 1, |_| Input::NONE);
+    assert_eq!(count(&events, |e| matches!(e, Event::BankTouched { .. })), 0);
+    assert!(ship(&world).pos.distance(at) < 0.5, "not pushed off a bank it does not meet");
+    let outline = port::deep::outline(ship(&world));
+    let tip = outline.iter().map(|p| p.x).fold(f32::MAX, f32::min);
+    let half = ship(&world).class.half().x;
+    assert!(tip < 2.0 - half, "the outline runs to the bow's tip: {tip}");
+}
+
+#[test]
+fn leaning_on_a_bank_as_the_tide_sets_her_costs_nothing() {
+    let mut world = at("channel");
+    let north = port::layout::deep::NORTH_BANK;
+    let s = &mut world.terminal.feeders[0];
+    s.heading = 0.0;
+    s.pos = vec2(1150.0, north + s.class.half().y + 1.0);
+    s.vel = Vec2::ZERO;
+    let money = world.ledger.money;
+    // The tide sets her north onto the bank and holds her there.
+    let events = play(&mut world, 600, |_| Input::NONE);
+    assert_eq!(count(&events, |e| matches!(e, Event::BankTouched { .. })), 0);
+    assert_eq!(world.ledger.money, money);
+    assert!(!ship(&world).touched);
+    assert!(tops(ship(&world)).0 >= north - 0.5, "held off the bank");
+    // Swung hard into it under way, it touches.
+    let events = play(&mut world, 900, |w| if ship(w).heading < 0.3 { UP_LEFT } else { LEFT });
+    assert!(count(&events, |e| matches!(e, Event::BankTouched { .. })) >= 1);
+}

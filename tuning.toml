@@ -244,6 +244,7 @@ current = 1.2          # pixels a second the tide sets it north in the channel
 slow = 5.0             # stopped enough to hand over to the tug
 reach = 24.0           # how near the turning mark its middle must stop
 bank_cost = 300        # each touch of a bank
+bank_ok = 4.0          # pixels a second the hull must come onto a bank at to touch it; slower, it leans on it free
 mount_reach = 14.0
 
 # The tug: a small boat with weight. Drive it against the ship's side and

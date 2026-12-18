@@ -395,3 +395,64 @@ fn each_day_starts_at_the_shed_on_the_west_strip() {
     assert!(world.day.working());
     assert_eq!(world.worker.pos, DOOR);
 }
+
+/// The step a practice shows, and its line.
+fn step_shown(world: &World) -> (usize, &'static str) {
+    match &world.training.open.as_ref().unwrap().stage {
+        Stage::Practice { job, step, .. } => (*step, courses::course(*job).steps[*step].text),
+        other => panic!("no practice: {other:?}"),
+    }
+}
+
+#[test]
+fn the_lines_course_ties_off_both_lines_and_shows_the_stern_once_the_bow_is_fast() {
+    let mut world = at("pier");
+    open_course(&mut world, Job::Lines);
+    tap(&mut world, A);
+    assert_eq!(step_shown(&world).1, "Z under the bow: ask for its line");
+    // A good hand until the bow line is fast: not passed yet, and the line
+    // and arrow move on to the stern.
+    play_until(&mut world, 60 * 60, trainee, |w| {
+        practice(w).and_then(|p| p.boat()).is_some_and(|b| b.lines[0].state == port::boat::LineState::Fast)
+    });
+    assert_eq!(stage(&world), "practice", "one line is not the course");
+    assert_eq!(step_shown(&world).1, "Now Z under the stern for its line");
+    let p = practice(&world).unwrap();
+    let marker = (courses::course(Job::Lines).steps[step_shown(&world).0].marker)(p);
+    let stern = port::layout::quay_below(p.boat().unwrap().line_origin(1));
+    assert_eq!(marker, Some(Marker::Over(stern)), "the arrow under the stern");
+    play_until(&mut world, 60 * 60, trainee, |w| stage(w) == "passed");
+    assert!(world.training.knows(Job::Lines));
+}
+
+#[test]
+fn a_line_let_hit_the_quay_stops_the_lines_course_and_says_why() {
+    let mut world = at("pier");
+    open_course(&mut world, Job::Lines);
+    tap(&mut world, A);
+    // Ask for the bow line, then let it fall.
+    tap(&mut world, A);
+    let events = play_until(&mut world, 60 * 10, |_| Input::NONE, |w| stage(w) == "failed");
+    assert!(events.iter().any(|e| matches!(e, port::Event::CourseFailed { job: Job::Lines })));
+    match &world.training.open.as_ref().unwrap().stage {
+        Stage::Failed { why, .. } => assert_eq!(why, "The line hit the quay: catch it."),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_step_undone_shows_again() {
+    let mut world = at("pier");
+    open_course(&mut world, Job::Stores);
+    tap(&mut world, A);
+    play_until(&mut world, 60 * 30, trainee, |w| practice(w).is_some_and(|p| matches!(p.worker.hands, Hands::Item { .. })));
+    assert_eq!(step_shown(&world).0, 1, "to hand it up");
+    // Put back with X: back to taking it.
+    tap(&mut world, B);
+    assert!(practice(&world).is_some_and(|p| p.worker.hands == Hands::Empty));
+    assert_eq!(step_shown(&world).0, 0);
+}
+
+fn practice(world: &World) -> Option<&World> {
+    training::practice(world)
+}

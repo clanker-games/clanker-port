@@ -182,7 +182,7 @@ See docs/plan.md for the status. In short:
 | When do the reefer tech and the tug come? (M6) | Moved to M7 with the bigger ships; feeders berth by themselves for now |
 | How often does a Panamax come? (M7) | Every other day once the basin is dredged to 12 m, and that day it has the berth to itself: no feeder |
 | How does the pilot steer? (M7) | Left ahead, right astern, up and down the helm; it turns only while moving and the tide sets it north. A waiting ship lies at anchor until the pilot boards |
-| What does touching a bank cost? (M7) | $300 a touch, counted once each time the hull comes against it, and the passage is no longer clean for mastery |
+| What does touching a bank cost? (M7) | $300 a touch, counted once each time the hull comes against it faster than 4 px/s (a lean under the tide is free), checked against the hull as drawn with its tapering bow, and the passage is no longer clean for mastery |
 | How does the tug move the ship? (M7) | By pushing into its hull: off-centre it turns the ship, amidships it moves it straight. A breeze sets the ship off the quay. Against the quay faster than 5 px/s is a hard hit, $400 |
 | What if a Panamax isn't brought in by overtime? (M7) | It leaves unpaid and counts as lost; one alongside leaves and pays in proportion, as a feeder does |
 | When do customs, the reefer tech and scheduling come? (M7) | Moved to M8 with the bigger ships; for now boxes need no inspection or power and the one berth takes ships in turn |

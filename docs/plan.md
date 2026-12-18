@@ -425,6 +425,17 @@ After M41, each its own milestone if the yard plays well:
 - Checks: `tests/training.rs` (the day starts at the door with no arrow and an arrow back to it from the pier; each morning at the door, the shed clear of the car park, the view on the strip); `tests/quay.rs`' view checks allow the strip.
 - Pictures: `out/shots-west/start.png` (the first morning at the shed), `out/shots-west/full.png` (the grown port's morning), `out/shots-west/full_down.png` (the strip below the yards, by the coal stage).
 
+### After v9: courses that can't dead-end, the big ships' banks, the fire cabinet: done
+
+- Matthew asked on 2026-12-18: the lines course showed one rope but needed the second to pass, with the arrow left on the first; look at the other courses; the big ship says it hit the bank when it didn't; the fire cabinet overlaps the blue row sign.
+- The lines course passed on any line caught from the air and wrapped with no slip, so a bow line that landed or slipped could never pass and the course still pointed at it. It now teaches both lines, six steps, the stern's shown once the bow is fast, and passes on both clean.
+- Every course has `spoils`, an event that ends a practice with one clean chance at once, with why: lines (a line landed, a slip), pilot (`BankTouched`), tug (`QuayHit`), reefer (`ReeferSpoiled`), fitter (`PartWasted`), clerk (a pass judged wrong), fire (put out late or burnt), launch (a slow ride). Lashing fails once every lock is free with none clean, the tractor once its one box is gone. Courses with more chances (forklift, crane, stacker, ferry, fish, shunter, customs) carry on.
+- A course's step is now the one after the latest whose test holds, from the first: a step undone shows again (`training::shown`).
+- The banks: a hull was checked by its rectangle's corners, but every hull's bow tapers, 26 px at the rail, so a ULCV's bow swung 6 degrees met the bank with its drawn bow still clear. `deep::outline` is the hull as drawn (stern, both sides every 20 px, the bow's taper from the sprites), and both the push off the banks and the touch use it. A touch now needs the hull coming onto the bank faster than `[pilot] bank_ok` (4 px/s), its turn included, so the tide holding her against it costs nothing.
+- The fire cabinet moved 12 px west (`fire::CABINET`, x 634), clear of row A's sign at 644. It is a sprite now, `fire_cabinet` in `port.sprites`, frame 1 empty while anyone has the extinguisher.
+- Checks: `tests/training.rs` (both lines, the stern's step and arrow; a landed line fails and says why; a step undone shows again), `tests/deep.rs` (a swung bow past the rectangle but not the drawing; leaning under the tide free, swinging in under way a touch), `tests/fire.rs` (the cabinet clear of the sign, empty while out).
+- Pictures: `out/shots-fire/after.png`, `out/shots-fire/cabinet_zoom.png`.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

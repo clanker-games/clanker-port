@@ -148,3 +148,21 @@ fn a_hired_fire_warden_puts_out_the_days_fire() {
     let ships = world.day.stats.log.iter().filter(|l| l.feeder);
     assert!(ships.clone().count() > 0 && ships.clone().all(|l| l.paid.is_some()), "every feeder worked and paid");
 }
+
+#[test]
+fn the_cabinet_stands_clear_of_row_a_and_shows_empty_while_the_extinguisher_is_out() {
+    use port::layout::terminal::{SLOT_PITCH, SLOT_X0};
+    // Its sprite is 9 wide on its post, outlined; row A's sign starts here.
+    let sign = SLOT_X0 - SLOT_PITCH;
+    assert!(port::fire::CABINET.x + 6.0 < sign, "clear of the row's sign");
+    let mut world = common::at("yard_fire");
+    let shown = |w: &port::World, id: u32| {
+        let mut d = DrawList::new();
+        w.draw(&mut d);
+        d.tagged("cabinet").filter(|c| c.tag.is_some_and(|t| t.id == id)).count()
+    };
+    assert!(shown(&world, 0) > 0, "full");
+    common::press(&mut world, Input { a: true, ..Input::NONE });
+    assert_eq!(world.worker.hands, port::worker::Hands::Extinguisher);
+    assert!(shown(&world, 1) > 0, "empty while it is out");
+}

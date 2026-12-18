@@ -294,10 +294,10 @@ pub fn crane(world: &World, d: &mut DrawList) {
 /// far it has burnt; a spray of white from whoever is putting it out.
 pub fn fire(world: &World, d: &mut DrawList) {
     use crate::fire::{CABINET, burning_at};
-    let cab = Rect::new(CABINET.x - 4.0, CABINET.y - 10.0, 8.0, 10.0);
-    d.rect(cab, pal::RED).tag("cabinet", 0);
-    d.rect_outline(cab, pal::INK).tag("cabinet", 0);
-    d.rect(Rect::new(cab.x + 2.0, cab.y + 2.0, 4.0, 3.0), pal::HULL_LIT).tag("cabinet", 0);
+    // Empty while someone has the extinguisher out.
+    let out = world.workers().iter().any(|w| w.hands == crate::worker::Hands::Extinguisher);
+    d.rect(Rect::new(CABINET.x - 3.0, CABINET.y - 1.0, 9.0, 2.0), pal::INK).blend(Blend::Darker);
+    d.sprite("fire_cabinet", CABINET).frame(u32::from(out)).tag("cabinet", u32::from(out));
     let t = &world.terminal;
     let (Some(fire), Some(at)) = (t.fire, burning_at(t)) else { return };
     let f = world.frame as u32;

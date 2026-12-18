@@ -223,3 +223,43 @@ outline ramp k
 mmmm
 .mN.
 ..N.
+
+# The fire cabinet by the box yard (M34), on its post: a red box under a
+# white sign, a glass door, and the extinguisher inside. Frame 1 is empty,
+# the extinguisher out. The origin is the foot of the post.
+sprite fire_cabinet
+origin 4 15
+outline k
+..WWWWW..
+..WrErW..
+..WWWWW..
+.RRRRRRR.
+.ErrrrrrR
+.EfffffrR
+.EfMNMfrR
+.EfrErfjR
+.EfrErfjR
+.EfrrrfrR
+.EfRRRfrR
+.ErrrrrrR
+.RRRRRRR.
+...mNm...
+...mNm...
+..MMMMM..
+
+..WWWWW..
+..WrErW..
+..WWWWW..
+.RRRRRRR.
+.ErrrrrrR
+.EfffffrR
+.EfKKKfrR
+.EfKKKfjR
+.EfKKKfjR
+.EfKKKfrR
+.EfKKKfrR
+.ErrrrrrR
+.RRRRRRR.
+...mNm...
+...mNm...
+..MMMMM..
