@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v10 · 2026-12-18
+
+## Gameplay
+
 - Big ships in the channel touch a bank only where their hull is drawn: a swung bow no longer hits the bank before you see it do so. Leaning on a bank as the tide sets you, or easing onto it slowly, no longer counts as a touch; only coming onto it under way, turning or sliding, does.
 
 ## Interface
@@ -18,8 +26,6 @@ v0.3, dated today, and commits nothing. -->
 - The line-handling course now takes you through both lines, bow then stern, with the arrow moving to the stern once the bow is fast.
 - A training practice now stops as soon as its one chance at clean work is gone, and says why: a line hitting the quay, a slipped wrap, a bank or quay touched, a reefer spoiled, a part wasted, a pass judged wrong, a fire left too long or an owner kept waiting. A step you undo, such as putting an item back, shows its line and arrow again.
 - The fire cabinet by the box yard has moved off row A's sign and has a new look: a red cabinet on a post under a white sign, the extinguisher behind its glass door, empty while the extinguisher is out.
-
-## Fixes
 
 # v9 · 2026-12-18
 
