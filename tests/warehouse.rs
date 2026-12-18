@@ -248,3 +248,42 @@ fn two_forklift_drivers_keep_the_apron_clearer_than_one() {
         "pallets waited {two_waited} steps on the apron, against {one_waited} with one driver"
     );
 }
+
+/// How many of the yard's slots are painted.
+fn slots_drawn(world: &World) -> usize {
+    let mut d = DrawList::new();
+    world.draw(&mut d);
+    d.tagged("slot").count()
+}
+
+#[test]
+fn with_room_in_the_warehouse_the_yard_slots_are_put_away() {
+    let mut world = at("warehouse");
+    assert!(slots_drawn(&world) > 0, "shown while pallets wait in the yard");
+    world.quay.pallets.retain(|p| !matches!(p.spot, Spot::Yard { .. }));
+    assert!(!world.quay.yard_open(&world.tuning));
+    assert_eq!(slots_drawn(&world), 0, "nothing goes in the yard while the warehouse has room");
+    // The forks at a slot: Z sets nothing down there.
+    let offset = world.quay.forklift.forks() - world.quay.forklift.pos;
+    world.quay.forklift.pos = port::layout::YARD_SLOTS[0] - offset;
+    world.worker.pos = world.quay.forklift.pos;
+    assert!(world.quay.forklift.forks().distance(port::layout::YARD_SLOTS[0]) < 1.0);
+    play(&mut world, 1, |_| A);
+    assert!(forklift::on_forks(&world.quay.pallets, false).is_some(), "still on the forks");
+    // Once it is full, the yard takes the overflow and is painted again.
+    play(&mut world, 1, |_| Input::NONE);
+    while world.quay.stock.len() < world.quay.capacity(&world.tuning) {
+        let id = world.ids.next_id();
+        world.quay.stock.push(Pallet { id, spot: Spot::Apron, damaged: false, paid: true });
+    }
+    assert!(slots_drawn(&world) > 0);
+    let events = play(&mut world, 1, |_| A);
+    assert!(events.iter().any(|e| matches!(e, Event::PalletSet { slot: 0, .. })), "{events:?}");
+}
+
+#[test]
+fn before_the_warehouse_the_slots_are_always_painted() {
+    let world = at("forklift");
+    assert!(world.quay.pallets.iter().all(|p| !matches!(p.spot, Spot::Yard { .. })));
+    assert!(slots_drawn(&world) > 0);
+}

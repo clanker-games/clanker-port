@@ -63,13 +63,60 @@ fn trainee(world: &World) -> Input {
 }
 
 #[test]
-fn a_new_game_knows_the_pier_and_no_more() {
+fn a_new_game_knows_nothing_and_the_shed_is_on_the_pier() {
     let world = at("pier");
-    assert_eq!(world.training.passed, Job::PIER.to_vec());
-    assert!(training::waiting(&world).is_empty(), "the pier's jobs need no course");
-    assert!(!training::built(&world), "the shed comes with the quay");
+    assert!(world.training.passed.is_empty());
+    assert_eq!(training::waiting(&world), Job::PIER.to_vec(), "the pier's three courses wait");
+    assert!(training::built(&world), "the shed stands from the first morning");
+    const { assert!(DOOR.x < port::layout::SCREEN_W, "on the pier, in view") };
+    assert!(world.walk().contains(DOOR), "its door can be reached");
+    assert!(drawn(&world, "training_shed", 0) > 0, "it is drawn");
+    assert_eq!(training::pointing_at(&world), Some(DOOR), "an arrow points at it");
+    assert_eq!(port::hud::hint(&world), "Learn the jobs at the training shed.");
     // A start made for testing knows every job.
     assert_eq!(at("full_port").training.passed, Job::ALL.to_vec());
+}
+
+#[test]
+fn the_pier_cannot_be_worked_before_its_courses() {
+    let mut world = at("pier");
+    // The first boat in and waiting for its lines.
+    play_until(&mut world, 60 * 120, |_| Input::NONE, |w| w.boat().is_some_and(|b| b.phase == port::boat::Phase::AtBerth));
+    // Z under its bow asks for nothing.
+    let bow = world.boat().unwrap().line_origin(0);
+    walk_to(&mut world, port::layout::quay_below(bow));
+    for _ in 0..30 {
+        tap(&mut world, A);
+    }
+    assert!(world.boat().unwrap().lines.iter().all(|l| l.state == port::boat::LineState::Aboard), "no line asked for");
+    // Nor does the pump give its nozzle, nor a bin its stores.
+    walk_to(&mut world, port::layout::PUMP + vec2(0.0, 8.0));
+    tap(&mut world, A);
+    assert_eq!(world.worker.hands, Hands::Empty);
+    walk_to(&mut world, port::layout::BINS[0]);
+    tap(&mut world, A);
+    assert_eq!(world.worker.hands, Hands::Empty);
+}
+
+#[test]
+fn a_new_game_learns_the_pier_one_course_after_another_then_works_its_boat() {
+    let mut world = at("pier");
+    // A good hand goes to the shed first and takes the three courses in a
+    // row, each passed card's Z leading on to the next.
+    let mut seen = Vec::new();
+    let events = play_until(&mut world, 60 * 600, autopilot::next_input, |w| {
+        training::waiting(w).is_empty() && w.training.open.is_none()
+    });
+    for e in &events {
+        if let port::Event::CoursePassed { job } = e {
+            seen.push(*job);
+        }
+    }
+    assert_eq!(seen, Job::PIER.to_vec(), "Lines, then fuel, then stores");
+    assert!(world.day.clock < port::seconds(2.0), "only the walk to the door: {}", world.day.clock);
+    // Then the first boat is worked as before.
+    play_until(&mut world, 60 * 600, autopilot::next_input, |w| !w.ledger.bills.is_empty());
+    assert!(!world.ledger.bills.is_empty(), "the first boat paid");
 }
 
 #[test]
@@ -134,7 +181,7 @@ fn every_course_can_be_passed_by_a_good_hand() {
     for course in &COURSES {
         let job = course.job;
         let mut world = at("full_port");
-        world.training = training::Training::new_game();
+        world.training = training::Training::pier_known();
         if Job::PIER.contains(&job) {
             world.training.passed.retain(|j| *j != job);
         }
@@ -165,11 +212,17 @@ fn a_course_passed_counts_and_points_the_way() {
     assert!(world.training.knows(Job::Lashing));
     assert_eq!(world.mastery.done[Job::Lashing.index()], 1, "the course is the job's first clean work");
     assert_eq!(world.training.unvisited, vec![Job::Lashing]);
-    // Out of the shed with the forklift still to learn, the arrow stays on
-    // the shed; once it is learned too it points at the locks.
+    // Z goes on to the forklift's card, still to learn; X from there goes
+    // back to the list, and X again out.
     play(&mut world, 30, |_| Input::NONE);
     tap(&mut world, A);
+    assert_eq!(stage(&world), "brief");
+    assert!(matches!(world.training.open.as_ref().unwrap().stage, Stage::Brief { job: Job::Forklift }));
+    tap(&mut world, B);
+    tap(&mut world, B);
     assert_eq!(stage(&world), "shut");
+    // Out of the shed with the forklift still to learn, the arrow stays on
+    // the shed; once it is learned too it points at the locks.
     assert_eq!(training::pointing_at(&world), None, "at the door, no arrow at the door");
     world.training.passed.push(Job::Forklift);
     let locks = training::place(&world, Job::Lashing);
@@ -188,13 +241,23 @@ fn a_course_can_be_taken_again() {
     play_until(&mut world, 60 * 60, trainee, |w| stage(w) == "passed");
     assert_eq!(world.mastery.done[Job::Lashing.index()], 0, "only the first pass counts");
     assert!(world.training.unvisited.is_empty());
-    // X goes back to the list, with the forklift's course picked.
+    // With the forklift's course still waiting, Z goes on to its card.
     press(&mut world, Input::NONE);
     play(&mut world, 30, |_| Input::NONE);
-    tap(&mut world, B);
-    assert_eq!(stage(&world), "list");
+    assert_eq!(port::hud::hint(&world), "Z: the next course. X: back to work.");
+    tap(&mut world, A);
+    assert_eq!(stage(&world), "brief");
     let pick = world.training.open.as_ref().unwrap().pick;
     assert_eq!(world.port.jobs()[pick], Job::Forklift);
+    // With nothing waiting, X goes back to the list.
+    world.training.passed.push(Job::Forklift);
+    tap(&mut world, A);
+    play_until(&mut world, 60 * 60, trainee, |w| stage(w) == "passed");
+    press(&mut world, Input::NONE);
+    play(&mut world, 30, |_| Input::NONE);
+    assert_eq!(port::hud::hint(&world), "Z: back to work. X: more courses.");
+    tap(&mut world, B);
+    assert_eq!(stage(&world), "list");
 }
 
 /// The practice under way, to change.
@@ -208,7 +271,7 @@ fn practice_mut(world: &mut World) -> &mut World {
 #[test]
 fn a_practice_that_goes_wrong_stops_and_offers_it_again() {
     let mut world = at("full_port");
-    world.training = training::Training::new_game();
+    world.training = training::Training::pier_known();
     open_course(&mut world, Job::Bunker);
     tap(&mut world, A);
     assert_eq!(stage(&world), "practice");
@@ -244,7 +307,7 @@ fn the_pier_courses_fail_on_a_spill_or_a_wrong_item() {
         (Job::Stores, |p: &mut World| p.boats.iter_mut().for_each(|b| b.wrong_items = 1)),
     ] {
         let mut world = at("full_port");
-        world.training = training::Training::new_game();
+        world.training = training::Training::pier_known();
         world.training.passed.retain(|j| *j != job);
         open_course(&mut world, job);
         tap(&mut world, A);
@@ -259,7 +322,7 @@ fn the_pier_courses_fail_on_a_spill_or_a_wrong_item() {
 #[test]
 fn a_step_long_stuck_says_how_to_start_over() {
     let mut world = at("full_port");
-    world.training = training::Training::new_game();
+    world.training = training::Training::pier_known();
     open_course(&mut world, Job::Tug);
     tap(&mut world, A);
     assert_eq!(drawn(&world, "training_stuck", 1), 0);

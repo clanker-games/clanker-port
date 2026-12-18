@@ -161,16 +161,17 @@ pub const FORKLIFT_HOME: Vec2 = at(606.0, 140.0);
 /// Where the second forklift is parked, below the first.
 pub const SECOND_HOME: Vec2 = at(606.0, 162.0);
 
-/// The training shed at the small quay's west end, built with the quay (M42):
-/// where you take a course before working a job that is new to you.
+/// The training shed on the pier, between the pump and the fish stall, above
+/// the ferry's car park (M42): there from the first morning, where you take
+/// a course before working a job that is new to you.
 pub mod training {
     use super::down;
     use engine::prelude::*;
 
     /// The shed's walls, from above.
-    pub const SHED: Rect = Rect { x: 334.0, y: down(130.0), w: 48.0, h: 22.0 };
+    pub const SHED: Rect = Rect { x: 108.0, y: down(126.0), w: 48.0, h: 22.0 };
     /// Where you stand at its door to go in.
-    pub const DOOR: Vec2 = Vec2 { x: 358.0, y: down(130.0) + 30.0 };
+    pub const DOOR: Vec2 = Vec2 { x: 132.0, y: down(126.0) + 26.0 };
 }
 
 /// The warehouse by the small quay, south of its yard, built after the gate.

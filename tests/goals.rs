@@ -28,8 +28,10 @@ fn names_and_lines_fit_the_screen() {
 
 #[test]
 fn a_new_port_starts_on_the_first_goal_and_the_pier_says_so() {
-    let world = World::new(1, Tuning::default());
+    let mut world = World::new(1, Tuning::default());
     assert_eq!(goals::current(&world), Some(Goal::TieOff));
+    // Once the pier's courses are passed at the training shed.
+    world.training = port::training::Training::pier_known();
     assert_eq!(port::hud::hint(&world), "Next goal: Tie off a boat.");
 }
 

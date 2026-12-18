@@ -1983,7 +1983,14 @@ impl World {
         }
         worker::step(worker, berth.map(|i| &self.boats[i]), input, walk, &self.tuning);
         let mut used = false;
-        if let Some(i) = berth {
+        // The pier's own jobs, once learned; what is already in hand can
+        // always be finished or put down.
+        let lines_ok = can(Job::Lines) || matches!(worker.hands, Hands::Line { .. });
+        let stores_ok = can(Job::Stores) || matches!(worker.hands, Hands::Item { .. });
+        let fuel_ok = can(Job::Fuel) || worker.hands == Hands::Nozzle;
+        if let Some(i) = berth
+            && lines_ok
+        {
             used = mooring::press(
                 worker,
                 &mut self.boats[i],
@@ -1998,7 +2005,7 @@ impl World {
                 events,
             );
         }
-        if !used {
+        if !used && stores_ok {
             let boat = berth.map(|i| &mut self.boats[i]);
             used = stores::press(worker, boat, newly.a, newly.b, events);
         }
@@ -2007,7 +2014,7 @@ impl World {
             let (ledger, mastery, stats) = (&mut self.ledger, &mut self.mastery, &mut self.day.stats);
             used = market::press(worker, boat, newly.a, newly.b, self.day.clock, ledger, mastery, stats, &self.tuning, events);
         }
-        if !used && (nozzle_free || worker.hands == Hands::Nozzle) {
+        if !used && fuel_ok && (nozzle_free || worker.hands == Hands::Nozzle) {
             used = fuel::press(worker, newly.a, newly.b, events);
         }
         if !used && self.port.quay_open() {
@@ -2598,6 +2605,9 @@ impl Game for World {
     const NAME: &'static str = "port";
     const TITLE: &'static str = "Port";
     const POINTER: bool = true;
+    /// Three save slots: the shipped game opens on the engine's title
+    /// screen, with Continue, New game and Load.
+    const SLOTS: u32 = 3;
 
     const ASSETS: &'static [AssetFile<'static>] = &[
         AssetFile { name: "palette.txt", bytes: include_bytes!("../assets/palette.txt") },
@@ -2978,6 +2988,12 @@ impl Game for World {
 
     fn save(&self) -> Option<Save> {
         Some(Save::of(&self.kept()))
+    }
+
+    /// A slot's line on the title screen: the day to play next and the money.
+    fn summary(&self) -> Option<String> {
+        let kept = self.kept();
+        Some(format!("Day {}, ${}", kept.day, kept.money))
     }
 
     fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<Self, String> {

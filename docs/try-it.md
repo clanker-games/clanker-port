@@ -14,6 +14,12 @@ playing a month of days first.
 - R starts again, F12 bookmarks the frame on screen, Esc quits.
 - The window keeps an autosave in `out/live`; `cargo play --resume` goes on
   from it.
+- The shipped game opens on the engine's title screen: Continue, New game
+  and Load, three save slots, each row the day to play next and the money.
+  `cargo play` has no title screen.
+- A new game starts knowing no job: the arrow leads to the training shed
+  on the pier, where the pier's three courses are taken before the first
+  boat.
 
 ## Starting somewhere else
 
@@ -98,7 +104,7 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 - `shunt`: a rake just left on the yard's lead, you on the engine behind it, the points set for the box siding. Drive right to couple; up and down set the points for the front wagon (the hint names it); push on and Z lets it roll. Gently: over 20 px/s is a rough shunt. Then couple to the flats on the siding and push them to the yellow mark.
 - `shunt_crew`: a whole day with both berths, the railhead and the yard, a hand at every job, the shunter included.
 - `coal`: you on the yard engine at the water crane, its fire and water nearly gone, a rake waiting on the lead. Hold Z to take on water; then back west to the coal stage at the spur's end, stop under its chute and hold Z for coal. Run low and the engine crawls; the two bars under its speed gauge flash red.
-- `training`: a new game's port the morning the small quay opens, its two courses waiting; walk right to the training shed's door and press Z.
+- `training`: a new game's port the morning the small quay opens, the pier's jobs learned and the quay's two courses waiting; walk right to the training shed's door on the pier and press Z.
 - `course`: the whole port built, you in the training shed in the pilot's course, at the post as the Panamax comes. Enter stops it.
 
 ### Yacht moorings and the launch (M40)

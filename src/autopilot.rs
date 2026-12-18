@@ -41,7 +41,38 @@ pub fn next_input(world: &World) -> Input {
         let ready = since > seconds(1.0) && !world.prev_input.a;
         return if ready { Input { a: true, ..Input::NONE } } else { Input::NONE };
     }
+    if let Some(input) = learn_the_pier(world) {
+        return input;
+    }
     drive(world, &world.worker, world.prev_input.a, &Job::ALL, WORKER_START, Berths::Both)
+}
+
+/// A new game's first steps: with a pier job still to learn, to the
+/// training shed and through its courses, each practice worked as the job
+/// is, before any work on the pier. Later courses a good hand leaves to the
+/// hires.
+pub fn learn_the_pier(world: &World) -> Option<Input> {
+    use crate::training::{self, Stage as Shed};
+    let tap = if world.prev_input.a { Input::NONE } else { Input { a: true, ..Input::NONE } };
+    if let Some(shed) = &world.training.open {
+        return Some(match &shed.stage {
+            Shed::Practice { job, world: p, .. } => drive(p, &p.worker, p.prev_input.a, &[*job], crate::crew::home(*job), Berths::Both),
+            // The list opens on the first course waiting; the passed card's
+            // Z goes on to the next, or out.
+            _ => tap,
+        });
+    }
+    let untaught = Job::PIER.iter().any(|job| !world.training.knows(*job));
+    if !untaught || world.board.is_some() || !matches!(world.day.stage, Stage::Working) {
+        return None;
+    }
+    if world.worker.hands != Hands::Empty {
+        return Some(Input { b: true, ..Input::NONE });
+    }
+    if training::at_door(world) {
+        return Some(tap);
+    }
+    Some(walk_to(world.worker.pos, crate::layout::training::DOOR))
 }
 
 /// Which berths a worker works.

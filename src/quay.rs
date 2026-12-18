@@ -130,6 +130,19 @@ pub struct Quay {
 impl Quay {
     /// The quay on the morning of day `number`: coasters due only once they
     /// can come.
+    /// Whether pallets are set down in the yard's slots: before the
+    /// warehouse, where every pallet goes; with it, only while it is full,
+    /// the yard holding what waits for room.
+    pub fn yard_open(&self, tuning: &Tuning) -> bool {
+        !self.warehouse || self.stock.len() >= self.capacity(tuning)
+    }
+
+    /// Whether the yard's slots are painted: while they take pallets, or
+    /// hold some still.
+    pub fn yard_shown(&self, tuning: &Tuning) -> bool {
+        self.yard_open(tuning) || self.pallets.iter().any(|p| matches!(p.spot, crate::forklift::Spot::Yard { .. }))
+    }
+
     /// Pallets the warehouse holds.
     pub fn capacity(&self, tuning: &Tuning) -> usize {
         if self.big_store { tuning.warehouse.big_capacity } else { tuning.warehouse.capacity }

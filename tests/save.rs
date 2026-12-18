@@ -51,3 +51,25 @@ fn the_summary_screen_then_the_next_day_plays_from_the_save() {
     assert_eq!(world.day.number, loaded.day.number);
     assert_eq!(world.ledger.money, loaded.ledger.money);
 }
+
+#[test]
+fn three_slots_each_with_its_day_and_money() {
+    // The shipped game opens on the engine's title screen: Continue, New
+    // game, Load.
+    assert_eq!(World::SLOTS, 3);
+    let mut world = at("closing");
+    play_until(&mut world, 60 * 60, port::autopilot::next_input, |w| !w.day.working());
+    let money = world.ledger.money;
+    assert_eq!(world.summary(), Some(format!("Day 2, ${money}")), "the day a load starts on");
+    assert!(world.summary().unwrap().len() <= 20);
+}
+
+#[test]
+fn a_new_game_saved_at_once_loads_as_a_new_game() {
+    // New game on the title screen saves the fresh game in its slot.
+    let world = at("pier");
+    let loaded = World::load(1, Tuning::default(), &world.save().unwrap()).unwrap();
+    assert_eq!(loaded.day.number, 1);
+    assert!(loaded.training.passed.is_empty(), "the pier's courses still to take");
+    assert!(port::hud::welcome_shown(&loaded));
+}

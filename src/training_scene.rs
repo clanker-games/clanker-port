@@ -1,4 +1,4 @@
-//! Drawing the training shed (M42): the hut at the quay's west end, the
+//! Drawing the training shed (M42): the hut on the pier, the
 //! shed's cards over the waiting port, the bars over a practice, and the
 //! arrows that point the way to the shed and to a job just learned.
 
@@ -128,7 +128,7 @@ pub fn card(world: &World, d: &mut DrawList) {
     match &shed.stage {
         Stage::List => list(world, shed.pick, d),
         Stage::Brief { job } => brief(*job, d),
-        Stage::Passed { job, first, .. } => passed(*job, *first, d),
+        Stage::Passed { job, first, .. } => passed(*job, *first, training::waiting(world).first().copied(), d),
         Stage::Failed { why, .. } => failed(why, d),
         Stage::Practice { .. } => {}
     }
@@ -191,15 +191,19 @@ fn failed(why: &str, d: &mut DrawList) {
     d.text(vec2(10.0, 78.0), "X: back to the course card.", pal::FOAM).tag("training_failed", 3);
 }
 
-fn passed(job: Job, first: bool, d: &mut DrawList) {
+fn passed(job: Job, first: bool, next: Option<Job>, d: &mut DrawList) {
     let lines: Vec<String> = if first {
+        let then = match next {
+            Some(next) => format!("Next: the {} course.", next.name()),
+            None => "An arrow shows the way there.".to_string(),
+        };
         vec![
             format!("{} work is yours now.", job.hand_name()),
             "It counts as your first clean one.".to_string(),
             String::new(),
             "Find it at".to_string(),
             training::whereabouts(job).to_string(),
-            "An arrow shows the way there.".to_string(),
+            then,
         ]
     } else {
         vec![format!("{}: done cleanly again.", job.name()), "Practice keeps it sharp.".to_string()]

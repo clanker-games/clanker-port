@@ -173,14 +173,14 @@ pub fn build(world: &mut World, name: &str) {
         "training" => {
             open_quay(world);
             world.quay.due.clear();
-            world.training = crate::training::Training::new_game();
+            world.training = crate::training::Training::pier_known();
             world.worker.pos = crate::layout::training::DOOR + vec2(-20.0, 0.0);
         }
         // The whole port built and only the pier's jobs learned, you in the
         // shed in the pilot's course, at the post as the Panamax comes.
         "course" => {
             build(world, "full_port");
-            world.training = crate::training::Training::new_game();
+            world.training = crate::training::Training::pier_known();
             world.worker.pos = crate::layout::training::DOOR;
             let p = crate::training::practice_of(Job::Pilot, &world.tuning);
             let pick = world.port.jobs().iter().position(|j| *j == Job::Pilot).unwrap_or(0);

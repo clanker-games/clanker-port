@@ -25,8 +25,7 @@ use crate::mastery::{Job, Mastery};
 use crate::worker::{Hands, Worker};
 use crate::{Event, Tuning, seconds};
 
-/// Where the forklift may drive: the quay and its yard, right of the pier
-/// and east of the training shed.
+/// Where the forklift may drive: the quay and its yard, right of the pier.
 pub const DRIVE: Rect = crate::layout::spread(Rect::new(QUAY_X + 60.0, 108.0, 238.0, 64.0));
 
 /// Where the forklift may drive, down to the warehouse's door once it is
@@ -225,6 +224,7 @@ pub fn drive(
         let forks = forklift.forks();
         let speed = forklift.speed();
         let capacity = quay.capacity(tuning);
+        let yard_open = quay.yard_open(tuning);
         let pallets = &mut quay.pallets;
         match on_forks(pallets, second) {
             None => {
@@ -256,7 +256,7 @@ pub fn drive(
                         events.push(Event::PalletStored { pallet: pallet.id, at: Place::NONE });
                         quay.stock.push(pallet);
                     }
-                } else if let Some(slot) = slot {
+                } else if let Some(slot) = slot.filter(|_| yard_open) {
                     let pallet = &mut pallets[k];
                     pallet.spot = Spot::Yard { slot, left: seconds(tuning.forklift.truck_seconds) };
                     if !pallet.paid {

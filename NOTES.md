@@ -11,7 +11,13 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- A new game now starts at the training shed, which stands on the pier from the first morning, between the pump and the fish stall. The yellow arrow leads you there, and you learn tying off, fuelling and the chandler's stores in three short practices, one after another, before the first boat. The day waits while you are inside.
+- Fuel is now the quickest job to master: 20 clean fills instead of 28, so the first hand can be hired sooner.
+
 ## Interface
+
+- Once the warehouse is built, the yellow pallet squares in the quay's yard are only painted while the warehouse is full or a pallet waits there. With room inside, pallets go straight to the warehouse door.
+- The game now opens on a title screen: Continue, New game and Load, with three save slots, each showing its day and money. Your old save is in slot 1.
 
 ## Fixes
 

@@ -401,6 +401,21 @@ After M41, each its own milestone if the yard plays well:
 - Start: `coal`, in `docs/try-it.md`.
 - Not settled: whether a quarter rake's coal is the right pace for a person, and whether the stop should cost money; the stage and crane were looked at only in headless shots. No one has heard the three sounds.
 
+### After v7: the pier's courses first, and a title screen: done
+
+- Matthew asked on 2026-12-17: the training didn't cover the start of the game, the first boat had to be worked out alone, and the shed wasn't on the map (it came with the small quay); and for a menu with new game, continue and load.
+- The shed stands on the pier from the first morning (`layout::training`, x 108 to 156, above the ferry's car park, its door at 132, 153), drawn always; `training::built` is always true. The forklift's drive is unchanged.
+- A new game knows no job (`Training::new_game`); `Training::pier_known` is the old new game, used by the `training` and `course` starts. `World::act` now bars your own mooring, fuel and stores presses until their course is passed, but lets you finish or put down what is in hand. The hint line says "Learn the jobs at the training shed." until the pier's three are learned, and a waiting course now beats the next goal on a quiet hint line.
+- A passed card with another course waiting says "Z: the next course. X: back to work.", Z opening the next waiting course's card; with none waiting it is as before. The card says which course is next in place of the arrow's line.
+- The welcome card says to learn each job at the shed first, the arrow showing it.
+- `autopilot::next_input` takes the pier's courses first on a new game (`learn_the_pier`), so every test that plays a first morning by it learns the pier before its first boat.
+- `Game::SLOTS` is 3 and `Game::summary` is "Day N, $M" of the day a load starts on: the shipped player opens on the engine's title screen (Continue, New game, Load, Delete). The old `save.json` moves to slot 1.
+- Asked the same day: one pier job a little quicker to master, so the first hire comes sooner. Fuel's levels are now 4, 11 and 20 clean fills (were 5, 14, 28): the fuel hand can be hired after about 20 boats, not 28, about two good days. 3, 8, 16 was tried first and broke the rule that no job climbs two levels in one day (a perfect first day fills 10).
+- Asked the same day: the yard's yellow slots looked unused once the warehouse was built. They were only an overflow for a full warehouse. Now `Quay::yard_open` (no warehouse, or a full one) is when a pallet may be set in a slot, and `Quay::yard_shown` (that, or a pallet still in the yard) when they are painted; with room inside, Z at a slot sets nothing down. `tests/warehouse.rs` checks both.
+- Checks: `tests/training.rs` (a new game knows nothing and the shed is on the pier with its arrow; the pier barred before its courses; the three courses in a row by the autopilot, then the first boat paid; the passed card's Z to the next course), `tests/save.rs` (three slots and the summary; a new game's save loads as a new game). `tests/visit.rs`' first visit starts with the pier known, so its events are the visit's own.
+- Pictures: `out/shots-start/door.png` (at the shed's door, 3 new courses), `out/shots-start/list.png` (the shed's list on a new game).
+- Not settled: the title screen was only read from the engine's guide, not seen; a practice's events still play their sounds and reach the port's toasts.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

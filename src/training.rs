@@ -1,5 +1,4 @@
-//! The training shed (M42), at the small quay's west end and built with it.
-//! A job you have not worked before must be learned there before you can do
+//! The training shed (M42), on the pier from the first morning. A job you have not worked before must be learned there before you can do
 //! it: the shed lists a course for each job the port has, and a course is a
 //! practice of its own, a copy of the port set up for that job, where you
 //! are walked through it step by step until you have done it once cleanly.
@@ -32,8 +31,9 @@ pub const FOUND_REACH: f32 = 24.0;
 /// What you have learned, and the shed while it is open.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Training {
-    /// The jobs whose course you have passed. A new game starts with the
-    /// pier's three; a start made for testing, with every job.
+    /// The jobs whose course you have passed. A new game starts with none,
+    /// so the pier's three are learned before the first boat; a start made
+    /// for testing knows every job.
     pub passed: Vec<Job>,
     /// Jobs passed whose place you have not been to since: an arrow points
     /// the way to the first.
@@ -49,8 +49,14 @@ impl Default for Training {
 }
 
 impl Training {
-    /// A new game: only the pier's jobs known.
+    /// A new game: no job known yet.
     pub fn new_game() -> Training {
+        Training { passed: Vec::new(), ..Training::default() }
+    }
+
+    /// A port that knows the pier's jobs and no more: a new game once its
+    /// three courses are passed.
+    pub fn pier_known() -> Training {
         Training { passed: Job::PIER.to_vec(), ..Training::default() }
     }
 
@@ -93,9 +99,9 @@ pub fn waiting(world: &World) -> Vec<Job> {
     world.port.jobs().into_iter().filter(|job| !world.training.knows(*job)).collect()
 }
 
-/// The shed is built: it comes with the small quay.
-pub fn built(world: &World) -> bool {
-    world.port.quay_open()
+/// The shed is built: it stands on the pier from the first morning.
+pub fn built(_world: &World) -> bool {
+    true
 }
 
 /// You stand at the shed's door with your hands free, the day under way.
@@ -222,12 +228,19 @@ pub fn step(world: &mut World, input: &Input, newly: Input, events: &mut Vec<Eve
             }
         }
         Stage::Passed { job, first, since } => {
-            if since >= seconds(0.5) && newly.a {
+            let next = jobs.iter().copied().find(|j| !world.training.knows(*j));
+            if since >= seconds(0.5) && newly.a && let Some(next) = next {
+                // Another course waits: straight on to its card.
+                events.push(Event::CardOpened);
+                shed.pick = jobs.iter().position(|j| *j == next).unwrap_or(shed.pick);
+                Stage::Brief { job: next }
+            } else if since >= seconds(0.5) && (newly.a || (next.is_some() && newly.b)) {
+                // Back to work: Z with nothing left to learn, X with more.
                 close = true;
                 Stage::List
             } else if since >= seconds(0.5) && newly.b {
+                // More courses, to take again.
                 events.push(Event::CardOpened);
-                shed.pick = jobs.iter().position(|j| !world.training.knows(*j)).unwrap_or(shed.pick);
                 Stage::List
             } else {
                 Stage::Passed { job, first, since: since + 1 }
@@ -387,6 +400,7 @@ pub fn hint(world: &World) -> Option<String> {
             Stage::List => "Z: take the course. X: leave.",
             Stage::Brief { .. } => "Z: start the practice. X: back.",
             Stage::Practice { .. } => return None,
+            Stage::Passed { .. } if !waiting(world).is_empty() => "Z: the next course. X: back to work.",
             Stage::Passed { .. } => "Z: back to work. X: more courses.",
             Stage::Failed { .. } => "Z: try again. X: back to the card.",
         }

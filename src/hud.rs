@@ -13,7 +13,7 @@ use crate::layout::terminal::{GROUND, LANE_Y, SLOTS, slot};
 use crate::layout::{APRON, BINS, BOLLARDS, HANDOFF, LOCKS, PUMP, QUAY_END, QUAY_X, YARD_SLOTS, quay_below};
 use crate::terminal::{self, Feeder, Phase as FeederPhase, ROW_NAMES};
 use crate::quay::{self, Coaster};
-use crate::mastery::TOP;
+use crate::mastery::{Job, TOP};
 use crate::mooring::{self, in_band, meter};
 use crate::scene::pal;
 use crate::shunt::{Kind, Road};
@@ -76,13 +76,15 @@ pub fn draw(world: &World, d: &mut DrawList) {
 }
 
 /// The lines of the welcome card (M38), the first after the title.
-pub const WELCOME: [&str; 6] = [
+pub const WELCOME: [&str; 8] = [
     "Arrows: walk or steer",
     "Z: use what you stand by",
     "X: put down or step off",
     "Enter: the port board",
-    "Work the pier, earn, build,",
-    "and hire hands as you learn.",
+    "First learn each job at the",
+    "shed. The arrow shows it.",
+    "Then work the pier, earn,",
+    "build, and hire hands.",
 ];
 
 /// Whether the welcome card shows: on the first morning of a new game,
@@ -111,7 +113,11 @@ fn welcome(d: &mut DrawList) {
     d.text(vec2((W - 8.0 * title.len() as f32) / 2.0, at.y + 4.0), title, pal::YELLOW).tag("welcome", 1);
     d.line(vec2(at.x + 8.0, at.y + 15.0), vec2(at.x + w - 9.0, at.y + 15.0), pal::PLANK).tag("welcome", 0);
     for (k, line) in WELCOME.iter().enumerate() {
-        let colour = if k < 4 { pal::HULL_LIT } else { pal::FOAM };
+        let colour = match k {
+            0..4 => pal::HULL_LIT,
+            4 | 5 => pal::YELLOW,
+            _ => pal::FOAM,
+        };
         d.text(vec2(at.x + 8.0, at.y + 19.0 + 10.0 * k as f32), *line, colour).tag("welcome", 2);
     }
     let go = "Walk to start.";
@@ -1066,9 +1072,14 @@ pub fn hint(world: &World) -> String {
     if let Some(hint) = crate::training::door_hint(world) {
         return hint;
     }
+    // Before the pier's jobs are learned, the shed comes first.
+    if Job::PIER.iter().any(|job| !world.training.knows(*job)) {
+        return "Learn the jobs at the training shed.".to_string();
+    }
     let hint = work_hint(world);
     // With nothing to do here, a course waiting at the shed is (M42).
-    if QUIET.contains(&hint.as_str()) && crate::training::built(world) && !crate::training::waiting(world).is_empty() {
+    let quiet = QUIET.contains(&hint.as_str()) || hint.starts_with("Next goal:");
+    if quiet && crate::training::built(world) && !crate::training::waiting(world).is_empty() {
         return "New course: go to the training shed.".to_string();
     }
     hint

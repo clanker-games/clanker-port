@@ -125,7 +125,6 @@ pub fn draw(world: &World, d: &mut DrawList) {
         quay_scene::coasters(world, d);
         quay_scene::breakwater(world.frame, d);
         quay_scene::yard(world, d);
-        crate::training_scene::shed(world, d);
         if world.port.warehouse() {
             quay_scene::warehouse(world, d);
             quay_scene::dock_truck(world, d);
@@ -136,6 +135,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     }
     d.sprite("pump", PUMP).tag("pump", 0);
     shed(d);
+    crate::training_scene::shed(world, d);
     if world.port.market() {
         market_stall(world, d);
     }

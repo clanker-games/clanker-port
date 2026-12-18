@@ -20,6 +20,8 @@ fn goal_rewards(events: &[Event]) -> i64 {
 #[test]
 fn a_whole_visit_done_well_pays_berth_fuel_tips_and_the_quick_bonus() {
     let mut world = World::new(1, Tuning::default());
+    // The pier's courses already passed, so the events are the visit's own.
+    world.training = port::training::Training::pier_known();
     let events = play_until(&mut world, 60 * 120, next_input, |w| !w.ledger.bills.is_empty());
     let bill = world.ledger.last().unwrap().clone();
     let pay = &world.tuning.pay;

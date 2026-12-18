@@ -170,11 +170,14 @@ fn coaster(world: &World, c: &Coaster, d: &mut DrawList) {
     }
 }
 
-/// The yard's slots, painted on the ground, and the pallets on the apron and
-/// in the yard.
+/// The yard's slots, painted on the ground while they are in use (with the
+/// warehouse, only once it is full or a pallet waits in the yard), and the
+/// pallets on the apron and in the yard.
 pub fn yard(world: &World, d: &mut DrawList) {
-    for (k, at) in YARD_SLOTS.iter().enumerate() {
-        d.rect_outline(Rect::centered(*at - vec2(0.0, 3.0), 14.0, 9.0), pal::YELLOW).tag("slot", k as u32);
+    if world.quay.yard_shown(&world.tuning) {
+        for (k, at) in YARD_SLOTS.iter().enumerate() {
+            d.rect_outline(Rect::centered(*at - vec2(0.0, 3.0), 14.0, 9.0), pal::YELLOW).tag("slot", k as u32);
+        }
     }
     d.rect_outline(Rect::centered(APRON - vec2(0.0, 3.0), 14.0, 9.0), pal::HULL_LIT).tag("apron", 0);
     for p in &world.quay.pallets {
