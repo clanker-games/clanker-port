@@ -1345,10 +1345,7 @@ impl World {
     /// The world's x at the canvas's left edge: the view follows you along the
     /// quay once it is open.
     pub fn camera_x(&self) -> f32 {
-        if !self.port.quay_open() {
-            return 0.0;
-        }
-        (self.focus().x - layout::SCREEN_W / 2.0).clamp(0.0, self.width() - layout::SCREEN_W)
+        (self.focus().x - layout::SCREEN_W / 2.0).clamp(layout::WEST, self.width() - layout::SCREEN_W)
     }
 
     /// Steps past closing that work goes on: longer under floodlights.

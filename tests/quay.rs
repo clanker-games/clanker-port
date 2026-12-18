@@ -84,7 +84,8 @@ fn no_coaster_comes_before_the_quay_is_built() {
     let mut world = World::new(5, Tuning::default());
     let events = play_until(&mut world, 60 * 60 * 6, port::autopilot::next_input, |w| !w.day.working());
     assert!(!events.iter().any(|e| matches!(e, Event::CoasterArriving { .. } | Event::CoasterWaiting { .. })));
-    assert_eq!(world.camera_x(), 0.0);
+    // The view only scrolls over the pier and its west strip.
+    assert!((port::layout::WEST..=0.0).contains(&world.camera_x()), "{}", world.camera_x());
 }
 
 #[test]
@@ -319,7 +320,7 @@ fn a_coaster_sails_with_what_is_left_well_past_closing() {
 fn the_view_follows_you_along_the_quay() {
     let mut world = at("quay");
     world.worker.pos = vec2(20.0, 130.0);
-    assert_eq!(world.camera_x(), 0.0);
+    assert_eq!(world.camera_x(), port::layout::WEST, "over the west strip");
     world.worker.pos = vec2(400.0, 130.0);
     assert_eq!(world.camera_x(), 400.0 - SCREEN_W / 2.0);
     world.worker.pos = vec2(630.0, 130.0);

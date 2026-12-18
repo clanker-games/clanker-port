@@ -81,8 +81,8 @@ pub const WELCOME: [&str; 8] = [
     "Z: use what you stand by",
     "X: put down or step off",
     "Enter: the port board",
-    "First learn each job at the",
-    "shed. The arrow shows it.",
+    "Each day starts at the shed.",
+    "Z at its door: learn a job.",
     "Then work the pier, earn,",
     "build, and hire hands.",
 ];

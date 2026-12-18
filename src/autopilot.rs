@@ -15,7 +15,7 @@ use crate::day::Stage;
 use crate::fuel::PUMP_REACH;
 use crate::forklift::{self, FORKS};
 use crate::layout::warehouse::DOOR;
-use crate::layout::{APRON, BINS, BOLLARDS, FUEL_SPOT, HANDOFF, LOCKS, PUMP, WORKER_START, YARD_SLOTS, quay_below};
+use crate::layout::{APRON, BINS, BOLLARDS, FUEL_SPOT, HANDOFF, LOCKS, PIER_HOME, PUMP, YARD_SLOTS, quay_below};
 use crate::quay;
 use crate::deep;
 use crate::bunker::{self, Bunker};
@@ -44,7 +44,7 @@ pub fn next_input(world: &World) -> Input {
     if let Some(input) = learn_the_pier(world) {
         return input;
     }
-    drive(world, &world.worker, world.prev_input.a, &Job::ALL, WORKER_START, Berths::Both)
+    drive(world, &world.worker, world.prev_input.a, &Job::ALL, PIER_HOME, Berths::Both)
 }
 
 /// A new game's first steps: with a pier job still to learn, to the

@@ -11,6 +11,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- The training shed has moved off the ferry's car park to a new stretch of pier west of the pump, and each day now starts at its door. The view scrolls west to show it.
+
 ## Interface
 
 ## Fixes

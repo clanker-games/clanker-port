@@ -16,29 +16,31 @@ use crate::terminal_scene::{Look, container};
 pub fn land(world: &World, d: &mut DrawList) {
     let w = world.width();
     let bottom = world.bottom();
+    // From the west strip on.
+    let x0 = crate::layout::WEST;
     // On from the yard's paving, its rows 16 apart from the quay's edge.
     let top = QUAY_BOTTOM + 16.0 * ((crate::layout::LAND_H - QUAY_BOTTOM) / 16.0).ceil();
-    scene::paving_to(0.0, w, top, LAND_BOTTOM, d);
-    let road = Rect::new(0.0, ROAD_Y - 9.0, w, 18.0);
+    scene::paving_to(x0, w, top, LAND_BOTTOM, d);
+    let road = Rect::new(x0, ROAD_Y - 9.0, w - x0, 18.0);
     d.noise(road, &[pal::IRON_DARK, pal::YARD_DARK], 3, 41).tag("road", 0);
-    d.line(vec2(0.0, road.y), vec2(w, road.y), pal::YARD_LIT).tag("road", 0);
-    d.line(vec2(0.0, road.bottom()), vec2(w, road.bottom()), pal::INK).tag("road", 0);
-    let mut x = 4.0;
+    d.line(vec2(x0, road.y), vec2(w, road.y), pal::YARD_LIT).tag("road", 0);
+    d.line(vec2(x0, road.bottom()), vec2(w, road.bottom()), pal::INK).tag("road", 0);
+    let mut x = x0 + 4.0;
     while x < w {
         d.line(vec2(x, ROAD_Y), vec2(x + 6.0, ROAD_Y), pal::HULL_LIT);
         x += 14.0;
     }
     // A strip of grass, the sidings if built, and a fence at the back edge.
-    d.rect(Rect::new(0.0, road.bottom() + 1.0, w, bottom - road.bottom()), pal::GREEN_DARK).tag("verge", 0);
+    d.rect(Rect::new(x0, road.bottom() + 1.0, w - x0, bottom - road.bottom()), pal::GREEN_DARK).tag("verge", 0);
     if world.port.rail() {
         sidings(world, d);
     }
-    let mut x = 2.0;
+    let mut x = x0 + 2.0;
     while x < w {
         d.line(vec2(x, bottom - 4.0), vec2(x, bottom - 1.0), pal::YARD_LIT);
         x += 8.0;
     }
-    d.line(vec2(0.0, bottom - 3.0), vec2(w, bottom - 3.0), pal::YARD_LIT).tag("fence", 0);
+    d.line(vec2(x0, bottom - 3.0), vec2(w, bottom - 3.0), pal::YARD_LIT).tag("fence", 0);
 }
 
 /// The two sidings below the road on their ballast, the second only once

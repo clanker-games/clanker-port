@@ -42,15 +42,20 @@ pub const fn spread(r: Rect) -> Rect {
 /// bottom as first laid out, spread. The view scrolls down to it.
 pub const LAND_H: f32 = down(SCREEN_H);
 
+/// Where the port begins on the west: a strip of pier west of the canvas's
+/// first screen, where the training shed stands. The view scrolls over it.
+pub const WEST: f32 = -64.0;
+
 /// Where the worker may stand.
-pub const WALK: Rect = spread(Rect::new(6.0, 106.0, 308.0, 68.0));
+pub const WALK: Rect = spread(Rect::new(WEST + 6.0, 106.0, 308.0 - WEST, 68.0));
 
 /// The middle of a boat at its berth.
 pub const BERTH: Vec2 = vec2(160.0, 89.0);
 /// A boat comes in from here, off the top edge, heading south.
 pub const BOAT_IN: Vec2 = vec2(250.0, -40.0);
-/// A worked boat leaves to here, off the left edge, the way its bow points.
-pub const BOAT_OUT: Vec2 = vec2(-60.0, BERTH.y);
+/// A worked boat leaves to here, off the left edge, the way its bow points:
+/// out of sight past the west strip.
+pub const BOAT_OUT: Vec2 = vec2(WEST - 60.0, BERTH.y);
 
 /// The bow bollard, then the stern bollard, on the quay's edge.
 pub const BOLLARDS: [Vec2; 2] = [vec2(120.0, 106.0), vec2(200.0, 106.0)];
@@ -66,8 +71,12 @@ pub const FUEL_SPOT: Vec2 = vec2(164.0, 108.0);
 /// The fuel pump in the yard, where the hose starts and the nozzle hangs.
 pub const PUMP: Vec2 = at(44.0, 140.0);
 
-/// Where the worker starts a day.
-pub const WORKER_START: Vec2 = at(80.0, 130.0);
+/// Where the worker starts a day: at the training shed's door.
+pub const WORKER_START: Vec2 = training::DOOR;
+
+/// Where a good hand waits on the pier between boats, by the pump and the
+/// bollards.
+pub const PIER_HOME: Vec2 = at(80.0, 130.0);
 
 /// The point on the quay's edge nearest a point of the boat: where a worker
 /// stands to take a line from it.
@@ -104,9 +113,9 @@ pub const QUAY_END: f32 = PORT_W;
 /// The port once the container berth is built: a third screen.
 pub const TERMINAL_W: f32 = 960.0;
 /// Where the worker may stand once the container berth is built.
-pub const TERMINAL_WALK: Rect = spread(Rect::new(6.0, 106.0, 948.0, 68.0));
+pub const TERMINAL_WALK: Rect = spread(Rect::new(WEST + 6.0, 106.0, 948.0 - WEST, 68.0));
 /// Where the worker may stand once the quay is built.
-pub const QUAY_WALK: Rect = spread(Rect::new(6.0, 106.0, 628.0, 68.0));
+pub const QUAY_WALK: Rect = spread(Rect::new(WEST + 6.0, 106.0, 628.0 - WEST, 68.0));
 /// Where the quay starts: right of the pier.
 pub const QUAY_X: f32 = 330.0;
 
@@ -161,17 +170,17 @@ pub const FORKLIFT_HOME: Vec2 = at(606.0, 140.0);
 /// Where the second forklift is parked, below the first.
 pub const SECOND_HOME: Vec2 = at(606.0, 162.0);
 
-/// The training shed on the pier, between the pump and the fish stall, above
-/// the ferry's car park (M42): there from the first morning, where you take
-/// a course before working a job that is new to you.
+/// The training shed on the pier's west strip, west of the pump (M42):
+/// there from the first morning, where each day starts and where you take a
+/// course before working a job that is new to you.
 pub mod training {
-    use super::down;
+    use super::{WEST, down};
     use engine::prelude::*;
 
     /// The shed's walls, from above.
-    pub const SHED: Rect = Rect { x: 108.0, y: down(126.0), w: 48.0, h: 22.0 };
+    pub const SHED: Rect = Rect { x: WEST + 8.0, y: down(126.0), w: 48.0, h: 22.0 };
     /// Where you stand at its door to go in.
-    pub const DOOR: Vec2 = Vec2 { x: 132.0, y: down(126.0) + 26.0 };
+    pub const DOOR: Vec2 = Vec2 { x: WEST + 32.0, y: down(126.0) + 26.0 };
 }
 
 /// The warehouse by the small quay, south of its yard, built after the gate.
@@ -445,7 +454,7 @@ pub mod east {
     pub const QUAY_X0: f32 = 960.0;
     pub const QUAY_X1: f32 = 1280.0;
     /// Where workers may stand.
-    pub const WALK: Rect = super::spread(Rect::new(6.0, 106.0, 1268.0, 68.0));
+    pub const WALK: Rect = super::spread(Rect::new(super::WEST + 6.0, 106.0, 1268.0 - super::WEST, 68.0));
     /// The east berth's tug, in its own (the box berth's) coordinates: its
     /// mooring and stair, and how far west it may drive. West of that lies
     /// the box berth's water and its pilot station, so it keeps the berth's

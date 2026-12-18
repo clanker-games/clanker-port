@@ -68,10 +68,18 @@ fn a_new_game_knows_nothing_and_the_shed_is_on_the_pier() {
     assert!(world.training.passed.is_empty());
     assert_eq!(training::waiting(&world), Job::PIER.to_vec(), "the pier's three courses wait");
     assert!(training::built(&world), "the shed stands from the first morning");
-    const { assert!(DOOR.x < port::layout::SCREEN_W, "on the pier, in view") };
+    const { assert!(DOOR.x < 0.0, "on the west strip, past the first screen") };
     assert!(world.walk().contains(DOOR), "its door can be reached");
     assert!(drawn(&world, "training_shed", 0) > 0, "it is drawn");
+    // The day starts at its door.
+    assert_eq!(world.worker.pos, DOOR);
+    assert_eq!(port::hud::hint(&world), "Z: the training shed. 3 new courses.");
+    assert_eq!(training::pointing_at(&world), None, "no arrow needed at the door");
+    // Away from it, an arrow points the way back.
+    let mut world = world;
+    world.worker.pos = port::layout::PIER_HOME;
     assert_eq!(training::pointing_at(&world), Some(DOOR), "an arrow points at it");
+    assert!(drawn(&world, "marker", 0) > 0);
     assert_eq!(port::hud::hint(&world), "Learn the jobs at the training shed.");
     // A start made for testing knows every job.
     assert_eq!(at("full_port").training.passed, Job::ALL.to_vec());
@@ -367,4 +375,23 @@ fn course_words_fit() {
         assert!(format!("{} work is yours now.", job.hand_name()).len() <= 37);
         let _ = courses::course(job);
     }
+}
+
+#[test]
+fn each_day_starts_at_the_shed_on_the_west_strip() {
+    let world = at("full_port");
+    assert_eq!(world.worker.pos, port::layout::WORKER_START);
+    assert!(training::at_door(&world), "Z goes straight in");
+    assert_eq!(world.camera_x(), port::layout::WEST, "the view on the west strip");
+    // The shed stands clear of the ferry's car park.
+    let shed = port::layout::training::SHED;
+    for bay in port::layout::ferry::BAYS {
+        assert!(bay.x - port::layout::ferry::BAY_W / 2.0 > shed.right(), "bay at {bay:?}");
+    }
+    // After a day's work, the next morning starts back at its door.
+    let mut world = at("closing");
+    let day = world.day.number;
+    play_until(&mut world, 60 * 60 * 4, autopilot::next_input, |w| w.day.number > day);
+    assert!(world.day.working());
+    assert_eq!(world.worker.pos, DOOR);
 }

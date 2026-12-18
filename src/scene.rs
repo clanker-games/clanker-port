@@ -576,15 +576,17 @@ pub fn lapping(frame: u64, tide: f32, x0: f32, x1: f32, d: &mut DrawList) {
 /// Water above the quay's edge, the planks of the quay, the yard below, and
 /// the odds and ends about it.
 fn ground(frame: u64, tide: f32, d: &mut DrawList) {
-    water(frame, 0.0, W, QUAY_EDGE, 7, d);
-    lapping(frame, tide, 0.0, W, d);
-    edge_tiles("deck", 4, 0.0, W, 32.0, d);
-    fenders(14.0, W, d);
+    // From the west strip, where the training shed stands, to the pier's end.
+    let x0 = crate::layout::WEST;
+    water(frame, x0, W, QUAY_EDGE, 7, d);
+    lapping(frame, tide, x0, W, d);
+    edge_tiles("deck", 4, x0, W, 32.0, d);
+    fenders(x0 + 14.0, W, d);
 
     // The yard, paved, and a yellow safety line along the quay.
-    paving(0.0, W, QUAY_BOTTOM, d);
-    d.rect(Rect::new(0.0, QUAY_BOTTOM, W, 1.0), pal::NIGHT);
-    let mut x = 0.0;
+    paving(x0, W, QUAY_BOTTOM, d);
+    d.rect(Rect::new(x0, QUAY_BOTTOM, W - x0, 1.0), pal::NIGHT);
+    let mut x = x0;
     while x < W {
         d.rect(Rect::new(x, QUAY_BOTTOM + 4.0, 6.0, 1.0), pal::YELLOW);
         x += 10.0;

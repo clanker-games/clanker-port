@@ -416,6 +416,15 @@ After M41, each its own milestone if the yard plays well:
 - Pictures: `out/shots-start/door.png` (at the shed's door, 3 new courses), `out/shots-start/list.png` (the shed's list on a new game).
 - Not settled: the title screen was only read from the engine's guide, not seen; a practice's events still play their sounds and reach the port's toasts.
 
+### After v8: the shed to the west strip, each day starting there: done
+
+- Matthew asked on 2026-12-18: the shed blocked the ferry's car park; make the map a little bigger to the left, put it there, and start each day at it.
+- The port now begins at `layout::WEST`, -64: the pier's water, planks and paving, and below them the gate's land, road, verge and fence, are drawn from there. Every walk rect starts at `WEST + 6`, and `World::camera_x` follows you from the first morning, clamped to `WEST`, so before the quay the view scrolls 64 px over the strip and back.
+- The shed stands on the strip (`SHED` x -56 to -8, door at -32, 153). `WORKER_START` is its door: each morning starts there, Z going straight in. The autopilot's idle home stays where the day used to start, `layout::PIER_HOME`. A leaving boat's exit, `BOAT_OUT`, moved 64 px further west to stay out of sight.
+- The welcome card: "Each day starts at the shed. Z at its door: learn a job."
+- Checks: `tests/training.rs` (the day starts at the door with no arrow and an arrow back to it from the pier; each morning at the door, the shed clear of the car park, the view on the strip); `tests/quay.rs`' view checks allow the strip.
+- Pictures: `out/shots-west/start.png` (the first morning at the shed), `out/shots-west/full.png` (the grown port's morning), `out/shots-west/full_down.png` (the strip below the yards, by the coal stage).
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.
