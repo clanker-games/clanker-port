@@ -364,9 +364,9 @@ pub const COURSES: [Course; 20] = [
         setup: keep,
         steps: &[
             Step::new("stacker_on", "Z by the stacker to climb on", |w| holds(w, Hands::Stacker))
-                .marker(|w| over(w.terminal.stacker.pos)),
+                .marker(|w| over(w.terminal.stackers[0].pos)),
             Step::new("stacker_lift", "Slow by a yard box, Z to lift it", |w| {
-                w.terminal.boxes.iter().any(|b| b.spot == Spot::Stacker)
+                w.terminal.boxes.iter().any(|b| matches!(b.spot, Spot::Stacker { .. }))
             }),
             Step::new("stacker_load", "To a truck waiting for it, slow, Z", |w| passed(w, Job::Stacker))
                 .marker(|w| w.terminal.trucks.iter().find(|t| t.cargo.is_none()).and_then(|t| over(t.pos))),

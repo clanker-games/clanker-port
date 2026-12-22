@@ -2,7 +2,7 @@
 
 ## Status (2026-12-17)
 
-M1 to M43 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 400 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M40 are on `main` in clanker-games/clanker-port.
+M1 to M43 are done and tested headless (M17 on are listed below); M8 added sound, reefers, customs, the Neo-Panamax and the art pass, M9 the east berth, M10 the harbor master's board and the ULCV, M11 the truck gate and the reach stacker, M12 the railhead, M13 the warehouse, M14 a long run checking the pace, M15 three upgrades for late money, M16 smoother ships and a framed board; 429 tests pass and `cargo lint` is clean. `cargo sim run --set start=channel` opens with you on a Panamax's bridge at the channel's mouth, `--set start=turning` with you in the tug beside a Panamax off its berth; `cargo sim run --set start=basin --input "$(cat out/deep.script)" --sheet every:900 --frames 14400` (after `cargo test` writes the script) is a whole day where you board a Panamax as its pilot, bring it up the channel, take the tug and push it alongside, then unload it with the crane and the tractor. M1 to M40 are on `main` in clanker-games/clanker-port.
 
 Not checked yet: playing any of it in the window with `cargo play` (only headless runs were possible where it was built), how the controls feel at full speed, whether a 4-minute day is too busy or too slow for a person, whether hires feel worth their wage, how the forklift's weight, the crane's swing, the ship's slow helm and the tug's push feel under real keys, and how the board reads and clicks with a real mouse. No one has heard the sounds yet.
 
@@ -447,6 +447,16 @@ After M41, each its own milestone if the yard plays well:
 - The autopilot sorts the `shunt` start's rake with a plain push and Z; it no longer works out the speed or backs off for a run.
 - Checks: `tests/shunt.rs`, each of these headless, one test a rake sorted with right held, the lever and Z.
 - Not settled: how it feels in a person's hands, and whether sorting is now too easy; it was driven only headless.
+
+### More reach stackers: done
+
+- Matthew asked on 2026-12-21: loading the trucks and trains takes too long; let us buy more reach stackers and hire more workers to drive them.
+- Two upgrades, `Project::Stacker2` ($10000, 1 day, after the gate) and `Project::Stacker3` ($14000, 1 day, after the second): each gives both berths one more. `Terminal::stackers` holds them, `gate::home_of` is where each is parked, `Worker::unit` is which one its driver is on and `Spot::Stacker { unit }` whose arms a box is on. The second forklift goes by `unit` too; a save's old `second` still loads.
+- `Hand::unit` is the machine a hand is hired for, `crew::units` how many a job has at a berth, and the Crew tab has a row for each: "Stacker 2", "Stacker E3".
+- The drivers (`autopilot::stacker_goes`): the places wanted are shared out, the nearest pair first, one each, so no two go for the same box, truck or wagon. The train still comes first, but with two or more at work the last of them sees to the trucks meanwhile. A driver also takes a box to the bay of a truck still pulling in. They pay no mind to what you are doing on a stacker of your own.
+- What it does, in a crew's day at both berths (`rail_crew`, `shunt_crew`, `ulcv_crew` with the railhead): with one stacker a truck waits 9 to 13 s, with two about 1 s. The third takes nothing more off that, and 0 to 23 s off how long trains stand in the day with room and boxes for them. The day earns about the same, for the boxes come off the ships no faster, and each driver's wage is on top.
+- Checks: `tests/stackers.rs` (buying, the Crew tab's rows, six drivers and their save, a save from before, climbing on the one by you, a hire on the other while you sit on one, a truck's wait with one and with two); `tests/progress.rs` buys and hires them all in its 56 days.
+- Start: `stacker_crew` (the shunting yard's day with three stackers at each berth and a driver for every one).
 
 ## Open questions
 

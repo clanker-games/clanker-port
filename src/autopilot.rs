@@ -150,12 +150,12 @@ fn work(world: &World, worker: &Worker, prev_a: bool, jobs: &[Job], home: Vec2, 
     }));
     others.retain(|other| !std::ptr::eq(other.worker, worker));
     match worker.hands {
-        Hands::Forklift => return Some(forklift_work(world, worker.second, prev_a, jobs.len() > 1)),
+        Hands::Forklift => return Some(forklift_work(world, worker.unit == 1, prev_a, jobs.len() > 1)),
         Hands::Crane => return Some(crane_work(world, prev_a, jobs.len() > 1)),
         Hands::Tractor => return Some(tractor_work(world, prev_a, jobs.len() > 1, home)),
         Hands::Pilot => return Some(pilot_work(world)),
         Hands::Tug => return Some(tug_work(world, prev_a, jobs.len() > 1)),
-        Hands::Stacker => return Some(stacker_work(world, prev_a, jobs.len() > 1)),
+        Hands::Stacker => return Some(stacker_work(world, worker, prev_a, jobs.len() > 1)),
         Hands::Barge => return Some(barge_work(world, prev_a, jobs.len() > 1)),
         Hands::Launch => return Some(launch_work(world, prev_a, jobs.len() > 1)),
         Hands::Shunter => return Some(shunter_work(world, prev_a, jobs.len() > 1)),
@@ -600,7 +600,7 @@ fn quay_work(
 
 /// Whether someone drives the first forklift, or with `second` the second.
 fn driven(world: &World, second: bool) -> bool {
-    world.workers().iter().any(|w| w.hands == Hands::Forklift && w.second == second)
+    world.workers().iter().any(|w| w.hands == Hands::Forklift && w.unit == u8::from(second))
 }
 
 /// With the warehouse open and room in it, the yard pallets to take in,
@@ -949,95 +949,149 @@ fn terminal_work(
     if jobs.contains(&Job::Tractor) && !taken(Hands::Tractor) && lane && !nearer(others, worker, Job::Tractor, tr) {
         return Some(arrive(worker.pos, tr, tuning.tractor.mount_reach - 3.0, press));
     }
-    let st = t.stacker.pos;
+    // A hire gets on any stacker nobody drives; you, only if nobody is on one.
+    let driven = stackers_driven(world);
     if jobs.contains(&Job::Stacker)
         && t.gate
-        && !taken(Hands::Stacker)
-        && (stacker_wanted(world) || t.on_stacker().is_some())
-        && !nearer(others, worker, Job::Stacker, st)
+        && (driven.is_empty() || jobs.len() == 1)
+        && let Some((unit, st)) = crate::gate::free_near(t, &driven, worker.pos)
+        && (stacker_wanted(world) || t.on_stacker(unit).is_some())
+        && !nearer(others, worker, Job::Stacker, st.pos)
     {
-        return Some(arrive(worker.pos, st, tuning.stacker.mount_reach - 3.0, press));
+        return Some(arrive(worker.pos, st.pos, tuning.stacker.mount_reach - 3.0, press));
     }
     None
 }
 
-/// Trucks are in for boxes, or coming.
-fn trucks_want(world: &World) -> bool {
-    world.terminal.trucks.iter().any(|truck| truck.phase != crate::gate::Phase::Out && truck.cargo.is_none())
+/// Trucks in for boxes, or coming.
+fn trucks_wanting(world: &World) -> usize {
+    world.terminal.trucks.iter().filter(|truck| truck.phase != crate::gate::Phase::Out && truck.cargo.is_none()).count()
 }
 
-/// A train stands with room, and rail boxes wait for it.
-fn train_wants(world: &World) -> bool {
-    crate::gate::train_room(&world.terminal) && crate::gate::for_rail(&world.terminal) > 0
-}
-
-/// Trucks or a train want boxes from the yard.
+/// Trucks want boxes from the yard, or a train stands with room and rail
+/// boxes wait for it.
 fn stacker_wanted(world: &World) -> bool {
-    trucks_want(world) || train_wants(world)
+    trucks_wanting(world) > 0 || (crate::gate::train_room(&world.terminal) && crate::gate::for_rail(&world.terminal) > 0)
 }
 
-/// The reach stacker driver's next move: lift a box from the yard while a
-/// truck is in or coming, or a train stands with room, take it to a waiting
-/// truck or an empty wagon as its mark says, and set it on, nearly stopped;
-/// a rail box with no train to take it goes back in its row. You climb off,
-/// `leave`, when the berth wants you more, or nothing wants boxes; a hired
-/// driver parks.
-fn stacker_work(world: &World, prev_a: bool, leave: bool) -> Input {
+/// Which of the berth's stackers have drivers.
+fn stackers_driven(world: &World) -> Vec<u8> {
+    world.workers().iter().filter(|w| w.hands == Hands::Stacker && !w.east).map(|w| w.unit).collect()
+}
+
+/// Shares `places` out among `units`, each at its point: the nearest pair
+/// first, one place each.
+fn share_out(mut units: Vec<(u8, Vec2)>, mut places: Vec<Vec2>) -> Vec<(u8, Vec2)> {
+    let mut out = Vec::new();
+    loop {
+        let pairs = units.iter().enumerate().flat_map(|(u, (_, at))| {
+            places.iter().enumerate().map(move |(p, place)| (u, p, at.distance(*place)))
+        });
+        let Some((u, p, _)) = pairs.min_by(|a, b| a.2.total_cmp(&b.2)) else {
+            return out;
+        };
+        out.push((units.remove(u).0, places.remove(p)));
+    }
+}
+
+/// Where stacker `me` goes next, its driver minding what the hired drivers of
+/// the berth's others go for, so no two want the same box, truck or wagon.
+/// With a box on: a waiting truck or an empty wagon as its mark says, or the
+/// bay of a truck still coming, and a rail box with no train back to its row.
+/// Empty: a box the train or a truck wants. The train comes first, for it
+/// leaves when its time is up; with two or more at work, the last sees to
+/// the trucks meanwhile.
+fn stacker_goes(world: &World, me: u8) -> Option<Vec2> {
+    let t = &world.terminal;
+    let mut units: Vec<u8> =
+        world.hires.iter().map(|h| &h.worker).filter(|w| w.hands == Hands::Stacker && !w.east).map(|w| w.unit).collect();
+    if !units.contains(&me) {
+        units.push(me);
+    }
+    units.sort_unstable();
+    let at = |unit: u8| (unit, t.stackers[usize::from(unit)].load_at());
+    let load = |unit: u8| t.on_stacker(unit).map(|k| &t.boxes[k]);
+    let wagons: Vec<Vec2> =
+        t.train.as_ref().map_or_else(Vec::new, |train| train.room().map(|w| train.wagon_at(w, t.track)).collect());
+    let find = |shared: Vec<(u8, Vec2)>| shared.into_iter().find(|(unit, _)| *unit == me).map(|(_, to)| to);
+    if let Some(mine) = load(me) {
+        let alike: Vec<(u8, Vec2)> =
+            units.iter().filter(|u| load(**u).is_some_and(|b| b.rail == mine.rail)).map(|u| at(*u)).collect();
+        if mine.rail {
+            let back = || t.free_slot_near(mine.row, at(me).1).map(|k| slot(mine.row, k));
+            return find(share_out(alike, wagons)).or_else(back);
+        }
+        // Those waiting first, then the bays of those still coming.
+        let bays = |waiting: bool| {
+            let wanting = t.trucks.iter().filter(move |truck| {
+                truck.waiting() == waiting && truck.phase != crate::gate::Phase::Out && truck.cargo.is_none()
+            });
+            wanting.map(crate::gate::Truck::parked_at).collect::<Vec<Vec2>>()
+        };
+        let now = share_out(alike.clone(), bays(true));
+        let rest = alike.into_iter().filter(|(unit, _)| !now.iter().any(|(u, _)| u == unit)).collect();
+        return find(now).or_else(|| find(share_out(rest, bays(false))));
+    }
+    // What is still wanted, less what is on the way on any stacker's arms.
+    let boxes = |rail: bool| -> Vec<Vec2> {
+        let free = t.boxes.iter().filter(|b| !b.held() && !b.burning && b.rail == rail);
+        free.filter_map(|b| match b.spot {
+            terminal::Spot::Yard { row, slot: k, .. } => Some(slot(row, k)),
+            _ => None,
+        })
+        .collect()
+    };
+    let coming = |rail: bool| {
+        t.boxes.iter().filter(|b| b.rail == rail && matches!(b.spot, terminal::Spot::Stacker { .. })).count()
+    };
+    let (by_rail, by_road) = (boxes(true), boxes(false));
+    let mut rail = wagons.len().saturating_sub(coming(true)).min(by_rail.len());
+    let mut road = trucks_wanting(world).saturating_sub(coming(false)).min(by_road.len());
+    let empty: Vec<u8> = units.iter().copied().filter(|u| load(*u).is_none()).collect();
+    let last = units.last().copied().filter(|_| units.len() > 1);
+    let (mut for_rail, mut for_road) = (Vec::new(), Vec::new());
+    for unit in empty {
+        let trucks_first = last == Some(unit);
+        if rail > 0 && !(trucks_first && road > 0) {
+            rail -= 1;
+            for_rail.push(at(unit));
+        } else if road > 0 {
+            road -= 1;
+            for_road.push(at(unit));
+        }
+    }
+    find(share_out(for_rail, by_rail)).or_else(|| find(share_out(for_road, by_road)))
+}
+
+/// A reach stacker driver's next move: to where `stacker_goes` says, and Z
+/// there, nearly stopped. You climb off, `leave`, when the berth wants you
+/// more, or nothing wants boxes; a hired driver parks.
+fn stacker_work(world: &World, worker: &Worker, prev_a: bool, leave: bool) -> Input {
     let t = &world.terminal;
     let tuning = &world.tuning;
-    let s = &t.stacker;
+    let unit = worker.unit;
+    let s = &t.stackers[usize::from(unit)];
     let reach = tuning.stacker.reach - 3.0;
     let slow = s.speed() <= tuning.stacker.slow * 0.6;
-    let press = || if prev_a { Input::NONE } else { Input { a: true, ..Input::NONE } };
     // The stacker carries a box ahead of its middle, where it lifts and sets.
     let ahead = s.load_at() - s.pos;
-    let nearest = |points: &mut dyn Iterator<Item = Vec2>| {
-        points.min_by(|a, b| a.distance(s.load_at()).total_cmp(&b.distance(s.load_at())))
-    };
-    if let Some(k) = t.on_stacker() {
-        let b = &t.boxes[k];
-        let to = if b.rail {
-            let wagon = t.train.as_ref().and_then(|train| nearest(&mut train.room().map(|w| train.wagon_at(w, t.track))));
-            wagon.or_else(|| t.free_slot_near(b.row, s.load_at()).map(|k| slot(b.row, k)))
-        } else {
-            nearest(&mut t.trucks.iter().filter(|truck| truck.waiting()).map(crate::gate::Truck::parked_at))
-        };
-        let Some(to) = to else {
-            return steer_body(s.pos, s.vel, s.pos, 20.0);
-        };
-        if s.load_at().distance(to) <= reach && slow {
-            return press();
-        }
-        return steer_body(s.pos, s.vel, to - ahead, 40.0);
-    }
+    let loaded = t.on_stacker(unit).is_some();
     let berth_calls = yard_calls(world)
         || (!on(world, Hands::Crane) && t.alongside().is_some_and(|f| f.left() > 0) && t.free_ground_near(t.crane.x).is_some())
         || (!on(world, Hands::Tractor) && (0..GROUND.len()).any(|g| t.on_ground(g).is_some()));
-    if leave && s.speed() <= tuning.stacker.slow && (berth_calls || !stacker_wanted(world)) {
+    if !loaded && leave && s.speed() <= tuning.stacker.slow && (berth_calls || !stacker_wanted(world)) {
         return Input { b: true, ..Input::NONE };
     }
-    // The train first, for it leaves when its time is up.
-    let rail = if train_wants(world) {
-        Some(true)
-    } else if trucks_want(world) {
-        Some(false)
-    } else {
-        None
-    };
-    if let Some(rail) = rail {
-        let pick = nearest(&mut t.boxes.iter().filter_map(|b| match b.spot {
-            terminal::Spot::Yard { row, slot: k, .. } if !b.held() && b.rail == rail => Some(slot(row, k)),
-            _ => None,
-        }));
-        if let Some(at) = pick {
-            if s.load_at().distance(at) <= reach && slow {
-                return press();
-            }
-            return steer_body(s.pos, s.vel, at - ahead, 40.0);
+    if let Some(to) = stacker_goes(world, unit) {
+        if s.load_at().distance(to) <= reach && slow {
+            // At the bay of a truck still coming, wait for it.
+            let coming = t.trucks.iter().any(|truck| truck.phase == crate::gate::Phase::In && truck.parked_at() == to);
+            return if prev_a || (loaded && coming) { Input::NONE } else { Input { a: true, ..Input::NONE } };
         }
+        return steer_body(s.pos, s.vel, to - ahead, 40.0);
     }
-    let park = if leave { s.pos } else { crate::layout::gate::STACKER_HOME };
-    steer_body(s.pos, s.vel, park, 30.0)
+    let park = if leave || loaded { s.pos } else { crate::gate::home_of(unit) };
+    steer_body(s.pos, s.vel, park, if loaded { 20.0 } else { 30.0 })
 }
 
 /// The crane driver's next move: run out over the nearest bay with boxes,

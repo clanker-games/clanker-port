@@ -80,7 +80,7 @@ fn every_hand_waits_where_they_can_stand_at_either_berth() {
             if east && !crew::EAST_JOBS.contains(&job) {
                 continue;
             }
-            let hand = crew::Hand { name: "Ana".into(), job, care: 1.0, wage: 0, east, second: false, days: 0 };
+            let hand = crew::Hand { name: "Ana".into(), job, care: 1.0, wage: 0, east, unit: 0, days: 0 };
             let post = crew::place(&hand);
             let mut strolls = 0;
             for k in 0..4 {

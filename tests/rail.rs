@@ -48,7 +48,7 @@ fn you_set_a_rail_box_on_a_wagon_and_the_train_pays_as_it_leaves() {
     let money = world.ledger.money;
     let events = play(&mut world, 1, |_| A);
     assert!(events.iter().any(|e| matches!(e, Event::WagonLoaded { .. })), "{events:?}");
-    assert!(world.terminal.on_stacker().is_none());
+    assert!(world.terminal.on_stacker(0).is_none());
     let train = world.terminal.train.as_ref().unwrap();
     assert_eq!(train.wagons.iter().flatten().count(), 3);
     assert_eq!(world.mastery.done[Job::Stacker.index()], 1);
@@ -71,15 +71,15 @@ fn a_rail_box_will_not_go_on_a_truck_nor_a_road_box_on_a_wagon() {
     let mut world = at("rail");
     // The box on the arms goes by rail: over a waiting truck, it stays.
     let truck = world.terminal.trucks[0].parked_at();
-    world.terminal.stacker.pos = truck - (world.terminal.stacker.load_at() - world.terminal.stacker.pos);
+    world.terminal.stackers[0].pos = truck - (world.terminal.stackers[0].load_at() - world.terminal.stackers[0].pos);
     let events = play(&mut world, 1, |_| A);
     assert!(events.iter().any(|e| matches!(e, Event::WrongWay { .. })));
-    assert!(world.terminal.on_stacker().is_some());
+    assert!(world.terminal.on_stacker(0).is_some());
     assert!(world.terminal.trucks[0].cargo.is_none());
     // A road box by the train stays on the arms too.
-    let k = world.terminal.on_stacker().unwrap();
+    let k = world.terminal.on_stacker(0).unwrap();
     world.terminal.boxes[k].rail = false;
-    world.terminal.stacker.pos = port::layout::at(846.0, 258.0);
+    world.terminal.stackers[0].pos = port::layout::at(846.0, 258.0);
     play(&mut world, 1, |_| Input::NONE);
     let events = play(&mut world, 1, |_| A);
     assert!(events.iter().any(|e| matches!(e, Event::WrongWay { .. })));
@@ -135,9 +135,9 @@ fn a_hand_puts_a_rail_box_back_when_no_train_is_in() {
     let mut world = at("rail");
     world.terminal.train = None;
     world.terminal.next_train = world.day.clock + port::seconds(500.0);
-    world.terminal.stacker.pos = vec2(800.0, 200.0);
+    world.terminal.stackers[0].pos = vec2(800.0, 200.0);
     let events = play_until(&mut world, port::seconds(30.0), autopilot::next_input, |w| {
-        w.terminal.on_stacker().is_none()
+        w.terminal.on_stacker(0).is_none()
     });
     assert!(events.iter().any(|e| matches!(e, Event::BoxStacked { .. })), "set back in its row");
     assert!(world.terminal.boxes.iter().filter(|b| b.rail).all(|b| matches!(b.spot, Spot::Yard { .. })));

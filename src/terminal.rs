@@ -294,8 +294,11 @@ pub enum Spot {
     /// In slot `slot` of yard row `row`; a truck takes it in `left` steps,
     /// until the truck gate is built.
     Yard { row: usize, slot: usize, left: u32 },
-    /// On the reach stacker's arms.
-    Stacker,
+    /// On a reach stacker's arms, the berth's first 0.
+    Stacker {
+        #[serde(default)]
+        unit: u8,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -477,8 +480,9 @@ pub struct Terminal {
     pub checks: bool,
     #[serde(default)]
     pub trucks: Vec<crate::gate::Truck>,
-    #[serde(default)]
-    pub stacker: crate::gate::Stacker,
+    /// The berth's reach stackers: one, or up to three.
+    #[serde(default = "crate::gate::one_stacker")]
+    pub stackers: Vec<crate::gate::Stacker>,
     /// The clock the next truck may come through the gate.
     #[serde(default)]
     pub next_truck: u32,
@@ -531,7 +535,7 @@ impl Default for Terminal {
             fire: None,
             burned_today: false,
             trucks: Vec::new(),
-            stacker: crate::gate::Stacker::default(),
+            stackers: crate::gate::one_stacker(),
             next_truck: 0,
             rail: false,
             track: 0,
@@ -580,6 +584,7 @@ impl Terminal {
             rail: port.rail(),
             fast_hoist: port.fast_hoists(),
             long_trains: port.long_trains(),
+            stackers: crate::gate::parked(port.stackers()),
             yard: port.yard(),
             ..Terminal::default()
         }
@@ -656,9 +661,9 @@ impl Terminal {
         self.boxes.iter().position(|b| b.spot == Spot::Spreader)
     }
 
-    /// The box on the reach stacker, if any.
-    pub fn on_stacker(&self) -> Option<usize> {
-        self.boxes.iter().position(|b| b.spot == Spot::Stacker)
+    /// The box on reach stacker `unit`, if any.
+    pub fn on_stacker(&self, unit: u8) -> Option<usize> {
+        self.boxes.iter().position(|b| b.spot == Spot::Stacker { unit })
     }
 
     /// The box on the trailer, if any.
@@ -695,7 +700,7 @@ impl Terminal {
     /// reefer with no power does.
     pub fn idle(&self) -> bool {
         self.feeders.is_empty()
-            && self.boxes.iter().all(|b| matches!(b.spot, Spot::Yard { .. } | Spot::Stacker))
+            && self.boxes.iter().all(|b| matches!(b.spot, Spot::Yard { .. } | Spot::Stacker { .. }))
             && !self.boxes.iter().any(|b| b.needs_power() || b.held())
             && self.train.as_ref().is_none_or(|train| train.wagons.iter().all(Option::is_none))
     }
@@ -1340,6 +1345,6 @@ pub fn box_at(terminal: &Terminal, container: &Boxed) -> Vec2 {
         Spot::Trailer => terminal.tractor.pos,
         Spot::Ground { spot } => vec2(GROUND[spot], LANE_Y),
         Spot::Yard { row, slot: s, .. } => slot(row, s),
-        Spot::Stacker => terminal.stacker.load_at(),
+        Spot::Stacker { unit } => terminal.stackers[usize::from(unit)].load_at(),
     }
 }

@@ -16,7 +16,7 @@ use crate::{Tuning, seconds};
 /// and five each for the east berth's crane driver, trucker and stacker
 /// driver; the stacker driver's own five come after them, then the
 /// shunter's, then the second forklift driver's.
-pub const NAMES: [&str; 105] = [
+pub const NAMES: [&str; 125] = [
     "Ana", "Bram", "Cleo", "Dov", "Esme", "Finn", "Gus", "Hana", "Ivo", "Jude", "Kit", "Lev", "Mo",
     "Nell", "Otto", "Pia", "Quin", "Rosa", "Sol", "Tam", "Uma", "Vic", "Wren", "Yan", "Zed",
     "Abe", "Bea", "Cy", "Dot", "Eli", "Fay", "Gil", "Ida", "Jo", "Kai",
@@ -31,6 +31,10 @@ pub const NAMES: [&str; 105] = [
     "Finn", "Gus", "Hana", "Iris", "Joss",
     "Kes", "Lyle", "Moss", "Nye", "Odo",
     "Bryn", "Cato", "Dani", "Ezra", "Ford",
+    "Abel", "Blythe", "Corin", "Darcy", "Enid",
+    "Fern", "Greer", "Hope", "Ingo", "June",
+    "Kester", "Lou", "Merle", "Noor", "Opal",
+    "Petra", "Roan", "Rex", "Sal", "Tilda",
 ];
 
 /// A person hired for a job, as the save keeps them.
@@ -45,12 +49,28 @@ pub struct Hand {
     /// Hired for the east berth's crane or tractor.
     #[serde(default)]
     pub east: bool,
-    /// Hired to drive the second forklift.
-    #[serde(default)]
-    pub second: bool,
+    /// Which of the job's machines they are hired for, the first 0: the
+    /// second forklift is 1, and so on. A save from before there were more
+    /// than two says `second`, true or false.
+    #[serde(default, alias = "second", deserialize_with = "unit_or_second")]
+    pub unit: u8,
     /// Days they have worked here. Each one makes them a little steadier.
     #[serde(default)]
     pub days: u32,
+}
+
+/// Reads a hand's machine as its number, or as an older save's `second`.
+fn unit_or_second<'de, D: serde::Deserializer<'de>>(from: D) -> Result<u8, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Either {
+        Unit(u8),
+        Second(bool),
+    }
+    Ok(match Either::deserialize(from)? {
+        Either::Unit(unit) => unit,
+        Either::Second(second) => u8::from(second),
+    })
 }
 
 /// A change of `a` a hire is slow to make: kept back `left` more steps, then
@@ -99,24 +119,46 @@ pub fn home(job: Job) -> Vec2 {
     }
 }
 
-/// Where a hand waits: an east berth hand at the east berth, the second
-/// forklift's driver by it.
+/// Where a hand waits: an east berth hand at the east berth, and the driver
+/// of a second forklift or a further stacker by it.
 pub fn place(hand: &Hand) -> Vec2 {
     let dx = if hand.east { crate::layout::east::DX } else { 0.0 };
-    let dy = if hand.second { crate::layout::SECOND_HOME.y - crate::layout::FORKLIFT_HOME.y } else { 0.0 };
-    home(hand.job) + vec2(dx, dy)
+    let at = match (hand.job, hand.unit) {
+        (_, 0) => home(hand.job),
+        (Job::Stacker, unit) => crate::gate::home_of(unit) + vec2(0.0, 10.0),
+        _ => home(hand.job) + vec2(0.0, crate::layout::SECOND_HOME.y - crate::layout::FORKLIFT_HOME.y),
+    };
+    at + vec2(dx, 0.0)
 }
 
-/// The jobs with a second post once it is built: the second forklift.
-pub fn second_jobs(port: &crate::port::Port) -> Vec<Job> {
-    if port.second_lift() { vec![Job::Forklift] } else { Vec::new() }
+/// How many of a job's machines there are to hire a driver for, at the box
+/// berth or the `east` one: the forklifts, and each berth's reach stackers.
+pub fn units(port: &crate::port::Port, job: Job, east: bool) -> u8 {
+    match job {
+        Job::Forklift if !east && port.second_lift() => 2,
+        Job::Stacker => port.stackers(),
+        _ => 1,
+    }
 }
 
-/// The one person on offer for a job's second post.
-pub fn second_candidate(job: Job, day: u32, tuning: &Tuning) -> Hand {
-    let mut rng = Rng::new(u64::from(day) * 5303 + job.index() as u64 * 91_571 + 43);
-    let name = NAMES[100 + rng.index(5)].to_string();
-    Hand { second: true, ..offer(name, job, false, &mut rng, tuning) }
+/// The one person on offer for a post: a job, at which berth, and which of
+/// its machines.
+pub fn on_offer(job: Job, east: bool, unit: u8, day: u32, tuning: &Tuning) -> Hand {
+    match (east, unit) {
+        (false, 0) => candidate(job, day, tuning),
+        (true, 0) => east_candidate(job, day, tuning),
+        _ => further_candidate(job, east, unit, day, tuning),
+    }
+}
+
+/// The one person on offer for a job's second machine or a further one.
+fn further_candidate(job: Job, east: bool, unit: u8, day: u32, tuning: &Tuning) -> Hand {
+    let post = (u64::from(unit) - 1) * 2 + u64::from(east);
+    let mut rng = Rng::new(u64::from(day) * 5303 + job.index() as u64 * 91_571 + post * 7_717 + 43);
+    // The second forklift's five, then five for each further stacker.
+    let pool = if job == Job::Stacker { 105 + 5 * post as usize } else { 100 };
+    let name = NAMES[pool + rng.index(5)].to_string();
+    Hand { unit, ..offer(name, job, east, &mut rng, tuning) }
 }
 
 /// The jobs the east berth hires its own hand for: the rest work both.
@@ -155,7 +197,7 @@ fn offer(name: String, job: Job, east: bool, rng: &mut Rng, tuning: &Tuning) -> 
     let crew = &tuning.crew;
     let care = rng.range_f32(crew.care_min, crew.care_max);
     let wage = crew.wage_base + (care * crew.wage_care as f32).round() as i64;
-    Hand { name, job, care, wage, east, second: false, days: 0 }
+    Hand { name, job, care, wage, east, unit: 0, days: 0 }
 }
 
 /// Whether a job can be hired for: mastered to the top.
@@ -204,7 +246,7 @@ pub fn fumble(hire: &mut Hire, wanted: Input, tuning: &Tuning) -> Input {
 pub fn learn(crew: &mut [Hand], hires: &[Hire], tuning: &Tuning) {
     for hand in crew.iter_mut() {
         if hires.iter().any(|hire| {
-            hire.hand.name == hand.name && hire.hand.job == hand.job && hire.hand.east == hand.east && hire.hand.second == hand.second
+            hire.hand.name == hand.name && hire.hand.job == hand.job && hire.hand.east == hand.east && hire.hand.unit == hand.unit
         }) {
             hand.days += 1;
             if hand.care < tuning.crew.care_top {

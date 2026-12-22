@@ -248,6 +248,11 @@ pub struct BuildTuning {
     pub store_days: u32,
     pub lift_cost: i64,
     pub lift_days: u32,
+    /// A second reach stacker at each berth, then a third.
+    pub stacker2_cost: i64,
+    pub stacker2_days: u32,
+    pub stacker3_cost: i64,
+    pub stacker3_days: u32,
     pub lights_cost: i64,
     pub lights_days: u32,
     pub bunker_cost: i64,
@@ -1404,7 +1409,7 @@ impl World {
             Hands::Crane | Hands::Pilot | Hands::Tug | Hands::Barge | Hands::Launch => return 0.0,
             // On the yard engine, the whole yard down to the holding track.
             Hands::Shunter => return (self.bottom() - layout::SCREEN_H).max(0.0),
-            Hands::Stacker => t.stacker.pos.y,
+            Hands::Stacker => t.stackers[usize::from(self.worker.unit)].pos.y,
             Hands::Tractor => t.tractor.pos.y,
             _ => self.worker.pos.y,
         };
@@ -1476,6 +1481,16 @@ impl World {
                 return Err(format!("{n} boxes on the one {spot:?}"));
             }
         }
+        let mut loaded = vec![0; t.stackers.len()];
+        for b in &t.boxes {
+            if let terminal::Spot::Stacker { unit } = b.spot {
+                match loaded.get_mut(usize::from(unit)) {
+                    Some(n) if *n == 0 => *n = 1,
+                    Some(_) => return Err(format!("two boxes on reach stacker {}", unit + 1)),
+                    None => return Err(format!("a box is on reach stacker {}, which is not there", unit + 1)),
+                }
+            }
+        }
         for g in 0..layout::terminal::GROUND.len() {
             let n = t.boxes.iter().filter(|b| b.spot == terminal::Spot::Ground { spot: g }).count();
             if n > 1 {
@@ -1520,34 +1535,24 @@ impl World {
 
     /// The same, for the box berth's job or, with `east`, the east berth's.
     pub fn toggle_hand(&mut self, job: Job, east: bool, events: &mut Vec<Event>) {
-        self.toggle_post(job, east, false, events);
+        self.toggle_post(job, east, 0, events);
     }
 
-    /// The same, for a job's second post: the second forklift's driver.
-    pub fn toggle_second(&mut self, job: Job, events: &mut Vec<Event>) {
-        self.toggle_post(job, false, true, events);
-    }
-
-    fn toggle_post(&mut self, job: Job, east: bool, second: bool, events: &mut Vec<Event>) {
+    /// The same, for the driver of machine `unit` of a job that has more than
+    /// one, the first 0.
+    pub fn toggle_post(&mut self, job: Job, east: bool, unit: u8, events: &mut Vec<Event>) {
         if east && (!crew::east_jobs(&self.port).contains(&job) || !self.port.east_open()) {
             return;
         }
-        if second && !crew::second_jobs(&self.port).contains(&job) {
+        if unit >= crew::units(&self.port, job, east) {
             return;
         }
-        if let Some(k) = self.crew.iter().position(|hand| hand.job == job && hand.east == east && hand.second == second) {
+        if let Some(k) = self.crew.iter().position(|hand| hand.job == job && hand.east == east && hand.unit == unit) {
             self.crew.remove(k);
             events.push(Event::Fired { job });
         } else if crew::can_hire(self.mastery.level(job, &self.tuning)) {
-            let hand = if east {
-                crew::east_candidate(job, self.day.number, &self.tuning)
-            } else if second {
-                crew::second_candidate(job, self.day.number, &self.tuning)
-            } else {
-                crew::candidate(job, self.day.number, &self.tuning)
-            };
-            self.crew.push(hand);
-            self.crew.sort_by_key(|hand| (hand.job.index(), hand.east, hand.second));
+            self.crew.push(crew::on_offer(job, east, unit, self.day.number, &self.tuning));
+            self.crew.sort_by_key(|hand| (hand.job.index(), hand.east, hand.unit));
             events.push(Event::Hired { job });
         }
     }
@@ -1843,7 +1848,7 @@ impl World {
         let berth = self.berth();
         let nozzle_free = self.nozzle_holder().is_none();
         let forklift_taken =
-            [false, true].map(|second| self.workers().iter().any(|w| w.hands == Hands::Forklift && w.second == second));
+            [false, true].map(|second| self.workers().iter().any(|w| w.hands == Hands::Forklift && w.unit == u8::from(second)));
         // Each berth has its own crane, tractor and tug; one pilot boards
         // whichever ship waits.
         let on = |hands: Hands, east: bool| self.workers().iter().any(|w| w.hands == hands && w.east == east);
@@ -1851,7 +1856,11 @@ impl World {
         let tractor_taken = on(Hands::Tractor, false);
         let tug_taken = on(Hands::Tug, false);
         let east_taken = (on(Hands::Crane, true), on(Hands::Tractor, true), on(Hands::Tug, true));
-        let stacker_taken = (on(Hands::Stacker, false), on(Hands::Stacker, true));
+        // Which of each berth's reach stackers have a driver.
+        let stackers_on = |east: bool| -> Vec<u8> {
+            self.workers().iter().filter(|w| w.hands == Hands::Stacker && w.east == east).map(|w| w.unit).collect()
+        };
+        let stacker_taken = (stackers_on(false), stackers_on(true));
         let clock = self.day.clock;
         let pilot_taken = self.workers().iter().any(|w| w.hands == Hands::Pilot);
         let east_open = self.port.east_open();
@@ -2111,7 +2120,7 @@ impl World {
             );
         }
         if !used && self.terminal.gate {
-            used = gate::mount(worker, &self.terminal, stacker_taken.0 || !can(Job::Stacker), newly.a, &self.tuning, events);
+            used = can(Job::Stacker) && gate::mount(worker, &self.terminal, &stacker_taken.0, newly.a, &self.tuning, events);
             worker.east = false;
         }
         if !used && self.port.panamax() {
@@ -2192,7 +2201,7 @@ impl World {
                 );
             }
             if !used {
-                used = gate::mount(worker, t, stacker_taken.1 || !can(Job::Stacker), newly.a, &self.tuning, events);
+                used = can(Job::Stacker) && gate::mount(worker, t, &stacker_taken.1, newly.a, &self.tuning, events);
                 worker.east = used;
             }
             if !used {
@@ -2236,7 +2245,7 @@ impl World {
             }
             worker.hands = Hands::Empty;
             worker.east = false;
-            worker.second = false;
+            worker.unit = 0;
         }
         self.terminal.tug = deep::Tug::default();
         self.east.tug = deep::Tug::at(self.east.tug_home());
@@ -2443,7 +2452,7 @@ impl World {
             }
             Act::Hire(job) => self.toggle_hire(job, events),
             Act::HireEast(job) => self.toggle_hand(job, true, events),
-            Act::HireSecond(job) => self.toggle_second(job, events),
+            Act::HireUnit { job, east, unit } => self.toggle_post(job, east, unit, events),
             Act::Pick(id) => {
                 harbor::pick(&mut self.harbor, id);
                 events.push(Event::CalledIn { ship: id });
@@ -2800,8 +2809,8 @@ impl Game for World {
         // Hired or let go during the day takes effect the next morning, so
         // the crew and those at work may differ; each job has one hand.
         for job in Job::ALL {
-            for (east, second) in [(false, false), (true, false), (false, true)] {
-                let post = |hand: &Hand| hand.job == job && hand.east == east && hand.second == second;
+            for (east, unit) in [false, true].into_iter().flat_map(|east| (0..3).map(move |unit| (east, unit))) {
+                let post = |hand: &Hand| hand.job == job && hand.east == east && hand.unit == unit;
                 let at_work = self.hires.iter().filter(|hire| post(&hire.hand)).count();
                 let hired = self.crew.iter().filter(|hand| post(hand)).count();
                 if at_work > 1 || hired > 1 {
@@ -2809,8 +2818,8 @@ impl Game for World {
                 }
             }
         }
-        if let Some(hand) = self.crew.iter().find(|hand| hand.second && (hand.east || hand.job != Job::Forklift)) {
-            return Err(format!("{} is hired for a second post {} has not got", hand.name, hand.job.name()));
+        if let Some(hand) = self.crew.iter().find(|hand| hand.unit >= crew::units(&self.port, hand.job, hand.east)) {
+            return Err(format!("{} is hired for machine {} of a job, {}, that has fewer", hand.name, hand.unit + 1, hand.job.name()));
         }
         if let Some(hand) = self.crew.iter().find(|hand| hand.east && !crew::EAST_JOBS.contains(&hand.job)) {
             return Err(format!("{} is hired for the east berth, which has no job of its own for it", hand.name));
@@ -2856,7 +2865,7 @@ impl Game for World {
             }
         }
         for second in [false, true] {
-            let drivers: Vec<&&Worker> = workers.iter().filter(|w| w.hands == Hands::Forklift && w.second == second).collect();
+            let drivers: Vec<&&Worker> = workers.iter().filter(|w| w.hands == Hands::Forklift && w.unit == u8::from(second)).collect();
             if drivers.len() > 1 {
                 return Err(format!("{} workers drive the one forklift", drivers.len()));
             }
@@ -2875,8 +2884,23 @@ impl Game for World {
                 return Err("the forklift's driver is not on it".to_string());
             }
         }
-        if let Some(w) = workers.iter().find(|w| w.second && w.hands != Hands::Forklift) {
-            return Err(format!("a worker holding {:?} is marked as on the second forklift", w.hands));
+        if let Some(w) = workers.iter().find(|w| w.unit != 0 && !matches!(w.hands, Hands::Forklift | Hands::Stacker)) {
+            return Err(format!("a worker holding {:?} is marked as on machine {}", w.hands, w.unit + 1));
+        }
+        for (t, east, dx) in [(&self.terminal, false, 0.0), (&self.east, true, layout::east::DX)] {
+            let drivers: Vec<&&Worker> = workers.iter().filter(|w| w.hands == Hands::Stacker && w.east == east).collect();
+            for (unit, s) in t.stackers.iter().enumerate() {
+                let on: Vec<&&&Worker> = drivers.iter().filter(|w| usize::from(w.unit) == unit).collect();
+                if on.len() > 1 {
+                    return Err(format!("{} workers drive reach stacker {}", on.len(), unit + 1));
+                }
+                if on.first().is_some_and(|w| w.pos.distance(s.pos + vec2(dx, 0.0)) > 0.01) {
+                    return Err(format!("reach stacker {}'s driver is not on it", unit + 1));
+                }
+            }
+            if drivers.iter().any(|w| usize::from(w.unit) >= t.stackers.len()) {
+                return Err("a worker drives a reach stacker that is not there".to_string());
+            }
         }
         for hands in [Hands::Crane, Hands::Tractor, Hands::Tug] {
             for east in [false, true] {

@@ -144,21 +144,39 @@ pub fn pass(world: &World, d: &mut DrawList) {
     d.text(card, p.shown.clone(), pal::INK).tag("pass", truck.id);
 }
 
-/// The reach stacker, and any box on its arms.
-pub fn stacker(world: &World, d: &mut DrawList) {
+/// The berth's reach stackers, and any box on their arms, the furthest up
+/// the view first.
+pub fn stackers(world: &World, d: &mut DrawList) {
     let t = &world.terminal;
-    let s = &t.stacker;
+    let mut order: Vec<usize> = (0..t.stackers.len()).collect();
+    order.sort_by(|a, b| t.stackers[*a].pos.y.total_cmp(&t.stackers[*b].pos.y));
+    for unit in order {
+        stacker(world, unit, d);
+    }
+}
+
+fn stacker(world: &World, unit: usize, d: &mut DrawList) {
+    let t = &world.terminal;
+    let s = &t.stackers[unit];
     let p = s.pos;
     let dir = if s.facing_left { -1.0 } else { 1.0 };
-    let run = vehicles::stacker(world, t, false);
-    let up = vehicles::lift(p, s.facing_left, run, world.frame, 2);
+    let (seed, id) = (vehicles::stacker_seed(unit), unit as u32);
+    let run = vehicles::stacker(world, t, unit, false);
+    let up = vehicles::lift(p, s.facing_left, run, world.frame, seed);
     d.rect(Rect::centered(p + vec2(1.0, 4.0), 32.0, 3.0), pal::INK).blend(Blend::Darker);
-    let frame = vehicles::frame(p, s.facing_left, run, world.frame, 2);
-    d.sprite("stacker", p).frame(frame).flip_x(s.facing_left).tag("stacker", 0);
-    if let Some(k) = t.on_stacker() {
+    let frame = vehicles::frame(p, s.facing_left, run, world.frame, seed);
+    d.sprite("stacker", p).frame(frame).flip_x(s.facing_left).tag("stacker", id);
+    if t.stackers.len() > 1 {
+        // Its number in marks on its side panel, to tell it from the others.
+        for k in 0..=unit {
+            let x = p.x + dir * (2.0 + 3.0 * k as f32) - 1.0;
+            d.rect(Rect::new(x, p.y - 3.0 + up, 2.0, 2.0), pal::INK).tag("stacker_number", id);
+        }
+    }
+    if let Some(k) = t.on_stacker(unit as u8) {
         let b = &t.boxes[k];
         container(p + vec2(9.0 * dir, -19.0 + up), Look::of(b), b.id, d);
     }
-    vehicles::exhaust(d, vehicles::ahead(p, -11.0, -13.0 + up, s.facing_left), s.vel, run, world.frame, 2, "exhaust", 2);
-    vehicles::beacon(d, vehicles::stacker_beacon(p, s.facing_left) + vec2(0.0, up), run, world.frame, 2, "beacon", 2);
+    vehicles::exhaust(d, vehicles::ahead(p, -11.0, -13.0 + up, s.facing_left), s.vel, run, world.frame, seed, "exhaust", seed);
+    vehicles::beacon(d, vehicles::stacker_beacon(p, s.facing_left) + vec2(0.0, up), run, world.frame, seed, "beacon", seed);
 }

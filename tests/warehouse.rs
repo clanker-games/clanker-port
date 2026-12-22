@@ -161,7 +161,7 @@ fn the_second_forklift_comes_after_the_warehouse_with_a_second_drivers_post() {
     let mut events = Vec::new();
     // No second post before the second forklift.
     let hands = world.crew.len();
-    world.toggle_second(Job::Forklift, &mut events);
+    world.toggle_post(Job::Forklift, false, 1, &mut events);
     assert_eq!(world.crew.len(), hands);
     let names = |world: &World| -> Vec<String> {
         board::rows(world, Tab::Crew).iter().map(|row| row.cells[0].1.clone()).collect()
@@ -180,17 +180,17 @@ fn the_second_forklift_comes_after_the_warehouse_with_a_second_drivers_post() {
     let rows = names(&world);
     let first = rows.iter().position(|name| name == "Forklift").unwrap();
     assert_eq!(rows[first + 1], "Forklift 2");
-    world.toggle_second(Job::Forklift, &mut events);
+    world.toggle_post(Job::Forklift, false, 1, &mut events);
     assert_eq!(world.crew.len(), hands + 1);
-    let second = world.crew.iter().find(|hand| hand.second).unwrap().clone();
-    let first_hand = world.crew.iter().find(|hand| hand.job == Job::Forklift && !hand.second).unwrap();
+    let second = world.crew.iter().find(|hand| hand.unit == 1).unwrap().clone();
+    let first_hand = world.crew.iter().find(|hand| hand.job == Job::Forklift && hand.unit == 0).unwrap();
     assert_ne!(second.name, first_hand.name);
     // Both keep in a save, and the next morning has two forklifts.
     let world = World::load(1, tuning, &Save::of(&world.kept())).unwrap();
     assert!(world.quay.second.is_some());
     assert!(world.crew.contains(&second));
     assert_eq!(world.quay.lifts().count(), 2);
-    assert!(world.hires.iter().any(|hire| hire.hand.second), "the second driver turns out");
+    assert!(world.hires.iter().any(|hire| hire.hand.unit == 1), "the second driver turns out");
 }
 
 #[test]
@@ -203,7 +203,7 @@ fn you_can_drive_either_forklift_and_the_other_stays_put() {
     let events = press(&mut world, A);
     assert!(events.iter().any(|e| matches!(e, Event::Mounted { .. })));
     assert_eq!(world.worker.hands, Hands::Forklift);
-    assert!(world.worker.second, "on the second, the one in reach");
+    assert!((world.worker.unit == 1), "on the second, the one in reach");
     let first = world.quay.forklift.pos;
     play(&mut world, 40, |_| Input { left: true, ..Input::NONE });
     let moved = world.quay.second.as_ref().unwrap().pos;
@@ -214,7 +214,7 @@ fn you_can_drive_either_forklift_and_the_other_stays_put() {
     play_until(&mut world, port::seconds(5.0), |w| Input { b: w.frame % 2 == 0, ..Input::NONE }, |w| {
         w.worker.hands == Hands::Empty
     });
-    assert!(!world.worker.second);
+    assert_eq!(world.worker.unit, 0);
 }
 
 /// A day of coasters at the warehouse run by its crew, you standing by:
@@ -229,7 +229,7 @@ fn crew_day(start: &str) -> (u32, usize, [u32; 2]) {
         waited += u32::from(forklift::on_apron(&world.quay.pallets).is_some());
         for hire in &world.hires {
             if hire.worker.hands == Hands::Forklift {
-                driven[usize::from(hire.worker.second)] += 1;
+                driven[usize::from(hire.worker.unit)] += 1;
             }
         }
     }

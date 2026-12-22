@@ -51,8 +51,10 @@ fn each_upgrade_comes_after_what_it_improves_and_the_board_lists_them_last() {
     let world = World::empty(1, tuning);
     let rows = board::rows(&world, Tab::Build);
     assert_eq!(rows.len(), Project::ALL.len());
-    let names: Vec<&str> = rows[rows.len() - 6..].iter().map(|row| row.cells[0].1.as_str()).collect();
-    assert_eq!(names, ["Fast hoists", "Long trains", "Big warehouse", "Second forklift", "Gate checks", "Floodlights"]);
+    let names: Vec<&str> = rows[rows.len() - 8..].iter().map(|row| row.cells[0].1.as_str()).collect();
+    let last = ["Big warehouse", "Second forklift", "Second stacker", "Third stacker", "Gate checks", "Floodlights"];
+    assert_eq!(names[..2], ["Fast hoists", "Long trains"]);
+    assert_eq!(names[2..], last);
     assert!(Project::ALL.iter().skip_while(|p| !p.upgrade()).all(|p| p.upgrade()), "upgrades last");
 }
 

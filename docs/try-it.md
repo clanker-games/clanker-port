@@ -67,7 +67,7 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 
 ### Trucks, trains and freight (M11, M12, M24)
 
-- `gate`, `stacker`: the truck gate and the reach stacker.
+- `gate`, `stacker`: the truck gate and the reach stacker. `stacker_crew`: a day with three at each berth, all driven.
 - `rail`: a train at the siding.
 - `freight`: a rail haulage deal on offer.
 

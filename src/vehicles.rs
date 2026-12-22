@@ -75,7 +75,7 @@ pub fn forklift(world: &World, second: bool) -> Run {
     let Some(f) = world.quay.lift(second) else {
         return Run { on: false, speed: 0.0, top: world.tuning.forklift.top };
     };
-    let on = world.workers().iter().any(|w| w.hands == Hands::Forklift && w.second == second) || f.speed() > 0.0;
+    let on = world.workers().iter().any(|w| w.hands == Hands::Forklift && w.unit == u8::from(second)) || f.speed() > 0.0;
     Run { on, speed: f.speed(), top: world.tuning.forklift.top }
 }
 
@@ -86,10 +86,11 @@ pub fn tractor(world: &World, t: &Terminal, east: bool) -> Run {
     Run { on: driven(world, Hands::Tractor, east) || speed > 0.0, speed, top: world.tuning.tractor.top }
 }
 
-/// A berth's reach stacker, as `tractor`.
-pub fn stacker(world: &World, t: &Terminal, east: bool) -> Run {
-    let speed = t.stacker.speed();
-    Run { on: driven(world, Hands::Stacker, east) || speed > 0.0, speed, top: world.tuning.stacker.top }
+/// A berth's reach stacker `unit`, as `tractor`.
+pub fn stacker(world: &World, t: &Terminal, unit: usize, east: bool) -> Run {
+    let speed = t.stackers[unit].speed();
+    let driven = world.workers().iter().any(|w| w.hands == Hands::Stacker && w.east == east && usize::from(w.unit) == unit);
+    Run { on: driven || speed > 0.0, speed, top: world.tuning.stacker.top }
 }
 
 /// A road truck at the gate: on unless parked in its bay, and moving until it
@@ -244,6 +245,11 @@ pub fn tractor_beacon(pos: Vec2, facing_left: bool) -> Vec2 {
     roof(pos, 15.0, -10.0, facing_left)
 }
 
+/// What sets one stacker's shudder, puffs and beacon off from another's.
+pub fn stacker_seed(unit: usize) -> u32 {
+    2 + 5 * unit as u32
+}
+
 /// Where a stacker's beacon sits, on the engine cover at its back, clear of
 /// the driver in the cab.
 pub fn stacker_beacon(pos: Vec2, facing_left: bool) -> Vec2 {
@@ -282,9 +288,11 @@ pub fn lamps(world: &World) -> Vec<Lamp> {
             let p = tr.pos + shift;
             machine(tractor(world, t, east), p, tr.facing_left, vec2(18.0, -2.0), tractor_beacon(p, tr.facing_left), 1, &mut all);
             if gate {
-                let s = &t.stacker;
-                let p = s.pos + shift;
-                machine(stacker(world, t, east), p, s.facing_left, vec2(15.0, -5.0), stacker_beacon(p, s.facing_left), 2, &mut all);
+                for (unit, s) in t.stackers.iter().enumerate() {
+                    let p = s.pos + shift;
+                    let (run, top) = (stacker(world, t, unit, east), stacker_beacon(p, s.facing_left));
+                    machine(run, p, s.facing_left, vec2(15.0, -5.0), top, stacker_seed(unit), &mut all);
+                }
                 for (k, road) in t.trucks.iter().enumerate() {
                     if truck(world, t, k).on {
                         let left = road.phase == Phase::Out;
@@ -344,7 +352,9 @@ pub fn voices(world: &World, voices: &mut Voices) {
             let shift = vec2(dx, 0.0);
             hum(voices, "diesel", tractor(world, t, east), t.tractor.pos + shift, 1.0, 1.0);
             if gate {
-                hum(voices, "diesel", stacker(world, t, east), t.stacker.pos + shift, 1.0, 0.8);
+                for (unit, s) in t.stackers.iter().enumerate() {
+                    hum(voices, "diesel", stacker(world, t, unit, east), s.pos + shift, 1.0, 0.8 + 0.04 * unit as f32);
+                }
                 for (k, road) in t.trucks.iter().enumerate() {
                     hum(voices, "diesel", truck(world, t, k), road.pos + shift, 0.7, 0.9);
                 }

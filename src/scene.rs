@@ -166,8 +166,8 @@ pub fn draw(world: &World, d: &mut DrawList) {
         at_east(d, &terminal_scene::tractor);
     }
     if gate {
-        gate_scene::stacker(world, d);
-        at_east(d, &gate_scene::stacker);
+        gate_scene::stackers(world, d);
+        at_east(d, &gate_scene::stackers);
     }
     if world.port.panamax() {
         deep_scene::tug(world, d);

@@ -17,6 +17,8 @@ v0.3, dated today, and commits nothing. -->
 - Up and down can be pressed while wagons are on their way through the points: they go over as soon as they are clear. They also set themselves for the engine coming back off a siding.
 - The mark takes only a sorted cut now: with a van, a tank or another berth's flat on, no train is made and nothing is paid. The mark turns red and the hint says what to pull back. A hired shunter sorts such a rake again.
 - Wagons may meet a little faster before it is a rough shunt.
+- Buy more reach stackers: a second at each berth once the truck gate is built, then a third. Each is parked in the yard with its number on its side, and you can drive any that is free.
+- Hire a driver for every stacker you own, at each berth. They share the boxes, trucks and wagons out between them, so trucks hardly wait and trains fill sooner.
 
 ## Interface
 

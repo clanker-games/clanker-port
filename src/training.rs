@@ -334,7 +334,7 @@ pub fn place(world: &World, job: Job) -> Vec2 {
         Job::Pilot => layout::deep::PILOT_STATION,
         Job::Tug => layout::deep::TUG_STAIR,
         Job::Reefer | Job::Customs => crate::crew::home(job),
-        Job::Stacker => world.terminal.stacker.pos,
+        Job::Stacker => world.terminal.stackers[0].pos,
         Job::Bunker => crate::bunker::STAIR,
         Job::Clerk => crate::checks::BOOTH,
         Job::Fire => crate::fire::CABINET,

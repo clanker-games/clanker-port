@@ -217,16 +217,15 @@ fn tractor_gauge(world: &World, d: &mut DrawList) {
 
 /// The reach stacker's speed, green when slow enough to lift or set down.
 fn stacker_gauge(world: &World, d: &mut DrawList) {
-    if !world.workers().iter().any(|w| w.hands == Hands::Stacker && !w.east) {
-        return;
-    }
-    let s = &world.terminal.stacker;
     let t = &world.tuning.stacker;
-    let at = s.pos + vec2(-10.0, -28.0);
-    d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 9);
-    let share = (s.speed() / t.top).clamp(0.0, 1.0);
-    let color = if s.speed() <= t.slow { pal::GREEN } else { pal::RED };
-    d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
+    for w in world.workers().iter().filter(|w| w.hands == Hands::Stacker && !w.east) {
+        let s = &world.terminal.stackers[usize::from(w.unit)];
+        let at = s.pos + vec2(-10.0, -28.0);
+        d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 9);
+        let share = (s.speed() / t.top).clamp(0.0, 1.0);
+        let color = if s.speed() <= t.slow { pal::GREEN } else { pal::RED };
+        d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
+    }
 }
 
 /// The yard engine's speed over the front of its string, where you look:
@@ -372,11 +371,12 @@ fn shunt_hint(world: &World) -> Option<String> {
 fn stacker_hint(world: &World) -> String {
     let t = &world.terminal;
     let tuning = &world.tuning;
-    let s = &t.stacker;
+    let unit = world.worker.unit;
+    let s = &t.stackers[usize::from(unit)];
     let slow = s.speed() <= tuning.stacker.slow;
     let at = s.load_at();
     let reach = tuning.stacker.reach;
-    if let Some(k) = t.on_stacker()
+    if let Some(k) = t.on_stacker(unit)
         && t.boxes[k].rail
     {
         let train = t.train.as_ref().filter(|train| train.room().next().is_some());
@@ -389,7 +389,7 @@ fn stacker_hint(world: &World) -> String {
         }
         return if slow { "Z: set it on the wagon.".to_string() } else { "Slow down to set it on.".to_string() };
     }
-    if t.on_stacker().is_some() {
+    if t.on_stacker(unit).is_some() {
         let truck = t.trucks.iter().find(|truck| truck.waiting());
         let Some(truck) = truck else {
             return "No truck yet. Wait, or set it back.".to_string();
@@ -673,7 +673,10 @@ fn terminal_hint(world: &World) -> String {
             if w.near(t.tractor.pos, tuning.tractor.mount_reach) {
                 return "Z: climb on the tractor.".to_string();
             }
-            if t.gate && w.near(t.stacker.pos, tuning.stacker.mount_reach) {
+            let taken: Vec<u8> =
+                world.workers().iter().filter(|o| o.hands == Hands::Stacker && !o.east).map(|o| o.unit).collect();
+            let stacker = crate::gate::free_near(t, &taken, w.pos);
+            if t.gate && stacker.is_some_and(|(_, s)| w.near(s.pos, tuning.stacker.mount_reach)) {
                 return "Z: climb on the reach stacker.".to_string();
             }
             if !reefers.is_empty() {
@@ -736,7 +739,7 @@ fn quay_gauges(world: &World, d: &mut DrawList) {
     }
     let t = &world.tuning.forklift;
     for (second, lift) in world.quay.lifts() {
-        let driving = world.workers().iter().any(|w| w.hands == Hands::Forklift && w.second == second);
+        let driving = world.workers().iter().any(|w| w.hands == Hands::Forklift && w.unit == u8::from(second));
         if !driving {
             continue;
         }
@@ -1268,20 +1271,20 @@ fn quay_hint(world: &World) -> String {
     let t = &world.tuning.forklift;
     let pallets = &world.quay.pallets;
     // The forklift you drive, or the nearest nobody does.
-    let driven = |second: bool| world.workers().iter().any(|o| o.hands == Hands::Forklift && o.second == second);
+    let driven = |second: bool| world.workers().iter().any(|o| o.hands == Hands::Forklift && o.unit == u8::from(second));
     let free = world
         .quay
         .lifts()
         .filter(|(second, _)| !driven(*second))
         .min_by(|a, b| a.1.pos.distance(w.pos).total_cmp(&b.1.pos.distance(w.pos)));
     let lift = match (w.hands, free) {
-        (Hands::Forklift, _) => world.quay.lift(w.second).unwrap_or(&world.quay.forklift),
+        (Hands::Forklift, _) => world.quay.lift(w.unit == 1).unwrap_or(&world.quay.forklift),
         (_, Some((_, lift))) => lift,
         _ => &world.quay.forklift,
     };
     if w.hands == Hands::Forklift {
         let store = world.quay.warehouse && crate::warehouse::room(&world.quay, &world.tuning);
-        let loaded = forklift::on_forks(pallets, w.second).is_some();
+        let loaded = forklift::on_forks(pallets, w.unit == 1).is_some();
         if loaded && store {
             if lift.forks().distance(crate::layout::warehouse::DOOR) > t.reach {
                 return "Take it in at the warehouse door.".to_string();

@@ -11,6 +11,7 @@ use port::autopilot;
 use port::contracts::Settled;
 use port::crew;
 use port::day::Stage;
+use port::mastery::Job;
 use port::port::{Build, Project};
 use port::{Tuning, World};
 
@@ -27,13 +28,15 @@ fn evening(world: &mut World, log: &mut Vec<String>) {
             if east && (!world.port.east_open() || !crew::east_jobs(&world.port).contains(&job)) {
                 continue;
             }
-            let hired = world.crew.iter().any(|h| h.job == job && h.east == east);
-            let mastered = crew::can_hire(world.mastery.level(job, &tuning));
-            if !hired && mastered && world.ledger.money > (wages + 100) * 4 {
-                let before = world.crew.len();
-                world.toggle_hand(job, east, &mut events);
-                assert_eq!(world.crew.len(), before + 1, "hiring {job:?} east {east}");
-                log.push(format!("hire {}{}", job.name(), if east { " E" } else { "" }));
+            for unit in 0..crew::units(&world.port, job, east) {
+                let hired = world.crew.iter().any(|h| h.job == job && h.east == east && h.unit == unit);
+                let mastered = crew::can_hire(world.mastery.level(job, &tuning));
+                if !hired && mastered && world.ledger.money > (wages + 100) * 4 {
+                    let before = world.crew.len();
+                    world.toggle_post(job, east, unit, &mut events);
+                    assert_eq!(world.crew.len(), before + 1, "hiring {job:?} {unit} east {east}");
+                    log.push(format!("hire {}{} {}", job.name(), if east { " E" } else { "" }, unit + 1));
+                }
             }
         }
     }
@@ -130,6 +133,8 @@ fn a_long_run_grows_the_port_and_keeps_making_money() {
     for job in crew::east_jobs(&world.port) {
         assert!(world.crew.iter().any(|h| h.job == job && h.east), "{job:?} hired east");
     }
+    // Three reach stackers at each berth by then, and a driver for each.
+    assert_eq!(world.crew.iter().filter(|h| h.job == Job::Stacker).count(), 6, "stacker drivers");
     // Once the east berth is open, the owner takes each contract offered,
     // and calling the line's ships in first keeps more of them than not.
     let did = |what: &str| rows.iter().filter(|row| row.3.contains(what)).count();

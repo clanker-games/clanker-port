@@ -60,14 +60,15 @@ pub struct Worker {
     /// The crane, tractor, ship or tug they are on is the east berth's.
     #[serde(default)]
     pub east: bool,
-    /// The forklift they drive is the second one.
+    /// Which of its kind the forklift or reach stacker they drive is, the
+    /// first 0.
     #[serde(default)]
-    pub second: bool,
+    pub unit: u8,
 }
 
 impl Worker {
     pub fn at(pos: Vec2) -> Worker {
-        Worker { pos, facing_left: false, hands: Hands::Empty, walked: 0, stood: 0, east: false, second: false }
+        Worker { pos, facing_left: false, hands: Hands::Empty, walked: 0, stood: 0, east: false, unit: 0 }
     }
 
     /// Within `reach` of a point.

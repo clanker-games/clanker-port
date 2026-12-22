@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use crate::day::DayStats;
 use crate::economy::Ledger;
 use crate::layout::gate::{
-    BAY_Y, BAYS, DRIVE, ENTRY_X, FIRST_WAGON, RAIL_DRIVE_BOTTOM, ROAD_Y, STACKER_HOME, TRACKS, TRAIN_STOP, WAGON_PITCH,
+    BAY_Y, BAYS, DRIVE, ENTRY_X, FIRST_WAGON, MORE_HOMES, RAIL_DRIVE_BOTTOM, ROAD_Y, STACKER_HOME, TRACKS, TRAIN_STOP, WAGON_PITCH,
     WAGONS,
 };
 use crate::layout::terminal::{SLOTS, slot};
@@ -82,6 +82,24 @@ impl Default for Stacker {
     fn default() -> Self {
         Stacker { pos: STACKER_HOME, vel: Vec2::ZERO, facing_left: true }
     }
+}
+
+/// Where reach stacker `unit` is parked each morning.
+pub fn home_of(unit: u8) -> Vec2 {
+    match unit {
+        0 => STACKER_HOME,
+        n => MORE_HOMES[usize::from(n - 1).min(MORE_HOMES.len() - 1)],
+    }
+}
+
+/// `n` reach stackers, each where it is parked.
+pub fn parked(n: u8) -> Vec<Stacker> {
+    (0..n).map(|unit| Stacker { pos: home_of(unit), facing_left: home_of(unit).x > DRIVE.x, ..Stacker::default() }).collect()
+}
+
+/// The one a berth has until more are bought.
+pub fn one_stacker() -> Vec<Stacker> {
+    parked(1)
 }
 
 impl Stacker {
@@ -178,12 +196,12 @@ fn in_yard(b: &Boxed) -> bool {
 
 /// Boxes in the yard, or on the stacker, a truck could take now.
 pub fn loadable(terminal: &Terminal) -> usize {
-    terminal.boxes.iter().filter(|b| !b.rail && (in_yard(b) || b.spot == Spot::Stacker)).count()
+    terminal.boxes.iter().filter(|b| !b.rail && (in_yard(b) || matches!(b.spot, Spot::Stacker { .. }))).count()
 }
 
-/// Rail boxes in the yard, or on the stacker, for the train.
+/// Rail boxes in the yard, or on a stacker, for the train.
 pub fn for_rail(terminal: &Terminal) -> usize {
-    terminal.boxes.iter().filter(|b| b.rail && (in_yard(b) || b.spot == Spot::Stacker)).count()
+    terminal.boxes.iter().filter(|b| b.rail && (in_yard(b) || matches!(b.spot, Spot::Stacker { .. }))).count()
 }
 
 /// The train standing with an empty wagon, if one is.
@@ -382,7 +400,13 @@ pub fn drive(
     events: &mut Vec<Event>,
 ) {
     let t = &tuning.stacker;
-    let stacker = &mut terminal.stacker;
+    let unit = driver.unit;
+    let drive = drive_rect(terminal);
+    let Some(stacker) = terminal.stackers.get_mut(usize::from(unit)) else {
+        driver.hands = Hands::Empty;
+        driver.unit = 0;
+        return;
+    };
     let push = vec2(input.axis_x(), input.axis_y());
     if push.x != 0.0 || push.y != 0.0 {
         stacker.vel += push.normalized() * t.accel * DT;
@@ -398,8 +422,6 @@ pub fn drive(
         stacker.facing_left = stacker.vel.x < 0.0;
     }
     let next = stacker.pos + stacker.vel * DT;
-    let drive = drive_rect(terminal);
-    let stacker = &mut terminal.stacker;
     let clamped = vec2(next.x.clamp(drive.x, drive.right()), next.y.clamp(drive.y, drive.bottom()));
     if clamped.x != next.x {
         stacker.vel.x = 0.0;
@@ -414,20 +436,23 @@ pub fn drive(
 
     let slow = stacker.speed() <= t.slow;
     if newly.a && slow {
-        handle(terminal, clock, ledger, mastery, stats, tuning, events);
+        handle(terminal, unit, clock, ledger, mastery, stats, tuning, events);
     }
     if newly.b && slow {
         driver.hands = Hands::Empty;
+        driver.unit = 0;
         driver.walked = 0;
         events.push(Event::Dismounted { at: Place::NONE });
     }
 }
 
-/// Z on the stacker, nearly stopped: lift the nearest yard box in reach, or
+/// Z on stacker `unit`, nearly stopped: lift the nearest yard box in reach, or
 /// set the one held on a waiting truck in reach, or back in a free slot of
 /// its row.
+#[allow(clippy::too_many_arguments)]
 pub fn handle(
     terminal: &mut Terminal,
+    unit: u8,
     clock: u32,
     ledger: &mut Ledger,
     mastery: &mut Mastery,
@@ -436,8 +461,8 @@ pub fn handle(
     events: &mut Vec<Event>,
 ) {
     let reach = tuning.stacker.reach;
-    let at = terminal.stacker.load_at();
-    match terminal.on_stacker() {
+    let at = terminal.stackers[usize::from(unit)].load_at();
+    match terminal.on_stacker(unit) {
         None => {
             let pick = terminal
                 .boxes
@@ -451,7 +476,7 @@ pub fn handle(
                 .min_by(|a, b| a.1.total_cmp(&b.1));
             if let Some((k, _)) = pick {
                 let container = &mut terminal.boxes[k];
-                container.spot = Spot::Stacker;
+                container.spot = Spot::Stacker { unit };
                 container.plugged = false;
                 events.push(Event::BoxLifted { container: container.id, at: Place::NONE });
             }
@@ -514,24 +539,39 @@ pub fn handle(
     }
 }
 
-/// Climbs onto the stacker from beside it: an empty-handed worker, nobody
-/// else on it, the gate open.
+/// Climbs onto the nearest stacker from beside it: an empty-handed worker,
+/// nobody else on it (`taken` says which have drivers), the gate open.
 pub fn mount(
     worker: &mut Worker,
     terminal: &Terminal,
-    taken: bool,
+    taken: &[u8],
     newly_a: bool,
     tuning: &Tuning,
     events: &mut Vec<Event>,
 ) -> bool {
-    if !newly_a || !terminal.gate || taken || worker.hands != Hands::Empty {
+    if !newly_a || !terminal.gate || worker.hands != Hands::Empty {
         return false;
     }
-    if worker.near(terminal.stacker.pos, tuning.stacker.mount_reach) {
+    let Some((unit, stacker)) = free_near(terminal, taken, worker.pos) else {
+        return false;
+    };
+    if worker.near(stacker.pos, tuning.stacker.mount_reach) {
         worker.hands = Hands::Stacker;
-        worker.pos = terminal.stacker.pos;
+        worker.unit = unit;
+        worker.pos = stacker.pos;
         events.push(Event::Mounted { at: Place::NONE });
         return true;
     }
     false
+}
+
+/// The stacker nearest `at` with no driver, of those not in `taken`.
+pub fn free_near<'a>(terminal: &'a Terminal, taken: &[u8], at: Vec2) -> Option<(u8, &'a Stacker)> {
+    terminal
+        .stackers
+        .iter()
+        .enumerate()
+        .map(|(unit, s)| (unit as u8, s))
+        .filter(|(unit, _)| !taken.contains(unit))
+        .min_by(|a, b| a.1.pos.distance(at).total_cmp(&b.1.pos.distance(at)))
 }

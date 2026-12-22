@@ -303,6 +303,9 @@ pub mod gate {
     pub const DRIVE: Rect = spread(Rect::new(650.0, 150.0, 300.0, 62.0));
     /// Where it is parked each morning.
     pub const STACKER_HOME: Vec2 = Vec2 { x: 940.0, y: down(190.0) };
+    /// And where a second and a third are: below the first, and at the
+    /// yard's other end.
+    pub const MORE_HOMES: [Vec2; 2] = [Vec2 { x: 940.0, y: down(206.0) }, Vec2 { x: 650.0, y: down(190.0) }];
     /// How far down workers may walk once the gate is built.
     pub const WALK_BOTTOM: f32 = down(214.0);
 

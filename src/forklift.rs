@@ -171,7 +171,7 @@ pub fn mount(worker: &mut Worker, quay: &Quay, taken: [bool; 2], newly_a: bool, 
         return false;
     };
     worker.hands = Hands::Forklift;
-    worker.second = second;
+    worker.unit = u8::from(second);
     worker.pos = forklift.pos;
     events.push(Event::Mounted { at: Place::NONE });
     true
@@ -193,10 +193,10 @@ pub fn drive(
 ) {
     let t = &tuning.forklift;
     let warehouse = quay.warehouse;
-    let second = driver.second;
+    let second = driver.unit == 1;
     let Some(forklift) = quay.lift_mut(second) else {
         driver.hands = Hands::Empty;
-        driver.second = false;
+        driver.unit = 0;
         return;
     };
     let push = vec2(input.axis_x(), input.axis_y());
@@ -274,7 +274,7 @@ pub fn drive(
     }
     if newly.b && slow {
         driver.hands = Hands::Empty;
-        driver.second = false;
+        driver.unit = 0;
         driver.walked = 0;
         events.push(Event::Dismounted { at: Place::NONE });
     }

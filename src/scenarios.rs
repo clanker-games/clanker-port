@@ -26,7 +26,7 @@ use crate::weather::Weather;
 use crate::worker::Hands;
 
 /// The names `build` knows, besides "pier".
-pub const NAMES: [&str; 79] = [
+pub const NAMES: [&str; 80] = [
     "lines_waiting",
     "moored",
     "fueled",
@@ -103,6 +103,7 @@ pub const NAMES: [&str; 79] = [
     "moorings_crew",
     "shunt",
     "shunt_crew",
+    "stacker_crew",
     "coal",
     "training",
     "course",
@@ -803,10 +804,10 @@ pub fn build(world: &mut World, name: &str) {
         "stacker" => {
             build(world, "gate");
             world.worker.hands = Hands::Stacker;
-            world.terminal.stacker.pos = crate::layout::at(780.0, 196.0);
-            world.terminal.stacker.facing_left = true;
-            world.worker.pos = world.terminal.stacker.pos;
-            world.terminal.boxes[3].spot = BoxSpot::Stacker;
+            world.terminal.stackers[0].pos = crate::layout::at(780.0, 196.0);
+            world.terminal.stackers[0].facing_left = true;
+            world.worker.pos = world.terminal.stackers[0].pos;
+            world.terminal.boxes[3].spot = BoxSpot::Stacker { unit: 0 };
         }
         // The truck gate built: six boxes in the yard, two trucks parked
         // waiting for them, you beside the reach stacker.
@@ -890,7 +891,7 @@ pub fn build(world: &mut World, name: &str) {
             }
             let mut wagons = vec![None; crate::layout::gate::WAGONS];
             for (w, wagon) in wagons.iter_mut().take(2).enumerate() {
-                let mut b = Boxed::new(world.ids.next_id(), BoxSpot::Stacker, w as u8);
+                let mut b = Boxed::new(world.ids.next_id(), BoxSpot::Stacker { unit: 0 }, w as u8);
                 b.rail = true;
                 *wagon = Some(b);
             }
@@ -906,10 +907,10 @@ pub fn build(world: &mut World, name: &str) {
             });
             world.terminal.next_train = world.day.clock + seconds(world.tuning.rail.gap);
             world.worker.hands = Hands::Stacker;
-            world.terminal.stacker.pos = crate::layout::at(846.0, 258.0);
-            world.terminal.stacker.facing_left = true;
-            world.worker.pos = world.terminal.stacker.pos;
-            world.terminal.boxes[3].spot = BoxSpot::Stacker;
+            world.terminal.stackers[0].pos = crate::layout::at(846.0, 258.0);
+            world.terminal.stackers[0].facing_left = true;
+            world.worker.pos = world.terminal.stackers[0].pos;
+            world.terminal.boxes[3].spot = BoxSpot::Stacker { unit: 0 };
         }
         // The railhead with long trains: the same train standing, with all
         // its wagons, and money in hand for the other upgrades.
@@ -985,6 +986,20 @@ pub fn build(world: &mut World, name: &str) {
             world.port.shunt = Build::Done;
             build(world, "gate_crew");
         }
+        // The same with three reach stackers at each berth and a driver for
+        // every one.
+        "stacker_crew" => {
+            world.port.stacker2 = Build::Done;
+            world.port.stacker3 = Build::Done;
+            build(world, "shunt_crew");
+            for east in [false, true] {
+                for unit in 1..crew::units(&world.port, Job::Stacker, east) {
+                    world.crew.push(crew::on_offer(Job::Stacker, east, unit, 1, &world.tuning));
+                }
+            }
+            world.crew.sort_by_key(|hand| (hand.job.index(), hand.east, hand.unit));
+            world.hires = crew::turn_out(&world.crew, world.day.number);
+        }
         // The warehouse built, three pallets inside and two in the yard; you
         // on the forklift with a pallet, by the warehouse's door.
         "warehouse" => {
@@ -1026,8 +1041,8 @@ pub fn build(world: &mut World, name: &str) {
         "lift_crew" => {
             world.port.lift = Build::Done;
             build(world, "warehouse_crew");
-            world.crew.push(crew::second_candidate(Job::Forklift, 1, &world.tuning));
-            world.crew.sort_by_key(|hand| (hand.job.index(), hand.east, hand.second));
+            world.crew.push(crew::on_offer(Job::Forklift, false, 1, 1, &world.tuning));
+            world.crew.sort_by_key(|hand| (hand.job.index(), hand.east, hand.unit));
             world.hires = crew::turn_out(&world.crew, world.day.number);
         }
         other => panic!("no scenario named {other:?}: the starts are \"pier\" and {NAMES:?}"),
@@ -1096,6 +1111,7 @@ pub fn build(world: &mut World, name: &str) {
             | "moorings_crew"
             | "shunt"
             | "shunt_crew"
+            | "stacker_crew"
             | "coal"
             | "training"
             | "course"

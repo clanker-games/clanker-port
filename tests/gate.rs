@@ -91,14 +91,14 @@ fn the_stacker_lifts_only_when_nearly_stopped_and_never_a_box_customs_holds() {
     play(&mut world, 1, |_| A);
     assert_eq!(world.worker.hands, Hands::Stacker);
     // Line up on row B's box in slot 3, moving fast.
-    let target = slot(1, 3) - (world.terminal.stacker.load_at() - world.terminal.stacker.pos);
-    world.terminal.stacker.pos = target;
-    world.terminal.stacker.vel = vec2(30.0, 0.0);
+    let target = slot(1, 3) - (world.terminal.stackers[0].load_at() - world.terminal.stackers[0].pos);
+    world.terminal.stackers[0].pos = target;
+    world.terminal.stackers[0].vel = vec2(30.0, 0.0);
     let events = play(&mut world, 1, |_| A);
     assert_eq!(count(&events, |e| matches!(e, Event::BoxLifted { .. })), 0, "too fast to lift");
     // Stopped, but customs holds that box.
-    world.terminal.stacker.pos = target;
-    world.terminal.stacker.vel = Vec2::ZERO;
+    world.terminal.stackers[0].pos = target;
+    world.terminal.stackers[0].vel = Vec2::ZERO;
     let k = world.terminal.boxes.iter().position(|b| b.spot == Spot::Yard { row: 1, slot: 3, left: 0 }).unwrap();
     world.terminal.boxes[k].flagged = true;
     play(&mut world, 1, |_| Input::NONE);
@@ -109,7 +109,7 @@ fn the_stacker_lifts_only_when_nearly_stopped_and_never_a_box_customs_holds() {
     play(&mut world, 1, |_| Input::NONE);
     let events = play(&mut world, 1, |_| A);
     assert_eq!(count(&events, |e| matches!(e, Event::BoxLifted { .. })), 1);
-    assert_eq!(world.terminal.on_stacker(), Some(k));
+    assert_eq!(world.terminal.on_stacker(0), Some(k));
 }
 
 #[test]
@@ -144,9 +144,9 @@ fn trucks_come_one_at_a_time_for_the_boxes_there_are() {
 fn the_view_follows_you_down_to_the_bays_once_the_gate_is_built() {
     let mut world = at("gate");
     play(&mut world, 1, |_| A);
-    world.terminal.stacker.pos = STACKER_HOME + vec2(0.0, 20.0);
+    world.terminal.stackers[0].pos = STACKER_HOME + vec2(0.0, 20.0);
     assert!(world.camera_y() > 40.0, "{}", world.camera_y());
-    world.terminal.stacker.pos = slot(0, 4) - vec2(0.0, 24.0);
+    world.terminal.stackers[0].pos = slot(0, 4) - vec2(0.0, 24.0);
     assert!(world.camera_y() <= 12.0, "up by row A the view is near the quay's: {}", world.camera_y());
     let berth = at("berth");
     assert_eq!(berth.camera_y(), 0.0);
