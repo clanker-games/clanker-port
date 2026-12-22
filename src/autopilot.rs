@@ -26,9 +26,8 @@ use crate::terminal::{self, Phase as TermPhase};
 use crate::mastery::Job;
 use crate::mooring::{self, in_band, meter};
 use crate::seconds;
-use crate::layout::gate::WAGON_PITCH;
-use crate::layout::shunt::{ENGINE_HOME, ENGINE_WEST, MARKS, WAGON_HALF, ZONE_E, ZONE_W};
-use crate::shunt::{self, Road, Supply, Yard};
+use crate::layout::shunt::{ENGINE_HOME, MARKS, WAGON_HALF, ZONE_E, ZONE_W};
+use crate::shunt::{Road, Supply, Yard};
 use crate::stores::BIN_REACH;
 use crate::worker::{Hands, Worker};
 
@@ -1365,7 +1364,7 @@ fn shunter_work(world: &World, prev_a: bool, leave: bool) -> Input {
         return Input { b: e.v.abs() < 0.5 && world.frame.is_multiple_of(2), ..stop };
     }
     let on = y.hooked();
-    let (pull, brake) = y.pull_brake(&world.tuning);
+    let (_, brake) = y.pull_brake(&world.tuning);
     let top = y.top(&world.tuning);
     let speed = |want: f32| -> Input {
         if want > e.v + 0.4 {
@@ -1414,6 +1413,11 @@ fn shunter_work(world: &World, prev_a: bool, leave: bool) -> Input {
                 && !lead
                 && ts[b].train.is_none()
             {
+                // Something on that belongs elsewhere: back onto the lead
+                // with it all, to be sorted again.
+                if y.unsorted().is_some() {
+                    return speed(-20.0);
+                }
                 let dist = (MARKS[b] - w.x).max(0.0);
                 return speed(((2.0 * brake * dist).sqrt() * 0.6).clamp(4.0, 20.0));
             }
@@ -1432,35 +1436,24 @@ fn shunter_work(world: &World, prev_a: bool, leave: bool) -> Input {
             }
             return if front > ZONE_W { speed(-10.0) } else { speed(0.0) };
         }
-        // Let go at `LET_GO` fast enough to roll up to the last wagon there.
-        let end = shunt::end_of(to, ts);
-        let tail = y
-            .wagons
-            .iter()
-            .filter(|v| !v.hooked && v.road == to)
-            .map(|v| v.x + v.v * v.v / (2.0 * t.roll))
-            .fold(f32::INFINITY, f32::min);
-        let stop = (tail - WAGON_PITCH).min(end - WAGON_HALF);
-        let roll = (stop - LET_GO - 3.0).max(0.0);
-        let let_go = (2.0 * t.roll * roll).sqrt().max(10.5).min(top - 1.0).min(t.top - 3.0);
-        // Too slow there, as when it braked behind the last wagon let go:
-        // back off for another run, rather than let it go to stop on the
-        // points.
-        if w.x >= LET_GO - 0.5 {
-            if e.v >= 0.85 * let_go {
+        // Pushed gently up to `LET_GO` and let go there: it is sent off fast
+        // enough to roll up to the last wagon on its track.
+        if y.want.is_some() || stuck(world).is_some() {
+            return speed(if stuck(world).is_some() { 8.0 } else { 0.0 });
+        }
+        let past = w.x - LET_GO;
+        if past >= -0.5 {
+            // Too far on to roll clear of the points in time: back off.
+            if past > 8.0 && !y.points_taken() {
+                return speed(-12.0);
+            }
+            if e.v >= 4.0 {
                 return if prev_a { speed(e.v) } else { Input { a: true, ..speed(e.v) } };
             }
-            return speed(-12.0);
+            return speed(8.0);
         }
-        let run = let_go * let_go / (2.0 * pull) + 8.0;
-        let need = (let_go * let_go - e.v.max(0.0).powi(2)) / (2.0 * pull);
-        if e.v < -0.5 {
-            return if w.x <= LET_GO - run { speed(0.0) } else { speed(-12.0) };
-        }
-        if need <= LET_GO - w.x || e.x <= ENGINE_WEST + 1.0 {
-            return speed(let_go + 1.0);
-        }
-        return if e.v > 0.5 { speed(0.0) } else { speed(-12.0) };
+        let easy = ((2.0 * brake * -past).sqrt() * 0.6 + 10.0).min(top - 1.0);
+        return speed(easy.min(t.top - 3.0));
     }
     // Nothing on and low: coal and water before the next rake.
     let stage = top_up(world, REFILL);

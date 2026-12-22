@@ -77,7 +77,11 @@ impl Road {
     /// its west end, and the east siding and the holding track come down
     /// from the points.
     pub fn y(self, x: f32) -> f32 {
-        let ramp = |x0: f32, x1: f32, y0: f32, y1: f32| y0 + (y1 - y0) * ((x - x0) / (x1 - x0)).clamp(0.0, 1.0);
+        // An easy curve, level at both ends, as rails are laid.
+        let ramp = |x0: f32, x1: f32, y0: f32, y1: f32| {
+            let k = ((x - x0) / (x1 - x0)).clamp(0.0, 1.0);
+            y0 + (y1 - y0) * k * k * (3.0 - 2.0 * k)
+        };
         match self {
             Road::Lead => ramp(SPUR_TURN, SPUR_JOIN, EAST_Y, LEAD_Y),
             Road::Box => LEAD_Y,
@@ -242,6 +246,17 @@ pub struct Yard {
     pub throttle: f32,
     /// The points lever was held last step.
     pub lever: bool,
+    /// The track asked for while something stood over the points: they are
+    /// thrown to it as soon as they are clear.
+    pub want: Option<Road>,
+    /// A wagon was just let go: the engine brakes behind it by itself until
+    /// it is past the points, or its driver lets go of the regulator.
+    pub hold: bool,
+    /// The driver has the brake on.
+    pub braking: bool,
+    /// How far ahead of the engine the driver's view looks, easing after
+    /// the front of its string.
+    pub look: f32,
     /// Pixels run since the last chuff.
     pub chuff: f32,
     /// The engine's fire and the water in its tanks, 0 to 1.
@@ -266,6 +281,10 @@ impl Default for Yard {
             made: 0,
             throttle: 0.0,
             lever: false,
+            want: None,
+            hold: false,
+            braking: false,
+            look: 0.0,
             chuff: 0.0,
             fire: 1.0,
             water: 1.0,
@@ -333,6 +352,69 @@ impl Yard {
         }
     }
 
+    /// The wagons that go together when the front one is let go: it, and
+    /// each behind it on the engine bound for the same track. West to east.
+    pub fn cut(&self) -> Vec<usize> {
+        let on = self.hooked();
+        let Some(home) = on.last().map(|&k| self.wagons[k].home()) else { return on };
+        let from = on.iter().rposition(|&k| self.wagons[k].home() != home).map_or(0, |i| i + 1);
+        on[from..].to_vec()
+    }
+
+    /// With the front of the string on a berth's siding, the wagon nearest
+    /// the front that does not belong there: with one on, it is no cut.
+    pub fn unsorted(&self) -> Option<usize> {
+        let road = self.front_road();
+        road.berth()?;
+        self.hooked().into_iter().rev().find(|&k| self.wagons[k].home() != road)
+    }
+
+    /// The track asked for: the one the points are set for, or will be once
+    /// they are clear.
+    pub fn asked(&self) -> Road {
+        self.want.unwrap_or(self.points)
+    }
+
+    /// How fast the front wagon is sent off, let go by an engine pushing it:
+    /// just enough to meet the last wagon standing on its track, or
+    /// the track's end.
+    pub fn send(&self, ends: &[f32; 3], tuning: &Tuning) -> f32 {
+        let t = &tuning.shunt;
+        let Some(f) = self.front() else { return 0.0 };
+        let x = self.wagons[f].x;
+        let to = line(self.wagons[f].road, self.points);
+        let end = ends[to as usize - 1] - WAGON_HALF;
+        let stop = self
+            .wagons
+            .iter()
+            .filter(|w| !w.hooked && w.x > x && line(w.road, self.points) == to)
+            .map(|w| w.x + w.v * w.v / (2.0 * t.roll) - WAGON_PITCH)
+            .fold(end, f32::min);
+        (2.0 * t.roll * (stop - x + 2.0).max(0.0)).sqrt().clamp(t.send_min, t.send_max)
+    }
+
+    /// The front of the string is coming up too fast to what stands ahead
+    /// of it, a wagon or the track's end, to meet it gently without braking
+    /// now.
+    pub fn too_fast(&self, ends: &[f32; 3], tuning: &Tuning) -> bool {
+        let t = &tuning.shunt;
+        let v = self.engine.v;
+        if v <= t.rough {
+            return false;
+        }
+        let front = self.front_face();
+        let to = line(self.front_road(), self.points);
+        let wall = self
+            .wagons
+            .iter()
+            .filter(|w| !w.hooked && w.x > self.engine.x && line(w.road, self.points) == to && v - w.v > t.rough)
+            .map(|w| w.x - WAGON_HALF)
+            .fold(ends[to as usize - 1], f32::min);
+        let (_, brake) = self.pull_brake(tuning);
+        // Half a second's warning over the room it takes to brake.
+        wall - front < (v * v - t.rough * t.rough) / (2.0 * brake) + v * 0.5
+    }
+
     /// The track the front of the engine's string is on.
     pub fn front_road(&self) -> Road {
         self.front().map_or(self.engine.road, |k| self.wagons[k].road)
@@ -342,6 +424,11 @@ impl Yard {
     pub fn points_taken(&self) -> bool {
         let over = |x: f32, half: f32| x + half > ZONE_W && x - half < ZONE_E;
         over(self.engine.x, ENGINE_HALF) || self.wagons.iter().any(|w| over(w.x, WAGON_HALF))
+    }
+
+    /// A wagon let go is still on its way to the points, or over them.
+    pub fn clearing(&self) -> bool {
+        self.wagons.iter().any(|w| !w.hooked && w.v > 0.0 && w.x > self.engine.x && w.x - WAGON_HALF < ZONE_E)
     }
 
     /// Wagons on the lead, on the engine or not.
@@ -499,11 +586,10 @@ pub fn step(
         let road = Road::siding(b);
         let blocked = yard.engine.road == road || yard.wagons.iter().any(|w| w.hooked && w.road == road);
         if clock >= c.ready && !blocked && ts[b].train.is_none() {
-            // The crew's flats, and whatever already stands on the siding.
-            let mut kinds = vec![Kind::Flat; c.flats as usize];
-            let mut on: Vec<&Wagon> = yard.wagons.iter().filter(|w| w.road == road).collect();
-            on.sort_by(|a, b| b.x.total_cmp(&a.x));
-            kinds.extend(on.iter().map(|w| w.kind));
+            // The crew's flats, and those already on the siding; anything
+            // else standing there they take away.
+            let on = yard.wagons.iter().filter(|w| w.road == road && w.home() == road).count();
+            let kinds = vec![Kind::Flat; c.flats as usize + on];
             yard.wagons.retain(|w| w.road != road);
             if !kinds.is_empty() && open(&*ts[b]) {
                 set_cut(&mut *ts[b], kinds, true, clock, ids, c.berth, events);
@@ -536,7 +622,7 @@ fn set_cut(t: &mut Terminal, kinds: Vec<Kind>, crew: bool, clock: u32, ids: &mut
 pub const FETCH: f32 = 160.0;
 
 /// Z at the engine's step climbs on, if nobody has it.
-pub fn mount(worker: &mut Worker, yard: &Yard, taken: bool, newly_a: bool, tuning: &Tuning, events: &mut Vec<Event>) -> bool {
+pub fn mount(worker: &mut Worker, yard: &mut Yard, taken: bool, newly_a: bool, tuning: &Tuning, events: &mut Vec<Event>) -> bool {
     if !newly_a || taken || worker.hands != Hands::Empty {
         return false;
     }
@@ -546,18 +632,22 @@ pub fn mount(worker: &mut Worker, yard: &Yard, taken: bool, newly_a: bool, tunin
     worker.hands = Hands::Shunter;
     worker.pos = yard.engine.pos();
     worker.east = false;
+    yard.look = 0.0;
     events.push(Event::Mounted { at: Place::NONE });
     true
 }
 
-/// On the engine: left and right drive it, up and down throw the points, Z
-/// lets the front wagon go, or held at the coal stage or the water crane
-/// takes it on, X climbs off once it has stopped.
+/// On the engine: left and right drive it, up and down throw the points, or
+/// ask for them while something is over them or rolling up to them, Z lets the front wagon go with
+/// those behind it bound the same way, or held at the coal stage or the water
+/// crane takes it on, X brakes, and climbs off once it has stopped. `ends` is
+/// how far each track off the points reaches (`end_of`).
 #[allow(clippy::too_many_arguments)]
 pub fn drive(
     driver: &mut Worker,
     yard: &mut Yard,
     east: bool,
+    ends: &[f32; 3],
     input: &Input,
     newly: Input,
     walk: Rect,
@@ -568,16 +658,16 @@ pub fn drive(
     if input.axis_x() != 0.0 {
         driver.facing_left = input.axis_x() < 0.0;
     }
-    // The lever throws once each time it is pulled.
+    yard.braking = input.b;
+    // The lever moves once each time it is pulled. With something over the
+    // points they are thrown once it is off them.
     let pulled = input.up != input.down;
-    if pulled && !yard.lever && !yard.points_taken() {
+    if pulled && !yard.lever {
         let routes = Yard::routes(east);
-        let at = routes.iter().position(|r| *r == yard.points).unwrap_or(0);
+        let at = routes.iter().position(|r| *r == yard.asked()).unwrap_or(0);
         let to = if input.up { at.saturating_sub(1) } else { (at + 1).min(routes.len() - 1) };
-        if routes[to] != yard.points {
-            yard.points = routes[to];
-            events.push(Event::PointsThrown { road: yard.points, at: Place::NONE });
-        }
+        yard.want = Some(routes[to]).filter(|r| *r != yard.points);
+        throw_asked(yard, events);
     }
     yard.lever = pulled;
     // Stopped at the coal stage or the water crane, Z held takes it on.
@@ -604,14 +694,23 @@ pub fn drive(
     }
     // Each time Z is held anew its sound starts at once.
     yard.poured = if yard.filling.is_some() { yard.poured + DT } else { 0.0 };
+    // While the points have yet to go over for it, it stays on.
+    let waits = yard.want.is_some() && yard.front_road() == Road::Lead;
     if newly.a
         && at.is_none()
+        && !waits
         && let Some(k) = yard.front()
     {
-        let w = &mut yard.wagons[k];
-        w.hooked = false;
-        w.v = yard.engine.v.max(0.0);
-        events.push(Event::WagonLet { wagon: w.id, at: Place::NONE });
+        // Pushed, they are sent off to roll all the way in; standing, they
+        // are only uncoupled.
+        let v = yard.engine.v.max(0.0);
+        let v = if v >= PUSHING { v.max(yard.send(ends, tuning)) } else { v };
+        for k in yard.cut() {
+            yard.wagons[k].hooked = false;
+            yard.wagons[k].v = v;
+        }
+        yard.hold = v > 0.0;
+        events.push(Event::WagonLet { wagon: yard.wagons[k].id, at: Place::NONE });
     }
     if newly.b && yard.engine.v.abs() < 0.5 {
         yard.engine.v = 0.0;
@@ -622,6 +721,38 @@ pub fn drive(
         driver.walked = 0;
         events.push(Event::Dismounted { at: Place::NONE });
     }
+}
+
+/// At least this fast the engine is pushing, and wagons let go are sent off.
+const PUSHING: f32 = 3.0;
+
+/// Throws the points to the track asked for, once nothing is over them and
+/// no wagon let go is on its way to them.
+fn throw_asked(yard: &mut Yard, events: &mut Vec<Event>) {
+    if yard.points_taken() || yard.clearing() {
+        return;
+    }
+    if let Some(to) = yard.want.take() {
+        yard.points = to;
+        events.push(Event::PointsThrown { road: to, at: Place::NONE });
+    }
+}
+
+/// Where the driver's view should look, from the engine: at the front of
+/// its string and ahead of it, toward the points while it has wagons on the
+/// lead or one let go is rolling in.
+fn look_to(yard: &Yard) -> f32 {
+    let e = yard.engine.x;
+    let front = yard.front();
+    if front.is_none() && !yard.clearing() {
+        return 0.0;
+    }
+    let f = front.map_or(e, |k| yard.wagons[k].x);
+    let mut x = ((e + f) / 2.0).max(f - 60.0);
+    if yard.front_road() == Road::Lead {
+        x = x.max((f + 130.0).min(POINTS_X + 10.0)).max(f + 40.0);
+    }
+    x - e
 }
 
 /// A step of the yard's wagons and engine: the engine under its throttle,
@@ -647,11 +778,17 @@ pub fn roll(
     let top = yard.top(tuning);
     if !driven {
         yard.filling = None;
+        yard.braking = false;
     }
+    // Behind a wagon just let go the engine holds back till it is through.
+    yard.hold &= driven && yard.throttle > 0.0 && yard.clearing();
+    let braked = yard.braking || yard.hold;
     let e = &mut yard.engine;
     let th = if driven { yard.throttle } else { 0.0 };
     let toward_zero = |v: f32, by: f32| if v > 0.0 { (v - by).max(0.0) } else { (v + by).min(0.0) };
-    if th != 0.0 && (e.v == 0.0 || th.signum() == e.v.signum()) {
+    if braked {
+        e.v = toward_zero(e.v, brake * DT);
+    } else if th != 0.0 && (e.v == 0.0 || th.signum() == e.v.signum()) {
         e.v += th * pull * DT;
     } else if th != 0.0 {
         e.v = toward_zero(e.v, brake * DT);
@@ -666,6 +803,13 @@ pub fn roll(
         }
     }
     yard.throttle = 0.0;
+    throw_asked(yard, events);
+    // Coming back off a track, the points are set for the engine.
+    let e = yard.engine;
+    if e.road != Road::Lead && e.road != yard.points && e.v < 0.0 && e.x - ENGINE_HALF < ZONE_E + 12.0 {
+        yard.want = Some(e.road);
+        throw_asked(yard, events);
+    }
     let points = yard.points;
     let cross = |road: Road, x: f32| {
         if road == Road::Lead && x >= POINTS_X {
@@ -719,7 +863,7 @@ pub fn roll(
     }
     // Each track's end: the mark, the holding track's buffer stop, or the
     // berth's train standing on its siding.
-    let ends = Road::ROUTES.map(|road| end_of(road, [&*ts[0], &*ts[1]]));
+    let ends = ends([&*ts[0], &*ts[1]]);
     for _ in 0..16 {
         place_hooked(yard, cross);
         if !settle(yard, &ends, points, t.rough, t.rough_cost, ledger, stats, events) {
@@ -727,18 +871,22 @@ pub fn roll(
         }
     }
     place_hooked(yard, cross);
+    yard.look += ((look_to(yard) - yard.look) * LOOK * DT).clamp(-LOOK_MOST * DT, LOOK_MOST * DT);
     judge(yard, ledger, mastery, stats, tuning, events);
-    // Stopped at a siding's mark with flats on, the cut is set.
+    // Stopped at a siding's mark with only its own flats on, the cut is set.
     let Some(k) = yard.front() else { return };
     let Some(b) = yard.wagons[k].road.berth() else { return };
     if yard.engine.v != 0.0 || yard.wagons[k].x < MARKS[b] - t.mark_reach || !open(&*ts[b]) || ts[b].train.is_some() {
+        return;
+    }
+    if yard.unsorted().is_some() {
         return;
     }
     let on = yard.hooked();
     let mut kinds = Vec::with_capacity(on.len());
     for &k in on.iter().rev() {
         let w = &mut yard.wagons[k];
-        if !w.paid && !w.rough && w.home() == w.road {
+        if !w.paid && !w.rough {
             pay(w, ledger, mastery, stats, tuning, events);
         }
         kinds.push(w.kind);
@@ -759,6 +907,16 @@ pub fn end_of(road: Road, ts: [&Terminal; 2]) -> f32 {
         }
         _ => MARKS[b] + WAGON_HALF,
     }
+}
+
+/// How fast the driver's view eases to where it should look, each second.
+const LOOK: f32 = 3.0;
+/// And the most it moves by itself, pixels a second.
+const LOOK_MOST: f32 = 240.0;
+
+/// How far each track off the points reaches, as `Road::ROUTES`.
+pub fn ends(ts: [&Terminal; 2]) -> [f32; 3] {
+    Road::ROUTES.map(|road| end_of(road, ts))
 }
 
 /// The space between buffers.
@@ -815,6 +973,9 @@ fn settle(
         let mut wall = f32::INFINITY;
         let mut wall_v = 0.0;
         let mut wall_wagon: Option<usize> = None;
+        // The last wagon was stopped this step: those rolling with it stop
+        // behind it as one, a single meeting.
+        let mut met = false;
         let mut iter = free.iter().copied().peekable();
         loop {
             let next = iter.peek().copied();
@@ -869,6 +1030,7 @@ fn settle(
                 wall = yard.engine.x - ENGINE_HALF - GAP;
                 wall_v = yard.engine.v.min(0.0);
                 wall_wagon = None;
+                met = false;
                 continue;
             }
             let Some(k) = next else { break };
@@ -876,8 +1038,10 @@ fn settle(
             let w = &mut yard.wagons[k];
             let road_end = end(w.road);
             let (limit, limit_v) = if wall < road_end { (wall, wall_v) } else { (road_end, 0.0) };
-            if w.x + WAGON_HALF > limit {
-                let closing = w.v - limit_v;
+            let behind = met && wall < road_end;
+            met = w.x + WAGON_HALF > limit;
+            if met {
+                let closing = if behind { 0.0 } else { w.v - limit_v };
                 if closing > rough {
                     bump(w, events);
                 } else if closing > 0.5 {

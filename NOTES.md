@@ -11,9 +11,24 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- The yard engine is livelier: it pulls away and brakes harder, runs faster, and slows by itself when you let go. Hold X to brake; stopped, X climbs off as before.
+- Z sends off the front wagon together with every one behind it bound for the same track, and a wagon let go while you push rolls all the way in, however slowly you were going.
+- After Z the engine holds back by itself while the wagons roll through the points, so you can keep right held.
+- Up and down can be pressed while wagons are on their way through the points: they go over as soon as they are clear. They also set themselves for the engine coming back off a siding.
+- The mark takes only a sorted cut now: with a van, a tank or another berth's flat on, no train is made and nothing is paid. The mark turns red and the hint says what to pull back. A hired shunter sorts such a rake again.
+- Wagons may meet a little faster before it is a rough shunt.
+
 ## Interface
 
+- In the shunting yard each track has a color and a board, BOX, EAST or HOLD. The way the points are set lights up in it, and each wagon has a tag in the color of the track it is bound for, with a bar over those the next Z sends off.
+- The yard engine's speed shows over the front wagon, always in view, with a notch where gentle ends, and "SLOW" flashes when you come up on something too fast.
+- The view in the yard looks ahead to the points and glides instead of jumping.
+- The trains are redrawn, with wheels and rods that turn, smoke that trails behind and new vans, tanks and flats, on new tracks with curves.
+- The grass by the road and the railway is a meadow now, with long grass, wild flowers, bushes and a wooden fence.
+
 ## Fixes
+
+- The box siding's track no longer stops short of the port's west edge.
 
 # v0.11 · 2026-12-19
 

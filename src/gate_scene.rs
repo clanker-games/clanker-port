@@ -4,7 +4,7 @@
 
 use engine::prelude::*;
 
-use crate::{World, vehicles};
+use crate::{World, rail_scene, vehicles};
 use crate::gate::{Phase, Train};
 use crate::layout::QUAY_BOTTOM;
 use crate::layout::gate::{BAY_Y, BAYS, GATE_X, LAND_BOTTOM, ROAD_Y, TRACKS};
@@ -30,53 +30,36 @@ pub fn land(world: &World, d: &mut DrawList) {
         d.line(vec2(x, ROAD_Y), vec2(x + 6.0, ROAD_Y), pal::HULL_LIT);
         x += 14.0;
     }
-    // A strip of grass, the sidings if built, and a fence at the back edge.
-    d.rect(Rect::new(x0, road.bottom() + 1.0, w - x0, bottom - road.bottom()), pal::GREEN_DARK).tag("verge", 0);
-    if world.port.rail() {
-        sidings(world, d);
+    // The meadow, the tracks if built, and a post and rail fence at the back
+    // edge.
+    rail_scene::meadow(world, road.bottom() + 1.0, bottom, d);
+    rail_scene::tracks(world, d);
+    for (dy, color) in [(-8.0, pal::PLANK_LIT), (-7.0, pal::PLANK_DARK), (-4.0, pal::PLANK), (-3.0, pal::PLANK_DARK)] {
+        d.line(vec2(x0, bottom + dy), vec2(w, bottom + dy), color).tag("fence", 0);
     }
-    let mut x = x0 + 2.0;
+    let mut x = x0 + 4.0;
     while x < w {
-        d.line(vec2(x, bottom - 4.0), vec2(x, bottom - 1.0), pal::YARD_LIT);
-        x += 8.0;
-    }
-    d.line(vec2(x0, bottom - 3.0), vec2(w, bottom - 3.0), pal::YARD_LIT).tag("fence", 0);
-}
-
-/// The two sidings below the road on their ballast, the second only once
-/// the east berth is open: the west berth's trains use the first, the east
-/// berth's the second.
-fn sidings(world: &World, d: &mut DrawList) {
-    let w = world.width();
-    let tracks = if world.port.east_open() { 2 } else { 1 };
-    for (k, &y) in TRACKS.iter().take(tracks).enumerate() {
-        // With the yard, the east siding starts at its points (M41).
-        let x0 = if k == 1 && world.port.yard() { crate::layout::shunt::EAST_FROM } else { 0.0 };
-        let bed = Rect::new(x0, y - 5.0, w - x0, 8.0);
-        d.noise(bed, &[pal::YARD_DARK, pal::YARD, pal::IRON], 3, 57 + k as u32).tag("track", k as u32);
-        let mut x = x0 + 1.0;
-        while x < w {
-            d.line(vec2(x, y - 3.0), vec2(x, y + 1.0), pal::PLANK_DARK);
-            x += 5.0;
-        }
-        d.line(vec2(x0, y - 3.0), vec2(w, y - 3.0), pal::IRON_LIT).tag("siding", k as u32);
-        d.line(vec2(x0, y), vec2(w, y), pal::HULL_DARK).tag("siding", k as u32);
+        d.rect(Rect::new(x, bottom - 10.0, 2.0, 10.0), pal::PLANK_DARK).tag("fence", 1);
+        d.rect(Rect::new(x, bottom - 10.0, 1.0, 9.0), pal::PLANK_LIT).tag("fence", 1);
+        x += 16.0;
     }
 }
 
 /// The berth's train, if one is in.
 pub fn trains(world: &World, d: &mut DrawList) {
     if let Some(t) = &world.terminal.train {
-        train(t, world.terminal.track, d);
+        train(t, world.terminal.track, world.frame, d);
     }
 }
 
 /// A train: its engine and wagons, and the boxes it carries.
-fn train(train: &Train, track: usize, d: &mut DrawList) {
+fn train(train: &Train, track: usize, frame: u64, d: &mut DrawList) {
     let y = TRACKS[track.min(1)] - 1.0;
     // A yard's cut has no engine till the mainline's backs on.
     if let Some(x) = train.engine_x() {
-        d.sprite("loco", vec2(x - 15.0, y)).tag("train", train.id);
+        // Running in it slows to its mark; leaving, it pulls away.
+        let going = train.phase != crate::gate::TrainPhase::Standing;
+        crate::shunt_scene::loco(vec2(x - 15.0, y + 1.0), false, going, frame, "train", train.id, d);
     }
     for (k, wagon) in train.wagons.iter().enumerate() {
         let at = train.wagon_at(k, track);

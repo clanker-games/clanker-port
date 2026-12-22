@@ -337,6 +337,85 @@ def turf(seed):
     return c
 
 
+def meadow(seed):
+    """The grass by the railway, 32 by 16 and seamless: uneven sward in two
+    greens, with clumps of longer blades, each lit at the tip and dark at the
+    root."""
+    c = Canvas(32, 16, "l")
+    for p in range(4):
+        cx, cy = mix(seed, p, 141) * 32, mix(seed, p, 142) * 16
+        rx, ry = 6 + mix(seed, p, 143) * 8, 3 + mix(seed, p, 144) * 3
+        key, most = (("L", 0.3), ("L", 0.2), ("M", 0.12), ("L", 0.12))[p]
+        for y in range(16):
+            for x in range(32):
+                dx = min(abs(x - cx), 32 - abs(x - cx)) / rx
+                dy = min(abs(y - cy), 16 - abs(y - cy)) / ry
+                d = dx * dx + dy * dy + (mix(seed, x, y, p, 145) - 0.5) * 0.5
+                if d < 1 and dither(x, y, most * (1 - d) + 0.04):
+                    c.g[y][x] = key
+    for b in range(5):
+        x, y = int(mix(seed, b, 146) * 32), int(mix(seed, b, 147) * 16)
+        lit = "n" if mix(seed, b, 148) < 0.4 else "L"
+        for dx, dy, key in ((0, 2, "M"), (1, 2, "M"), (0, 1, "L"), (1, 0, lit), (-1, 0, "L")):
+            c.g[(y + dy) % 16][(x + dx) % 32] = key
+    return c
+
+
+def tuft(seed):
+    """A tuft of long grass, its foot at the bottom: 9 by 7."""
+    c = Canvas(9, 7)
+    for b in range(6):
+        foot = 2.5 + b * 0.8
+        lean = (b - 2.5) * 0.8 + (mix(seed, b, 151) - 0.5)
+        high = 3 + int(mix(seed, b, 152) * 3.4)
+        c.line(foot, 6, foot + lean, 6 - high, "L")
+        c.px(foot + lean, 6 - high, "n" if b % 2 == 0 else "L")
+        c.px(foot, 6, "M")
+    return c
+
+
+def flowers(seed, petal, heart):
+    """Wild flowers in the grass, a few heads on short stems: 12 by 7."""
+    c = Canvas(12, 7)
+    for f in range(5):
+        x = 1 + f * 2.2 + mix(seed, f, 161)
+        y = 1 + int(mix(seed, f, 162) * 4)
+        c.px(x, y + 1, "L")
+        c.px(x, y + 2, "M")
+        c.px(x, y, petal)
+        if f % 2 == 0:
+            c.px(x + 1, y, heart)
+            c.px(x, y - 1, petal)
+    return c
+
+
+def bush(seed):
+    """A leafy bush along the fence, lit from the top left: 18 by 13. Three
+    crowns, ragged at the edge, with sprays of lit leaves."""
+    c = Canvas(18, 13)
+    ramp = ("M", "l", "l", "L", "L", "L")
+    ball(c, 5.0, 8.2, 4.6, 4.0, ramp)
+    ball(c, 13.0, 8.4, 4.4, 3.8, ramp)
+    ball(c, 8.0 + mix(seed, 171) * 2, 5.6, 5.0, 4.8, ramp)
+    # Leaves breaking the outline, and hollows between them.
+    for x in range(18):
+        for y in range(13):
+            edge = c.filled(x, y) and not (c.filled(x - 1, y) and c.filled(x + 1, y) and c.filled(x, y - 1))
+            if edge and mix(seed, x, y, 172) < 0.35:
+                c.px(x, y, ".")
+    for k in range(9):
+        x, y = int(2 + mix(seed, k, 173) * 14), int(4 + mix(seed, k, 174) * 8)
+        c.put(x, y, "M")
+        c.put(x + 1, y, "l")
+    for k in range(12):
+        x, y = int(1 + mix(seed, k, 175) * 13), int(1 + mix(seed, k, 176) * 7)
+        if c.get(x, y) == "L":
+            c.px(x, y, "n")
+            c.put(x + 1, y, "n" if k % 3 == 0 else "L")
+    c.hline(4, 14, 12, "M")
+    return c
+
+
 def gorse(seed):
     """A gorse bush from above, lit from the top left, in yellow flower."""
     rx, ry = 5 + mix(seed, 51) * 2, 3.5 + mix(seed, 52) * 1.5
@@ -1066,121 +1145,215 @@ def gate_booth():
     return c
 
 
-def loco():
+# How a turned wheel's lit pixel and an engine's rod stand in each of a rail
+# vehicle's four frames, a quarter turn on each.
+QUARTERS = ((0, -1), (1, 0), (0, 1), (-1, 0))
+
+
+def bogies(c, y, turn, centers=(3, 7, 18, 22)):
+    """A wagon's small wheels at height `y`, their lit spoke turned round, and
+    the frames that hold them."""
+    dx, dy = QUARTERS[turn]
+    for cx in centers:
+        c.ellipse(cx + 0.5, y + 0.5, 1.9, 1.9, "k")
+        c.px(cx, y, "m")
+        c.px(cx + dx, y + dy, "N")
+    for x in range(0, len(centers), 2):
+        c.hline(centers[x], centers[x + 1], y - 2, "M")
+
+
+def underframe(c, y, mid="m", lit="N", dark="M"):
+    """A wagon's frame, with a truss rod slung under it and its buffers."""
+    box(c, 1, y, 24, 2, mid, lit, dark)
+    c.hline(10, 15, y + 3, "M")
+    c.px(9, y + 2, "M")
+    c.px(16, y + 2, "M")
+    for x in (0, 25):
+        c.rect(x, y, 1, 2, "H")
+
+
+def loco(turn):
     """A diesel locomotive, facing right: 30 by 16, its point 15, 15 on the
     rail under its middle. A long hood, the cab at the front."""
     c = Canvas(30, 16)
+    dx, dy = QUARTERS[turn]
     for cx in (4, 9, 20, 25):
         c.ellipse(cx + 0.5, 13.5, 2.4, 2.4, "k")
         c.px(cx, 13, "M")
+        c.px(cx + dx, 13 + dy, "N")
     box(c, 1, 9, 28, 3, "M", "m", "k")
-    c.rect(0, 10, 1, 1, "j")
-    c.rect(29, 10, 1, 1, "j")
-    # The hood, in the line's blue with a yellow stripe.
+    # The bogies' frames and the fuel tank between them.
+    c.hline(3, 10, 12, "M")
+    c.hline(19, 26, 12, "M")
+    c.rect(13, 12, 4, 2, "K")
+    c.hline(13, 16, 12, "m")
+    for x in (0, 29):
+        c.rect(x, 9, 1, 2, "H")
+    # The hood, in the line's blue with a yellow stripe, its grilles and fan.
     box(c, 2, 3, 19, 6, "b", "e", "B")
-    c.hline(3, 19, 6, "j")
-    for x in range(4, 19, 4):
-        c.vline(x, 4, 5, "B")
-    c.rect(9, 1, 3, 2, "M")
-    # The cab.
-    box(c, 20, 0, 8, 9, "b", "e", "B")
-    c.rect(22, 2, 4, 3, "K")
-    c.px(25, 2, "w")
-    c.hline(20, 27, 6, "j")
+    c.hline(2, 19, 7, "j")
+    for x in range(4, 18, 5):
+        c.rect(x, 4, 3, 2, "B")
+        c.hline(x, x + 2, 5, "K")
+    c.hline(5, 9, 2, "M")
+    c.hline(6, 8, 1, "m")
+    c.rect(14, 1, 2, 2, "M")
+    c.px(14, 1, "m")
+    # The handrail along it.
+    c.hline(3, 19, 8, "H")
+    # The cab: a pale roof, its windows, the stripe on round the nose.
+    box(c, 20, 1, 8, 8, "b", "e", "B")
+    c.hline(20, 28, 0, "w")
+    c.hline(20, 28, 1, "H")
+    c.rect(21, 3, 2, 3, "K")
+    c.rect(24, 3, 3, 3, "K")
+    c.px(21, 3, "e")
+    c.px(24, 3, "f")
+    c.px(25, 3, "e")
+    c.hline(20, 27, 7, "j")
     c.px(28, 8, "W")
+    c.px(28, 7, "j")
     return c
 
 
-def tank_engine():
+def tank_engine(turn):
     """The shunting yard's steam tank engine, facing right: 28 by 18, its
     point 14, 17 on the rail under its middle. The cab at the back, green
-    side tanks, the smokebox and chimney at the front."""
+    side tanks, the smokebox and chimney at the front; its wheels and their
+    rod a quarter turn on each frame."""
     c = Canvas(28, 18)
-    # Three coupled wheels and their rod.
+    dx, dy = QUARTERS[turn]
+    # Three coupled wheels, red spokes, and their rod going round.
     for cx in (7, 13, 19):
-        c.ellipse(cx + 0.5, 14.5, 2.8, 2.8, "k")
-        c.ellipse(cx + 0.5, 14.5, 1.6, 1.6, "M")
-        c.px(cx, 14, "N")
-    c.hline(7, 20, 13, "N")
-    # The frame and its red buffer beams.
+        c.ellipse(cx + 0.5, 14.5, 2.9, 2.9, "k")
+        c.ellipse(cx + 0.5, 14.5, 1.9, 1.9, "R")
+        c.px(cx - dx, 14 - dy, "r")
+        c.px(cx, 14, "M")
+    c.hline(7 + dx, 19 + dx, 14 + dy, "H")
+    for cx in (7, 13, 19):
+        c.px(cx + dx, 14 + dy, "W")
+    # The cylinder, its piston rod in and out.
+    box(c, 22, 12, 4, 3, "m", "N", "M")
+    c.hline(20 + dx, 22, 13, "H")
+    # The frame, lined red, and its buffer beams.
     box(c, 1, 10, 26, 2, "M", "m", "k")
-    c.rect(0, 10, 2, 2, "r")
-    c.rect(26, 10, 2, 2, "r")
-    c.px(0, 10, "j")
-    c.px(27, 10, "j")
-    # The boiler, the side tank over it, the smokebox at the front.
+    c.hline(4, 21, 11, "R")
+    c.rect(0, 9, 2, 3, "r")
+    c.rect(26, 9, 2, 3, "r")
+    c.px(0, 10, "H")
+    c.px(27, 10, "H")
+    # The boiler, its bands, the side tank over it lined in yellow.
     box(c, 10, 3, 13, 4, "M", "m", "k")
+    c.vline(13, 3, 4, "J")
+    c.vline(19, 3, 4, "J")
     box(c, 9, 5, 13, 5, "L", "n", "l")
-    c.hline(10, 20, 7, "j")
-    box(c, 22, 3, 3, 7, "M", "m", "k")
-    # The chimney, and the brass dome.
-    box(c, 22, 0, 2, 3, "M", "m", "k")
+    c.hline(10, 20, 6, "j")
+    c.hline(10, 20, 8, "j")
+    c.px(10, 7, "j")
+    c.px(20, 7, "j")
+    c.rect(14, 7, 3, 1, "J")
+    # The smokebox with its door, and the lamp over the beam.
+    box(c, 22, 3, 4, 7, "M", "m", "k")
+    c.px(25, 6, "H")
+    c.px(26, 8, "W")
+    # The chimney with its lip, the brass dome, the whistle.
+    c.rect(22, 1, 3, 2, "M")
+    c.px(22, 1, "m")
+    c.hline(21, 25, 0, "m")
     c.rect(15, 1, 3, 2, "J")
-    c.px(15, 1, "j")
-    # The cab: its roof, its window.
-    box(c, 2, 1, 7, 9, "L", "n", "l")
-    c.hline(1, 9, 0, "M")
-    c.rect(4, 3, 3, 3, "K")
-    c.px(6, 3, "w")
+    c.hline(15, 16, 1, "j")
+    c.px(11, 2, "j")
+    # The bunker behind the cab, coal heaped in it.
+    box(c, 0, 5, 4, 5, "L", "n", "l")
+    c.hline(0, 2, 4, "k")
+    c.px(1, 3, "k")
+    c.px(1, 4, "m")
+    # The cab: its roof, its opening, lined.
+    box(c, 3, 1, 6, 9, "L", "n", "l")
+    c.hline(2, 9, 0, "M")
+    c.hline(2, 8, 1, "m")
+    c.rect(4, 3, 4, 3, "K")
+    c.px(7, 3, "w")
+    c.hline(4, 7, 8, "j")
     return c
 
 
-def van():
+def van(turn):
     """A closed van, bound elsewhere: 26 by 15, its point 13, 14 on the rail
     under its middle."""
     c = Canvas(26, 15)
-    for cx in (3, 7, 18, 22):
-        c.ellipse(cx + 0.5, 12.5, 1.9, 1.9, "k")
-        c.px(cx, 12, "m")
-    box(c, 1, 8, 24, 3, "m", "N", "M")
-    c.rect(0, 9, 1, 1, "M")
-    c.rect(25, 9, 1, 1, "M")
-    # Its planked body, a sliding door, a curved roof.
-    box(c, 2, 1, 22, 7, "p", "q", "P")
-    for x in range(4, 23, 3):
+    bogies(c, 12, turn)
+    underframe(c, 8)
+    # Its planked body in oxide red, iron straps, a sliding door on its rail.
+    box(c, 2, 1, 22, 7, "R", "r", "k")
+    for x in (5, 8, 17, 20):
         c.vline(x, 2, 6, "P")
-    box(c, 10, 2, 6, 6, "P", "p", "k")
-    c.hline(11, 14, 4, "M")
-    c.hline(2, 23, 0, "g")
-    c.hline(3, 22, 0, "h")
+    for x in (3, 22):
+        c.vline(x, 2, 6, "M")
+    box(c, 10, 2, 6, 6, "r", "E", "R")
+    c.line(11, 6, 14, 3, "R")
+    c.hline(9, 17, 2, "M")
+    c.px(14, 5, "w")
+    # A number chalked by the door, and the curved roof.
+    c.hline(5, 7, 5, "T")
+    c.hline(18, 19, 5, "T")
+    c.hline(2, 23, 0, "h")
+    c.hline(4, 21, 0, "H")
     return c
 
 
-def tank_wagon():
+def tank_wagon(turn):
     """A tank wagon, bound elsewhere: 26 by 15, its point 13, 14 on the rail
     under its middle."""
     c = Canvas(26, 15)
-    for cx in (3, 7, 18, 22):
-        c.ellipse(cx + 0.5, 12.5, 1.9, 1.9, "k")
-        c.px(cx, 12, "m")
-    box(c, 1, 8, 24, 3, "m", "N", "M")
-    c.rect(0, 9, 1, 1, "M")
-    c.rect(25, 9, 1, 1, "M")
-    # The black barrel on its cradles, a lit band, the filler dome.
-    c.ellipse(12.5, 5.0, 11.5, 3.6, "k")
-    c.hline(3, 22, 3, "M")
-    c.hline(5, 20, 2, "m")
-    c.rect(11, 0, 3, 2, "M")
-    c.px(11, 0, "m")
-    c.rect(6, 7, 2, 1, "M")
-    c.rect(18, 7, 2, 1, "M")
-    c.hline(4, 21, 5, "j")
+    bogies(c, 12, turn)
+    underframe(c, 8)
+    # The pale barrel on its cradles, shaded round, with a warning band.
+    for y, key in ((1, "w"), (2, "W"), (3, "w"), (4, "w"), (5, "H"), (6, "N"), (7, "m")):
+        inset = {1: 4, 2: 3, 7: 4}.get(y, 2)
+        c.hline(inset, 25 - inset, y, key)
+    for x in (7, 18):
+        c.vline(x, 1, 7, "N")
+        c.px(x, 2, "H")
+    c.hline(9, 16, 4, "r")
+    c.hline(9, 16, 5, "R")
+    # The filler dome, its ladder.
+    c.rect(11, 0, 4, 1, "m")
+    c.hline(11, 13, 0, "H")
+    c.vline(21, 3, 7, "M")
+    c.vline(23, 3, 7, "M")
+    for y in (4, 6):
+        c.px(22, y, "M")
     return c
 
 
-def wagon():
+def wagon(turn):
     """A flat wagon for one box, from the side: 26 by 9, its point 13, 8 on
     the rail under its middle. The deck's top is 6 above the rail."""
     c = Canvas(26, 9)
-    for cx in (3, 7, 18, 22):
-        c.ellipse(cx + 0.5, 6.5, 1.9, 1.9, "k")
-        c.px(cx, 6, "m")
-    box(c, 1, 2, 24, 3, "m", "N", "M")
-    c.hline(2, 23, 4, "K")
+    bogies(c, 6, turn)
+    underframe(c, 3)
+    # The plank deck, and the pins a box locks onto.
+    c.hline(1, 24, 2, "q")
+    c.hline(1, 24, 3, "p")
+    for x in range(4, 24, 4):
+        c.px(x, 2, "p")
     for x in (2, 22):
         c.rect(x, 1, 2, 1, "j")
-    c.rect(0, 3, 1, 1, "M")
-    c.rect(25, 3, 1, 1, "M")
+    return c
+
+
+def buffer_stop():
+    """A buffer stop, its face to the left: 9 by 11, its point 4, 9 on the
+    rail. Old rails braced back, a red beam with a white band."""
+    c = Canvas(9, 11)
+    c.line(3, 2, 8, 9, "m")
+    c.line(4, 2, 8, 8, "N")
+    c.vline(3, 1, 9, "m")
+    c.vline(2, 1, 9, "N")
+    c.hline(1, 8, 10, "P")
+    box(c, 0, 2, 3, 5, "r", "E", "R")
+    c.hline(0, 2, 4, "W")
     return c
 
 
@@ -1448,6 +1621,10 @@ def build():
     add("slab", [slab(1, "plain"), slab(2, "plain"), slab(3, "crack"), slab(4, "stain"), slab(5, "drain"), slab(6, "tyres")],
         comment="The yard's paving, 32 by 16: plain, plain, cracked, stained, a drain, tyre marks.")
     add("turf", [turf(s) for s in (1, 2, 3, 4)], comment="The headland's grass, 32 by 16, seamless.")
+    add("meadow", [meadow(s) for s in (1, 2, 3, 4)], comment="The grass by the railway, 32 by 16, seamless.")
+    add("tuft", [tuft(s) for s in (1, 2, 3)], origin=(4, 6), comment="Long grass and wild flowers in it: daisies, buttercups, poppies, bluebells.")
+    add("flowers", [flowers(1, "W", "j"), flowers(2, "j", "J"), flowers(3, "r", "R"), flowers(4, "e", "f")], origin=(6, 6))
+    add("bush", [bush(s) for s in (1, 2, 3)], origin=(9, 12), comment="Bushes along the back fence.")
     add("gorse", [gorse(s) for s in (1, 2, 3)], origin=(8, 6), outline="k", comment="Gorse bushes on the headland.")
     add("ripple", ripples(), origin=(4, 1), comment="A ripple, rising and fading.")
     add("boat", boat(), origin=(28, 9), outline="k", rotsprite=64, comment="The fishing boat from above, bow to the left. The yellow mark is its fuel point.")
@@ -1481,11 +1658,12 @@ def build():
     add("truck", truck(), origin=(16, 12), outline="k", comment="A road truck and trailer, facing right, in the forklift's frames.")
     add("stacker", stacker(), origin=(17, 18), outline="k", comment="The reach stacker, facing right, boom up, in the forklift's frames.")
     add("gate_booth", gate_booth(), origin=(7, 15), outline="k", comment="The gate house by the road.")
-    add("loco", loco(), origin=(15, 15), outline="k", comment="The freight train's engine, facing right.")
-    add("wagon", wagon(), origin=(13, 8), outline="k", comment="A flat wagon for one box.")
-    add("tank_engine", tank_engine(), origin=(14, 17), outline="k", comment="The shunting yard's steam tank engine, facing right.")
-    add("van", van(), origin=(13, 14), outline="k", comment="A closed van, bound elsewhere.")
-    add("tank_wagon", tank_wagon(), origin=(13, 14), outline="k", comment="A tank wagon, bound elsewhere.")
+    add("loco", [loco(t) for t in range(4)], origin=(15, 15), outline="k", comment="The freight train's engine, facing right. Rail vehicles' four frames turn their wheels a quarter on.")
+    add("wagon", [wagon(t) for t in range(4)], origin=(13, 8), outline="k", comment="A flat wagon for one box.")
+    add("tank_engine", [tank_engine(t) for t in range(4)], origin=(14, 17), outline="k", comment="The shunting yard's steam tank engine, facing right.")
+    add("van", [van(t) for t in range(4)], origin=(13, 14), outline="k", comment="A closed van, bound elsewhere.")
+    add("tank_wagon", [tank_wagon(t) for t in range(4)], origin=(13, 14), outline="k", comment="A tank wagon, bound elsewhere.")
+    add("buffer_stop", buffer_stop(), origin=(4, 9), outline="k", comment="A buffer stop, its face to the left.")
     add("feeder", ship("feeder"), origin=(110, 13), outline="k", rotsprite=64, comment="Box ships from above, bow to the right.")
     add("panamax", ship("panamax"), origin=(140, 14), outline="k", rotsprite=64)
     add("neo", ship("neo"), origin=(150, 16), outline="k", rotsprite=64)

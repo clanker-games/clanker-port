@@ -436,6 +436,18 @@ After M41, each its own milestone if the yard plays well:
 - Checks: `tests/training.rs` (both lines, the stern's step and arrow; a landed line fails and says why; a step undone shows again), `tests/deep.rs` (a swung bow past the rectangle but not the drawing; leaning under the tide free, swinging in under way a touch), `tests/fire.rs` (the cabinet clear of the sign, empty while out).
 - Pictures: `out/shots-fire/after.png`, `out/shots-fire/cabinet_zoom.png`.
 
+### After v0.11: the shunting yard easier to drive, and the meadow: done
+
+- Matthew asked on 2026-12-21: the train work was clunky to use, could look better, and the grass it runs on was a bland green.
+- What was clunky: braking and backing off after every single wagon, waiting for each to clear before the lever would move, wagons let go too slowly stopping on the points, the speed gauge out of view behind a long rake, and the view jumping as wagons came on and off.
+- Driving: Z lets go `Yard::cut`, the front wagons bound for one track, at `Yard::send`, the speed that just rolls them in (`[shunt] send_min`, `send_max`), if the engine is pushing; standing, it only uncouples. `Yard::hold` brakes the engine behind them while right is still held. `Yard::want` is a lever pulled while the points are taken or a wagon is rolling up to them, thrown once clear; Z waits for it. The points set themselves for an engine coming back. X held brakes. Tuning is livelier (`accel`, `brake`, `load`, `coast`, `top`, `roll`), and `rough` is 24. A cut meeting others is one meeting, not one a wagon.
+- Asked the same day: the mark refuses an unsorted rake (`Yard::unsorted`: anything on the engine that does not belong on that siding). Before, the whole rake could be pushed straight up to it and its flats were paid. Its board turns red, wagons on a wrong track keep their tags, the hint says what to pull back, and the autopilot takes such a string back to the lead and sorts it. The railway's crew take strays away with them.
+- The view: `Yard::look` eases from the engine to where the string's front and the points are in view. The gauge is over the front wagon, with a notch at `rough`; `Yard::too_fast` flashes SLOW in time to brake.
+- Drawing: `rail_scene` draws the meadow (`meadow`, `tuft`, `flowers`, `bush` in `art/make_art.py`) and every track, bed, sleepers and rails in turn, so joins lie on each other. Each track has a color (`shunt_scene::road_color`) on its board, its lamp, the set way and the wagons' tags. The rail vehicles have four frames that turn their wheels.
+- The autopilot sorts the `shunt` start's rake with a plain push and Z; it no longer works out the speed or backs off for a run.
+- Checks: `tests/shunt.rs`, each of these headless, one test a rake sorted with right held, the lever and Z.
+- Not settled: how it feels in a person's hands, and whether sorting is now too easy; it was driven only headless.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

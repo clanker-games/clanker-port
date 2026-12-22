@@ -51,6 +51,7 @@ pub mod terminal;
 pub mod terminal_scene;
 pub mod contracts;
 pub mod storm;
+pub mod rail_scene;
 pub mod shunt;
 pub mod shunt_scene;
 pub mod weather;
@@ -513,6 +514,10 @@ pub struct ShuntTuning {
     pub top: f32,
     /// How fast a wagon let go slows, rolling by itself.
     pub roll: f32,
+    /// How fast a pushed wagon is sent off when let go, at least and at
+    /// most: between them, just enough to roll all the way in.
+    pub send_min: f32,
+    pub send_max: f32,
     /// Faster than this, wagons meeting is a rough shunt, at `rough_cost`.
     pub rough: f32,
     pub rough_cost: i64,
@@ -1360,13 +1365,10 @@ impl World {
     /// Where you are, or what you drive, in world coordinates: what the view
     /// follows, and what you can see in fog.
     pub fn focus(&self) -> Vec2 {
-        match (self.worker.hands, self.yard.front()) {
+        match self.worker.hands {
             // On the yard engine, the view looks ahead to the string's front
             // and the points.
-            (Hands::Shunter, Some(k)) => {
-                let (e, f) = (self.yard.engine.x, self.yard.wagons[k].x);
-                vec2(((e + f) / 2.0).max(f - 120.0), self.worker.pos.y)
-            }
+            Hands::Shunter => vec2(self.yard.engine.x + self.yard.look, self.worker.pos.y),
             _ => self.spot(&self.worker),
         }
     }
@@ -1854,6 +1856,7 @@ impl World {
         let pilot_taken = self.workers().iter().any(|w| w.hands == Hands::Pilot);
         let east_open = self.port.east_open();
         let barge_taken = self.workers().iter().any(|w| w.hands == Hands::Barge);
+        let track_ends = shunt::ends([&self.terminal, &self.east]);
         let launch_taken = self.workers().iter().any(|w| w.hands == Hands::Launch);
         let shunter_taken = self.workers().iter().any(|w| w.hands == Hands::Shunter);
         let width = self.width();
@@ -1886,7 +1889,7 @@ impl World {
             return;
         }
         if worker.hands == Hands::Shunter {
-            shunt::drive(worker, &mut self.yard, east_open, input, newly, walk, &self.tuning, events);
+            shunt::drive(worker, &mut self.yard, east_open, &track_ends, input, newly, walk, &self.tuning, events);
             return;
         }
         if worker.hands == Hands::Launch {
@@ -2033,7 +2036,7 @@ impl World {
             used = launch::board(worker, &self.moorings, launch_taken || !can(Job::Launch), newly.a, &self.tuning, events);
         }
         if !used && self.port.yard() {
-            used = shunt::mount(worker, &self.yard, shunter_taken || !can(Job::Shunter), newly.a, &self.tuning, events);
+            used = shunt::mount(worker, &mut self.yard, shunter_taken || !can(Job::Shunter), newly.a, &self.tuning, events);
         }
         if !used && !self.ferries.cars.is_empty() && can(Job::Ferry) {
             used = ferry::board(worker, &mut self.ferries, newly.a, &self.tuning, events);

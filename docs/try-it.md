@@ -101,7 +101,7 @@ stars, $40000, and a line's contract and a haulage deal on the Ships tab.
 
 ### The shunting yard (M41)
 
-- `shunt`: a rake just left on the yard's lead, you on the engine behind it, the points set for the box siding. Drive right to couple; up and down set the points for the front wagon (the hint names it); push on and Z lets it roll. Gently: over 20 px/s is a rough shunt. Then couple to the flats on the siding and push them to the yellow mark.
+- `shunt`: a rake just left on the yard's lead, you on the engine behind it, the points set for the box siding. Drive right to couple; up and down set the points for the front wagon (its tag has its track's color, and the hint names it); push on and Z sends it off with those behind it bound the same way. Right can stay held: the engine holds back until they are through, and a lever pulled meanwhile throws the points once they are clear. X brakes. Gently: meeting wagons at over 24 px/s is a rough shunt, and SLOW flashes before it. Then couple to the flats on the siding and push them to the yellow mark.
 - `shunt_crew`: a whole day with both berths, the railhead and the yard, a hand at every job, the shunter included.
 - `coal`: you on the yard engine at the water crane, its fire and water nearly gone, a rake waiting on the lead. Hold Z to take on water; then back west to the coal stage at the spur's end, stop under its chute and hold Z for coal. Run low and the engine crawls; the two bars under its speed gauge flash red.
 - `training`: a new game's port the morning the small quay opens, the pier's jobs learned and the quay's two courses waiting; walk right to the training shed's door on the pier and press Z.

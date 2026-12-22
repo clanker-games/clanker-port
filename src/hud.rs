@@ -229,19 +229,29 @@ fn stacker_gauge(world: &World, d: &mut DrawList) {
     d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
 }
 
-/// The yard engine's speed over it, green while gentle enough to meet
-/// wagons without a rough shunt.
+/// The yard engine's speed over the front of its string, where you look:
+/// green while gentle enough to meet wagons without a rough shunt, and a red
+/// flash of "SLOW" when it comes up on something too fast. Kept in the view.
 fn shunt_gauge(world: &World, d: &mut DrawList) {
     if world.worker.hands != Hands::Shunter {
         return;
     }
     let t = &world.tuning.shunt;
     let e = &world.yard.engine;
-    let at = e.pos() + vec2(-10.0, -36.0);
+    let front = world.yard.front().map_or(e.pos(), |k| world.yard.wagons[k].pos());
+    let left = world.camera_x() + 2.0;
+    let at = vec2((front.x - 10.0).clamp(left, left + crate::layout::SCREEN_W - 24.0), front.y - 36.0);
+    let ends = crate::shunt::ends([&world.terminal, &world.east]);
+    if world.yard.too_fast(&ends, &world.tuning) && (world.frame / 8).is_multiple_of(2) {
+        d.rect(Rect::new(at.x - 7.0, at.y - 11.0, 34.0, 10.0), pal::RED_DARK).tag("too_fast", 0);
+        d.text(at + vec2(-6.0, -10.0), "SLOW", pal::HULL_LIT).tag("too_fast", 0);
+    }
     d.rect(Rect::new(at.x, at.y, 20.0, 4.0), pal::INK).tag("hud", 9);
     let share = (e.v.abs() / t.top).clamp(0.0, 1.0);
     let color = if e.v.abs() <= t.rough { pal::GREEN } else { pal::RED };
     d.rect(Rect::new(at.x + 1.0, at.y + 1.0, (18.0 * share).max(1.0), 2.0), color).tag("hud", 9);
+    // A notch where gentle ends.
+    d.rect(Rect::new(at.x + 1.0 + (18.0 * t.rough / t.top).round(), at.y, 1.0, 4.0), pal::HULL_LIT).tag("hud", 9);
     // Under it, the fire and the water, each flashing red once low.
     let y = &world.yard;
     d.rect(Rect::new(at.x, at.y + 4.0, 20.0, 4.0), pal::INK).tag("hud", 9);
@@ -271,6 +281,17 @@ fn road_name(road: Road) -> &'static str {
         Road::Box => "box siding",
         Road::East => "east siding",
         Road::Hold => "hold track",
+    }
+}
+
+/// The wagons the next Z sends off, for the hint line: "the van", "3 flats".
+fn cut_name(y: &crate::shunt::Yard, kind: Kind) -> String {
+    let cut = y.cut();
+    let name = kind_name(kind).to_lowercase();
+    match cut.len() {
+        0 | 1 => format!("the {name}"),
+        n if cut.iter().all(|&k| y.wagons[k].kind == kind) => format!("{n} {name}s"),
+        n => format!("{n} wagons"),
     }
 }
 
@@ -309,19 +330,29 @@ fn shunt_hint(world: &World) -> Option<String> {
         "Low water: water crane by the spur.".to_string()
     } else if let Some(f) = y.front() {
         let v = &y.wagons[f];
-        if v.road != Road::Lead {
+        if let Some(k) = y.unsorted().filter(|_| !lead) {
+            // The mark takes no unsorted rake.
+            let wrong = &y.wagons[k];
+            if k == f {
+                format!("{} for {}. Pull back.", kind_name(wrong.kind), road_name(wrong.home()))
+            } else {
+                format!("Z: leave {}, then pull back.", cut_name(y, v.kind))
+            }
+        } else if v.road != Road::Lead {
             match v.road.berth() {
                 Some(b) if !lead && free(b) => "Push them to the mark, gently.".to_string(),
                 _ => "Z: let it go clear of the points.".to_string(),
             }
-        } else if y.points != v.home() {
-            if y.points_taken() {
+        } else if y.asked() != v.home() {
+            format!("{} for {}. Up/down: points.", kind_name(v.kind), road_name(v.home()))
+        } else if y.want.is_some() {
+            if v.x + crate::layout::shunt::WAGON_HALF > crate::layout::shunt::ZONE_W {
                 "Back off the points to throw them.".to_string()
             } else {
-                format!("{} for {}. Up/down: points.", kind_name(v.kind), road_name(v.home()))
+                "The points go over once clear.".to_string()
             }
         } else {
-            format!("Push on, Z to let the {} roll.", kind_name(v.kind).to_lowercase())
+            format!("Push on, Z sends off {}.", cut_name(y, v.kind))
         }
     } else if lead {
         "Drive on to couple to the rake.".to_string()

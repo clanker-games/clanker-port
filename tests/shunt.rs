@@ -222,15 +222,220 @@ fn a_wagon_meeting_others_too_fast_is_a_rough_shunt_charged_once() {
 }
 
 #[test]
-fn a_wagon_let_go_too_slowly_stops_on_the_points_and_is_pushed_on() {
+fn a_wagon_standing_over_the_points_is_pushed_on() {
     let mut world = empty_yard(500.0);
-    let id = put(&mut world, Kind::Flat, Road::Lead, 500.0 + ENGINE_PITCH, true);
-    let_go(&mut world, 7.0);
-    assert!(world.yard.points_taken(), "it stands over the points: {}", wagon(&world, id).x);
-    assert!(wagon(&world, id).judged.is_none());
+    put(&mut world, Kind::Flat, Road::Box, POINTS_X + 10.0, false);
+    assert!(world.yard.points_taken());
     let events = play_until(&mut world, port::seconds(60.0), autopilot::next_input, |w| w.terminal.train.is_some());
     assert_eq!(count(&events, |e| matches!(e, Event::RoughShunt { .. })), 0);
     assert!(events.iter().any(|e| matches!(e, Event::CutSet { berth: 0, wagons: 1, crew: false, .. })), "pushed on, then up to the mark");
+}
+
+#[test]
+fn a_wagon_pushed_however_slowly_is_sent_all_the_way_in() {
+    for v in [4.0, 10.0, 18.0] {
+        for from in [250.0, 500.0] {
+            let mut world = empty_yard(from);
+            world.yard.points = Road::Hold;
+            let id = put(&mut world, Kind::Van, Road::Lead, from + ENGINE_PITCH, true);
+            let events = let_go(&mut world, v);
+            let w = wagon(&world, id);
+            assert_eq!(w.road, Road::Hold, "let go at {v} from {from}");
+            assert!(w.x > 850.0 || from < 300.0, "deep in the track, room for more behind it: {}", w.x);
+            assert!(w.x - 13.0 > ZONE_E && w.paid, "clear of the points: {}", w.x);
+            assert_eq!(count(&events, |e| matches!(e, Event::RoughShunt { .. })), 0);
+        }
+    }
+    // An engine standing still only uncouples it.
+    let mut world = empty_yard(300.0);
+    let id = put(&mut world, Kind::Van, Road::Lead, 300.0 + ENGINE_PITCH, true);
+    press(&mut world, A);
+    play(&mut world, 60, |_| Input::NONE);
+    assert!(!wagon(&world, id).hooked);
+    assert_eq!(wagon(&world, id).x, 300.0 + ENGINE_PITCH);
+}
+
+#[test]
+fn wagons_bound_the_same_way_go_together_and_buffer_up_as_one() {
+    let mut world = empty_yard(400.0);
+    let kinds = [Kind::Flat, Kind::Van, Kind::Tank, Kind::Van];
+    let ids: Vec<u32> = kinds
+        .iter()
+        .enumerate()
+        .map(|(k, kind)| put(&mut world, *kind, Road::Lead, 400.0 + ENGINE_PITCH + 28.0 * k as f32, true))
+        .collect();
+    world.yard.points = Road::Hold;
+    let events = let_go(&mut world, 10.0);
+    assert!(wagon(&world, ids[0]).hooked, "the flat stays on the engine");
+    assert!(ids[1..].iter().all(|id| wagon(&world, *id).road == Road::Hold));
+    assert_eq!(count(&events, |e| matches!(e, Event::WagonLet { .. })), 1, "one let go");
+    assert_eq!(count(&events, |e| matches!(e, Event::WagonSorted { right: true, .. })), 3, "each paid");
+    for pair in ids[1..].windows(2) {
+        assert!((wagon(&world, pair[1]).x - wagon(&world, pair[0]).x - 28.0).abs() < 0.01, "buffer to buffer");
+    }
+    // Too fast into what stands there, it is one rough shunt and not three.
+    let mut world = empty_yard(400.0);
+    world.yard.points = Road::Hold;
+    put(&mut world, Kind::Tank, Road::Hold, 700.0, false);
+    for k in 0..3 {
+        put(&mut world, Kind::Van, Road::Lead, 400.0 + ENGINE_PITCH + 28.0 * k as f32, true);
+    }
+    let events = let_go(&mut world, 45.0);
+    assert_eq!(count(&events, |e| matches!(e, Event::RoughShunt { .. })), 1);
+}
+
+#[test]
+fn the_points_asked_for_under_a_wagon_go_over_once_it_is_clear() {
+    let mut world = empty_yard(480.0);
+    let flat = put(&mut world, Kind::Flat, Road::Lead, 480.0 + ENGINE_PITCH, true);
+    let van = put(&mut world, Kind::Van, Road::Lead, 480.0 + ENGINE_PITCH + 28.0, true);
+    world.yard.points = Road::Hold;
+    world.yard.engine.v = 10.0;
+    press(&mut world, Input { a: true, right: true, ..Input::NONE });
+    assert!(!wagon(&world, van).hooked);
+    // Still rolling up to the points: asked for, they wait for it, and Z
+    // keeps the next one on till they have gone over.
+    press(&mut world, UP);
+    assert_eq!((world.yard.points, world.yard.want), (Road::Hold, Some(Road::Box)));
+    press(&mut world, Input::NONE);
+    press(&mut world, A);
+    assert!(wagon(&world, flat).hooked, "the points are not over for it yet");
+    let events = play_until(&mut world, port::seconds(10.0), |_| Input::NONE, |w| w.yard.points == Road::Box);
+    assert_eq!(count(&events, |e| matches!(e, Event::PointsThrown { road: Road::Box, .. })), 1);
+    assert_eq!(wagon(&world, van).road, Road::Hold);
+    assert!(wagon(&world, van).x - 13.0 >= ZONE_E, "the van is through");
+    // Asked back again, nothing is left to wait for.
+    put(&mut world, Kind::Van, Road::Box, POINTS_X + 10.0, false);
+    press(&mut world, DOWN);
+    press(&mut world, Input::NONE);
+    press(&mut world, UP);
+    assert_eq!((world.yard.points, world.yard.want), (Road::Box, None));
+}
+
+#[test]
+fn a_rake_is_sorted_holding_right_with_the_lever_and_z() {
+    // Right held but for easing off near what it meets: no braking and no
+    // backing off, the engine holding back behind each cut by itself.
+    let mut world = at("shunt");
+    let wagons = world.yard.wagons.len();
+    let hand = |w: &World| {
+        let y = &w.yard;
+        let mut i = Input { right: y.engine.v < 18.0, ..Input::NONE };
+        if let Some(f) = y.front().map(|k| &y.wagons[k])
+            && f.road == Road::Lead
+        {
+            if y.asked() != f.home() {
+                i.down = !y.lever && f.home() == Road::Hold;
+                i.up = !y.lever && f.home() == Road::Box;
+            } else {
+                i.a = y.want.is_none() && f.x > 440.0 && y.engine.v > 3.0 && w.frame.is_multiple_of(2);
+            }
+        }
+        i
+    };
+    let events = play_until(&mut world, port::seconds(80.0), hand, |w| w.terminal.train.is_some());
+    assert!(world.terminal.train.is_some(), "the cut is set");
+    let mut events = events;
+    events.extend(play(&mut world, port::seconds(8.0), |_| Input::NONE));
+    assert_eq!(count(&events, |e| matches!(e, Event::WagonSorted { right: true, .. })), wagons);
+    assert_eq!(count(&events, |e| matches!(e, Event::RoughShunt { .. })), 0);
+    assert!(count(&events, |e| matches!(e, Event::WagonLet { .. })) < wagons, "cuts, not wagon by wagon");
+}
+
+#[test]
+fn the_mark_refuses_an_unsorted_rake_and_a_shunter_sorts_it_again() {
+    // The whole rake pushed up to the box siding's mark, vans and tanks too.
+    let mut world = at("shunt");
+    let wagons = world.yard.wagons.len();
+    let flats = world.yard.wagons.iter().filter(|w| w.kind == Kind::Flat).count();
+    let money = world.ledger.money;
+    let gentle = |w: &World| Input { right: w.yard.engine.v < 18.0, ..Input::NONE };
+    let events = play(&mut world, port::seconds(60.0), gentle);
+    assert!(world.terminal.train.is_none(), "not a cut");
+    assert_eq!(count(&events, |e| matches!(e, Event::CutSet { .. } | Event::WagonSorted { .. })), 0);
+    assert_eq!(world.ledger.money, money, "nor paid");
+    assert_eq!(world.yard.hooked().len(), wagons, "still on the engine");
+    let front = &world.yard.wagons[world.yard.front().unwrap()];
+    assert!((front.x - port::layout::shunt::MARKS[0]).abs() < 1.0, "at the mark: {}", front.x);
+    let hint = port::hud::hint(&world);
+    assert!(hint.contains("pull back") || hint.contains("Pull back"), "{hint}");
+    // Pulled back and sorted, the flats alone are the cut.
+    let events = play_until(&mut world, port::seconds(240.0), autopilot::next_input, |w| w.terminal.train.is_some());
+    assert_eq!(count(&events, |e| matches!(e, Event::RoughShunt { .. })), 0);
+    let train = world.terminal.train.as_ref().unwrap();
+    assert_eq!(train.wagons.len(), flats);
+    assert!(train.kinds.iter().all(|k| *k == Kind::Flat));
+}
+
+#[test]
+fn a_van_left_on_a_siding_is_fetched_out_before_its_flats_are_delivered() {
+    // Between the flats, and alone.
+    for kinds in [vec![Kind::Flat, Kind::Van, Kind::Flat], vec![Kind::Van]] {
+        let mut world = empty_yard(400.0);
+        let flats = kinds.iter().filter(|k| **k == Kind::Flat).count();
+        for (k, kind) in kinds.iter().enumerate() {
+            put(&mut world, *kind, Road::Box, 700.0 + 60.0 * k as f32, false);
+        }
+        play_until(&mut world, port::seconds(240.0), autopilot::next_input, |w| {
+            w.yard.wagons.iter().all(|w| w.road == Road::Hold && w.v == 0.0)
+        });
+        assert_eq!(world.terminal.train.as_ref().map_or(0, |t| t.wagons.len()), flats, "{kinds:?}");
+        assert_eq!(world.yard.wagons.len(), kinds.len() - flats);
+    }
+}
+
+#[test]
+fn x_held_brakes_and_the_points_are_set_for_an_engine_coming_back() {
+    let mut coasting = empty_yard(200.0);
+    coasting.yard.engine.v = 40.0;
+    let mut braking = coasting.clone();
+    play(&mut coasting, 40, |_| Input::NONE);
+    play(&mut braking, 40, |_| B);
+    assert!(coasting.yard.engine.v > 20.0);
+    assert_eq!(braking.yard.engine.v, 0.0);
+    assert_eq!(braking.worker.hands, Hands::Shunter, "held, it only brakes");
+    let mut world = empty_yard(700.0);
+    world.yard.engine.road = Road::Hold;
+    world.yard.points = Road::Box;
+    play_until(&mut world, port::seconds(20.0), |_| LEFT, |w| w.yard.engine.x < POINTS_X - 40.0);
+    assert_eq!((world.yard.engine.road, world.yard.points), (Road::Lead, Road::Hold));
+}
+
+#[test]
+fn coming_up_too_fast_shows_before_it_is_too_late_to_brake() {
+    let mut world = empty_yard(300.0);
+    put(&mut world, Kind::Tank, Road::Lead, 520.0, false);
+    let slow = |w: &World| {
+        let mut list = DrawList::new();
+        w.draw(&mut list);
+        list.tagged("too_fast").count() > 0
+    };
+    assert!(!slow(&world));
+    let mut warned = false;
+    let events = play_until(
+        &mut world,
+        port::seconds(20.0),
+        |w| {
+            warned |= slow(w);
+            let v = w.yard.engine.v;
+            if warned { Input { b: v > 18.0, right: v < 12.0, ..Input::NONE } } else { RIGHT }
+        },
+        |w| !w.yard.hooked().is_empty(),
+    );
+    assert!(warned);
+    assert_eq!(count(&events, |e| matches!(e, Event::RoughShunt { .. })), 0, "braked in time");
+}
+
+#[test]
+fn the_view_eases_from_the_engine_to_its_string_and_never_jumps() {
+    let mut world = at("shunt");
+    let mut last = world.camera_x();
+    for _ in 0..port::seconds(60.0) {
+        play(&mut world, 1, autopilot::next_input);
+        let x = world.camera_x();
+        assert!((x - last).abs() < 6.0, "{last} to {x} at {}", world.frame);
+        last = x;
+    }
 }
 
 #[test]
@@ -358,6 +563,22 @@ fn the_view_goes_down_to_the_yard_and_draws_it() {
     let mut list = DrawList::new();
     world.draw(&mut list);
     assert_eq!(list.tagged("yard_engine").count(), 0);
+}
+
+#[test]
+fn each_wagon_on_the_lead_shows_where_it_is_bound_while_you_drive() {
+    let mut world = at("shunt");
+    let tags = |world: &World| {
+        let mut list = DrawList::new();
+        world.draw(&mut list);
+        assert_eq!(list.tagged("road_board").count(), 8, "a board on two posts for each of two tracks");
+        assert!(list.tagged("meadow").count() > 40 && list.tagged("flowers").count() > 5, "grass and flowers");
+        list.tagged("bound").count()
+    };
+    assert_eq!(tags(&world), 2 * world.yard.wagons.len(), "a tag and its edge each");
+    // Off the engine the yard is only a yard.
+    world.worker.hands = Hands::Empty;
+    assert_eq!(tags(&world), 0);
 }
 
 #[test]
