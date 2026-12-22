@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.12 · 2026-12-22
+
+## Gameplay
+
 - The yard engine is livelier: it pulls away and brakes harder, runs faster, and slows by itself when you let go. Hold X to brake; stopped, X climbs off as before.
 - Z sends off the front wagon together with every one behind it bound for the same track, and a wagon let go while you push rolls all the way in, however slowly you were going.
 - After Z the engine holds back by itself while the wagons roll through the points, so you can keep right held.
