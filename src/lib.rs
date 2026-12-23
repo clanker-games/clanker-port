@@ -2616,6 +2616,7 @@ impl World {
 impl Game for World {
     const NAME: &'static str = "port";
     const TITLE: &'static str = "Port";
+    const ICON: Option<&'static [u8]> = Some(include_bytes!("../icon.png"));
     const POINTER: bool = true;
     /// Three save slots: the shipped game opens on the engine's title
     /// screen, with Continue, New game and Load.
