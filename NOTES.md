@@ -11,9 +11,22 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Take your time in the training shed: ferries, tides, fires, trucks and reefers wait while you read, and a practice no longer ends with the day.
+- The shunter's course starts beside the yard engine and has a step for climbing on and one for setting the points. The tug's has a step for each push.
+
 ## Interface
 
+- In a practice the arrow always points at the exact spot: the bay the crane is after and the mark to set it on, the free lane on the ferry, the end of the ship the tug should push, the yacht's stern.
+- A slip in a practice says what went wrong. When it can't be passed any more, it ends and says why.
+- Pick up the wrong thing in a practice and it says so, and that X lets it go.
+- The Lines card tells you to catch each line and wrap it, bow first and then the stern.
+- Parking crooked on the ferry is said before you press Z.
+- Work you haven't learned says to train first at every lock, stacker and berth.
+
 ## Fixes
+
+- The crane, stacker, ferry and launch courses could not be passed by following their arrow.
+- Climbing off a machine in a practice with its load still on shows the way back to it.
 
 # v0.13 · 2026-12-23
 

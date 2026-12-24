@@ -422,8 +422,13 @@ fn ferry_hint(world: &World) -> Option<String> {
     let f = &world.ferries;
     if let Hands::Car { car } = w.hands {
         let at = f.cars.iter().find(|c| c.id == car).map_or(w.pos, |c| c.pos);
-        let hint = if crate::ferry::bay_at(f, at, &world.tuning).is_some() {
-            "Z: park here."
+        let square = |bay: usize| {
+            let off = at - crate::layout::ferry::BAYS[bay];
+            let t = &world.tuning.ferry;
+            f.cars.iter().any(|c| c.id == car && c.upright) && off.x.abs() <= t.clean_x && off.y.abs() <= t.clean_y
+        };
+        let hint = if let Some(bay) = crate::ferry::bay_at(f, at, &world.tuning) {
+            if square(bay) { "Z: park here." } else { "Z: park here, but it isn't square." }
         } else if f.free_bays().is_empty() {
             "The car park is full. Wait for one."
         } else {

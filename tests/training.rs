@@ -453,6 +453,196 @@ fn a_step_undone_shows_again() {
     assert_eq!(step_shown(&world).0, 0);
 }
 
+/// The practice of `job` under way in a port with everything built.
+fn practising(job: Job) -> World {
+    let mut world = at("full_port");
+    world.training = training::Training::pier_known();
+    world.training.passed.retain(|j| *j != job);
+    open_course(&mut world, job);
+    tap(&mut world, A);
+    world
+}
+
+/// The words of the toast over the practice.
+fn toast(world: &World) -> Option<&str> {
+    practice(world)?.toast.as_ref().map(|t| t.text.as_str())
+}
+
+#[test]
+fn a_course_with_no_chance_left_stops_and_says_so() {
+    use port::terminal::Spot;
+    type Slip = (Job, fn(&mut World));
+    let cases: [Slip; 7] = [
+        (Job::Lashing, |p| p.quay.coasters[0].locks.iter_mut().for_each(|l| l.misses = 1)),
+        (Job::Forklift, |p| {
+            p.quay.coasters.clear();
+            p.quay.pallets.iter_mut().for_each(|b| b.paid = true);
+        }),
+        (Job::Crane, |p| p.terminal.feeders[0].bays.iter_mut().for_each(Vec::clear)),
+        (Job::Stacker, |p| p.terminal.boxes.retain(|b| !matches!(b.spot, Spot::Yard { .. }))),
+        (Job::Ferry, |p| {
+            p.ferries.cars.clear();
+            p.ferries.ferry = None;
+        }),
+        (Job::Fish, |p| p.boats[0].landed = p.boats[0].catch),
+        (Job::Shunter, |p| p.yard.wagons.iter_mut().for_each(|w| w.rough = true)),
+    ];
+    for (job, run_out) in cases {
+        let mut world = practising(job);
+        assert_eq!(stage(&world), "practice", "{job:?} does not stop by itself");
+        run_out(practice_mut(&mut world));
+        press(&mut world, Input::NONE);
+        assert_eq!(stage(&world), "failed", "{job:?}");
+        match &world.training.open.as_ref().unwrap().stage {
+            Stage::Failed { why, .. } => assert!(why.len() <= 36, "{job:?}: {why:?} does not fit its card"),
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_missed_lock_says_so_and_the_arrow_moves_to_the_next() {
+    let mut world = practising(Job::Lashing);
+    let arrow = |w: &World| (courses::course(Job::Lashing).steps[0].marker)(practice(w).unwrap());
+    assert_eq!(arrow(&world), Some(Marker::Over(port::layout::LOCKS[0])));
+    // Z with the light well off the lock.
+    play_until(&mut world, 60 * 10, |_| Input::NONE, |w| {
+        let p = practice(w).unwrap();
+        let c = p.quay.coaster().unwrap();
+        port::quay::lit(p.frame, c.berthed_at, p.terminal.weather, &p.tuning) == Some(3)
+    });
+    press(&mut world, A);
+    assert_eq!(toast(&world), Some("Missed! Try the next lock."));
+    assert_eq!(arrow(&world), Some(Marker::Over(port::layout::LOCKS[1])), "only a first try counts");
+}
+
+#[test]
+fn the_wrong_thing_in_hand_is_put_back_before_the_step() {
+    let mut world = practising(Job::Stores);
+    // It wants ice and rope; provisions are no use to it.
+    practice_mut(&mut world).worker.hands = Hands::Item { item: port::stores::Item::Provisions };
+    press(&mut world, Input::NONE);
+    let p = practice(&world).unwrap();
+    assert_eq!(step_shown(&world).0, 0, "not on to handing it up");
+    assert_eq!(training::step_line(Job::Stores, p, 0), training::AWRY);
+    tap(&mut world, B);
+    let p = practice(&world).unwrap();
+    assert_eq!(p.worker.hands, Hands::Empty);
+    assert_eq!(training::step_line(Job::Stores, p, 0), "Z at the bin of what it wants");
+}
+
+#[test]
+fn climbing_off_part_way_shows_the_way_back_on() {
+    let mut world = practising(Job::Forklift);
+    play_until(&mut world, 60 * 30, trainee, |w| step_shown(w).0 == 2);
+    practice_mut(&mut world).worker.hands = Hands::Empty;
+    press(&mut world, Input::NONE);
+    assert_eq!(step_shown(&world).1, "Z by the forklift to climb on");
+}
+
+/// Every arrow drawn: the top and bottom of all its pixels on the screen.
+fn arrow_spans(world: &World) -> Option<(f32, f32)> {
+    let mut d = DrawList::new();
+    world.draw(&mut d);
+    let ys: Vec<f32> = d
+        .tagged("marker")
+        .filter_map(|c| match &c.op {
+            Op::Rect { rect, .. } => Some([rect.y, rect.bottom()]),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    Some((ys.iter().copied().reduce(f32::min)?, ys.iter().copied().reduce(f32::max)?))
+}
+
+#[test]
+fn the_tug_is_shown_the_high_end_then_the_middle_clear_of_the_bars() {
+    let mut world = practising(Job::Tug);
+    tap(&mut world, A);
+    assert_eq!(step_shown(&world).0, 1);
+    let at = |w: &World| match (courses::course(Job::Tug).steps[step_shown(w).0].marker)(practice(w).unwrap()) {
+        Some(Marker::Over(at)) => at,
+        other => panic!("{other:?}"),
+    };
+    let ship = practice(&world).unwrap().terminal.feeders[0].clone();
+    assert!(at(&world).x < ship.pos.x - 20.0 && at(&world).y < ship.pos.y, "seaward of her high end, to the west");
+    let (top, _) = arrow_spans(&world).expect("an arrow");
+    assert!(top >= 21.0, "the arrow is under the bars: {top}");
+    // Flat, it moves to her middle.
+    play_until(&mut world, 60 * 90, trainee, |w| step_shown(w).0 == 2);
+    let ship = practice(&world).unwrap().terminal.feeders[0].clone();
+    assert!((at(&world).x - ship.pos.x).abs() < 50.0);
+}
+
+#[test]
+fn the_flagged_box_stands_clear_of_the_words() {
+    let world = practising(Job::Customs);
+    let p = practice(&world).unwrap();
+    let held = p.terminal.boxes.iter().find(|b| b.held()).expect("a box customs holds");
+    let at = port::terminal::box_at(&p.terminal, held);
+    assert!(at.y + 6.0 - p.camera_y() < CANVAS_H as f32 - 22.0, "under the step's line");
+}
+
+#[test]
+fn an_untrained_job_says_so_wherever_it_is_worked() {
+    // At the first and last locks, far from the quay's middle.
+    let mut world = at("coaster_lashing");
+    world.training = training::Training::pier_known();
+    for lock in port::layout::LOCKS {
+        world.worker.pos = lock;
+        assert_eq!(port::hud::hint(&world), "Lashing: train first, at the shed.");
+    }
+    // At the east berth's crane.
+    let mut world = at("east_busy");
+    world.training.passed.retain(|j| *j != Job::Crane);
+    assert_eq!(port::hud::hint(&world), "Crane: train first, at the shed.");
+    // A job you know keeps its words by one you don't: the fitter has no
+    // work at a sound crane's ladder, and all of it at a broken one's.
+    let mut world = at("feeder");
+    world.worker.hands = Hands::Empty;
+    world.worker.pos = world.terminal.crane.ladder();
+    world.training.passed.retain(|j| *j != Job::Fitter);
+    assert_eq!(port::hud::hint(&world), "Z: climb up to the crane.");
+    let mut world = at("broken_crane");
+    world.training.passed.retain(|j| *j != Job::Fitter);
+    assert_eq!(port::hud::hint(&world), "Fitter: train first, at the shed.");
+}
+
+#[test]
+fn every_building_that_brings_a_job_brings_its_course() {
+    use port::port::Project;
+    let mut world = at("pier");
+    world.training = training::Training::pier_known();
+    let mut seen = Job::PIER.to_vec();
+    for project in Project::ALL {
+        world.ledger.money = 1_000_000;
+        let mut money = world.ledger.money;
+        let tuning = world.tuning.clone();
+        assert!(world.port.buy(project, &mut money, &tuning, &mut Vec::new()), "{project:?} can be bought in order");
+        let day = world.day.number;
+        // Mornings until it is ready.
+        while world.port.build(project) != port::port::Build::Done {
+            world.day.stage = port::day::Stage::Summary { since: port::seconds(1.0) };
+            tap(&mut world, A);
+            assert!(world.day.number < day + 10, "{project:?} never opens");
+        }
+        for job in training::waiting(&world).into_iter().filter(|j| !seen.contains(j)).collect::<Vec<_>>() {
+            // On the list, its course opens, and its place can be walked to.
+            open_course(&mut world, job);
+            assert_eq!(courses::course(job).job, job);
+            tap(&mut world, B);
+            tap(&mut world, B);
+            let place = training::place(&world, job);
+            let walk = world.walk();
+            let near = vec2(place.x.clamp(walk.x, walk.right()), place.y.clamp(walk.y, walk.bottom()));
+            assert!(near.distance(place) < training::FOUND_REACH, "{job:?}: the arrow leads out of reach");
+            seen.push(job);
+        }
+    }
+    seen.sort();
+    assert_eq!(seen, Job::ALL.to_vec(), "every job is reached by building");
+}
+
 fn practice(world: &World) -> Option<&World> {
     training::practice(world)
 }

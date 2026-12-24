@@ -859,20 +859,7 @@ fn tug_work(world: &World, prev_a: bool, leave: bool) -> Input {
     // pushing from there brings it down.
     let on_top = tug.pos.y <= water.y + 1.0 && d_tug < 0.0;
     let seaward = d_tug < -(h.y + r - 1.5) || on_top;
-    let mut s = if ship.heading.abs() > 0.03 {
-        -ship.heading.signum() * 0.75 * h.x
-    } else {
-        (-ship.heading * 20.0).clamp(-0.3, 0.3) * h.x
-    };
-    // A high end lifted past the top of the tug's water: push nearer the
-    // middle, where the hull's side is low enough to reach.
-    let depth = h.y + r + 0.5;
-    let (sin, cos) = trig::sin_cos(ship.heading);
-    if sin.abs() > 0.001 {
-        let reach = (water.y + 1.0 - ship.pos.y + cos * depth) / sin;
-        s = if sin > 0.0 { s.max(reach.min(0.0)) } else { s.min(reach.max(0.0)) };
-    }
-    let contact = ship.at(vec2(s, -depth));
+    let contact = deep::push_at(ship, water, tuning);
     let clamp = |p: Vec2| vec2(p.x.clamp(water.x, water.right()), p.y.clamp(water.y, water.bottom()));
     if !seaward {
         // Which end to round: one with room to pass on both sides of the

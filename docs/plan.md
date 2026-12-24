@@ -458,6 +458,17 @@ After M41, each its own milestone if the yard plays well:
 - Checks: `tests/stackers.rs` (buying, the Crew tab's rows, six drivers and their save, a save from before, climbing on the one by you, a hire on the other while you sit on one, a truck's wait with one and with two); `tests/progress.rs` buys and hires them all in its 56 days.
 - Start: `stacker_crew` (the shunting yard's day with three stackers at each berth and a driver for every one).
 
+### After v0.13: every course played by someone new: done
+
+- Matthew asked on 2026-12-24 to double check that all the tutorials work. `tests/training.rs` played them with the autopilot, a hand who already knows the job, so it could not see an arrow or a line of text that misleads. `tests/newcomer.rs` plays them with someone who knows only the buttons, the arrow and the yellow line.
+- Four could not be passed that way: the crane (the arrow was not over a lane mark), the stacker (no arrow with a box up), the ferry (the arrow on a taken lane, and "nose in" when only straight counts) and the launch (the arrow on the yacht, not its stern).
+- Six more, and the ferry and the stacker again, turned on you while you read: the tide parted the fuel, stores and fish boats' lines at 66 s, the reefer spoiled at 22 s, the fire was past clean at 17 s, the ferry left at 56 s, the railway's crew took the rake at 90 s, and trucks gave up. `Course::waits` sets such a thing back before each step, and a practice's day is an hour long (`training::LONG_DAY`).
+- `Course::slip` is the toast for a slip that leaves another chance, and each `failed` now ends a practice with no clean chance left. Carrying something the job has no use for shows `training::AWRY`. A machine step holds only while you are on the machine, so climbing off shows the way back.
+- Steps: the tug has one for each push, its arrow at `deep::push_at`, which the autopilot uses too. The shunter starts on foot with the points set wrong, five steps. The practice arrow keeps clear of the top bars (`training_scene::BARS`).
+- `training::untrained_here` says "train first" at the nearest station of any unlearned job, not only its first one.
+- Checks: `tests/newcomer.rs` and eight more in `tests/training.rs`.
+- Not settled: how the pilot, the tug and the yard engine feel in a person's hands. The game saves only when a day ends, so courses passed on the first morning are lost if you quit before that evening.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

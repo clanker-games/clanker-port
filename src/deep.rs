@@ -189,6 +189,26 @@ fn fend(tug: &mut Tug, ship: &mut Feeder, thrust: Vec2, tuning: &Tuning) {
     ship.torque += (arm.x * force.y - arm.y * force.x) * t.turn / t.push.max(0.0001);
 }
 
+/// Where the tug pushes a ship waiting off its berth from, on its seaward
+/// side: at its high end until it lies flat, then amidships. A high end lifted
+/// past the top of the tug's `water` is pushed nearer the middle, where the
+/// hull's side is low enough to reach.
+pub fn push_at(ship: &Feeder, water: Rect, tuning: &Tuning) -> Vec2 {
+    let h = ship.class.half();
+    let mut s = if ship.heading.abs() > 0.03 {
+        -ship.heading.signum() * 0.75 * h.x
+    } else {
+        (-ship.heading * 20.0).clamp(-0.3, 0.3) * h.x
+    };
+    let depth = h.y + tuning.tug.radius + 0.5;
+    let (sin, cos) = trig::sin_cos(ship.heading);
+    if sin.abs() > 0.001 {
+        let reach = (water.y + 1.0 - ship.pos.y + cos * depth) / sin;
+        s = if sin > 0.0 { s.max(reach.min(0.0)) } else { s.min(reach.max(0.0)) };
+    }
+    ship.at(vec2(s, -depth))
+}
+
 /// How far clear of a bank a hull must come before touching it again costs
 /// again.
 const CLEAR: f32 = 3.0;

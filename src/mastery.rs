@@ -220,10 +220,10 @@ impl Job {
     pub fn guide(self) -> &'static [&'static str] {
         match self {
             Job::Lines => &[
-                "A boat in throws its lines ashore.",
-                "Stand by the bollard it names, and",
-                "Z as the line lands to catch it.",
-                "Then Z in the green to wrap it.",
+                "Z under a boat's bow asks for its",
+                "line: Z as it lands to catch it. Z",
+                "at the bow bollard, then Z in the",
+                "green to wrap it. Then the stern.",
                 "Counts: a line caught from the air",
                 "and wrapped with no slip.",
             ],

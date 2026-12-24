@@ -17,6 +17,9 @@ const H: f32 = CANVAS_H as f32;
 /// The panel the shed's cards are drawn on: the port board's.
 const PANEL: Rect = crate::board::PANEL;
 
+/// How far down the arrows keep off the bars along a practice's top.
+const BARS: f32 = 17.0;
+
 /// The arrows: the hint bar's yellow, kept clear of the bars.
 const STYLE: MarkerStyle = MarkerStyle { color: pal::YELLOW, shadow: pal::INK, margin: 14.0, tag: ("marker", 0) };
 
@@ -73,8 +76,10 @@ pub fn marker(world: &World, d: &mut DrawList) {
         if let Stage::Practice { job, world: p, step, age } = &shed.stage {
             let course = courses::course(*job);
             if let Some(marker) = course.steps.get(*step).and_then(|s| (s.marker)(p)) {
-                let view = Rect::new(p.camera_x(), p.camera_y(), W, H);
-                d.camera(vec2(view.x, view.y));
+                d.camera(vec2(p.camera_x(), p.camera_y()));
+                // Clear of the bars along the top: a place up under them is
+                // pointed at from just below.
+                let view = Rect::new(p.camera_x(), p.camera_y() + BARS, W, H - BARS);
                 marker.draw(view, *age, &STYLE, d);
             }
         }
@@ -91,19 +96,16 @@ pub fn marker(world: &World, d: &mut DrawList) {
 /// port's money and clock, and the step to do above the hint line.
 pub fn practice_bars(world: &World, d: &mut DrawList) {
     let Some(shed) = &world.training.open else { return };
-    let Stage::Practice { job, step, age, .. } = &shed.stage else { return };
+    let Stage::Practice { job, world: p, step, age } = &shed.stage else { return };
     d.camera(Vec2::ZERO);
     d.rect(Rect::new(0.0, 0.0, W, 11.0), pal::GREEN_DARK).tag("training_bar", 0);
     d.rect(Rect::new(0.0, 10.0, W, 1.0), pal::INK).tag("training_bar", 0);
     d.text(vec2(4.0, 2.0), format!("TRAINING: {}", job.name().to_uppercase()), pal::YELLOW).tag("training_bar", 1);
     let stop = "Enter: stop";
     d.text(vec2(W - 4.0 - 8.0 * stop.len() as f32, 2.0), stop, pal::FOAM).tag("training_bar", 1);
-    let course = courses::course(*job);
-    if let Some(now) = course.steps.get(*step) {
-        let line = format!("{}/{} {}", step + 1, course.steps.len(), now.text);
-        d.rect(Rect::new(0.0, H - 22.0, W, 11.0), pal::NIGHT).tag("training_step", 0);
-        d.text(vec2(4.0, H - 20.0), &line, pal::YELLOW).tag("training_step", 1);
-    }
+    let line = format!("{}/{} {}", step + 1, courses::course(*job).steps.len(), training::step_line(*job, p, *step));
+    d.rect(Rect::new(0.0, H - 22.0, W, 11.0), pal::NIGHT).tag("training_step", 0);
+    d.text(vec2(4.0, H - 20.0), &line, pal::YELLOW).tag("training_step", 1);
     // A step that has gone on a long while: say how to start over.
     if *age >= training::STUCK {
         let line = "Stuck? Enter, then Z: start over.";

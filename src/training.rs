@@ -92,7 +92,7 @@ pub enum Stage {
 
 /// Steps on one step of a practice before the step line says how to start
 /// it over.
-pub const STUCK: u32 = 40 * 60;
+pub const STUCK: u32 = 60 * 60;
 
 /// The jobs the port has that you have not yet learned.
 pub fn waiting(world: &World) -> Vec<Job> {
@@ -144,8 +144,16 @@ pub fn practice_of(job: Job, tuning: &Tuning) -> World {
     let tuning = Tuning { start: course.start.to_string(), ..tuning.clone() };
     let mut world = World::new(SEED, tuning);
     (course.setup)(&mut world);
+    // Its day is long enough to think in: it never closes on a trainee.
+    world.tuning.day.seconds = LONG_DAY;
     world
 }
+
+/// Seconds in a practice's day.
+const LONG_DAY: f32 = 3600.0;
+
+/// Seconds a slip's word stays up.
+const SLIP: f32 = 4.0;
 
 /// A step with the shed open: the port's day waits. On the list, up and
 /// down pick a course, Z opens its card and X leaves; on a card Z starts
@@ -196,8 +204,8 @@ pub fn step(world: &mut World, input: &Input, newly: Input, events: &mut Vec<Eve
                 Stage::Brief { job }
             } else {
                 let from = events.len();
-                practise(&mut p, input, events);
                 let course = courses::course(job);
+                practise(course, &mut p, input, events);
                 let spoilt = events[from..].iter().find_map(course.spoils);
                 let next = shown(course, &p, step);
                 if next != step {
@@ -267,15 +275,49 @@ fn shown(course: &Course, p: &World, _step: usize) -> usize {
     (0..course.steps.len()).rev().find(|k| (course.steps[*k].done)(p)).map_or(0, |k| (k + 1).min(last))
 }
 
+/// The line over a practice: what its step asks, or, with something in hand
+/// that has no part in it, to be rid of that first.
+pub fn step_line(job: Job, p: &World, step: usize) -> &'static str {
+    let on_foot = matches!(
+        job,
+        Job::Lines
+            | Job::Fuel
+            | Job::Stores
+            | Job::Lashing
+            | Job::Reefer
+            | Job::Customs
+            | Job::Fitter
+            | Job::Clerk
+            | Job::Fire
+            | Job::Fish
+    );
+    let machine = !matches!(
+        p.worker.hands,
+        Hands::Empty | Hands::Line { .. } | Hands::Nozzle | Hands::Item { .. } | Hands::Extinguisher | Hands::Crate { .. }
+    );
+    let carrying = !matches!(p.worker.hands, Hands::Empty | Hands::Line { .. });
+    if (step == 0 && carrying) || (on_foot && machine) {
+        return AWRY;
+    }
+    courses::course(job).steps.get(step).map_or("", |s| s.text)
+}
+
+/// The line with the wrong thing in hand.
+pub const AWRY: &str = "Not for this job. X to let it go.";
+
 /// A step of the practice's own world, as a step of the port's day: no
 /// board, no goals, and its day's end is not the port's.
-fn practise(p: &mut World, input: &Input, events: &mut Vec<Event>) {
+fn practise(course: &Course, p: &mut World, input: &Input, events: &mut Vec<Event>) {
     let newly = input.newly_pressed(&p.prev_input);
     let mut own = Vec::new();
     if matches!(p.day.stage, DayStage::Working) {
+        (course.waits)(p);
         p.work(input, newly, &mut own);
     }
     p.toast_for(&own);
+    if let Some(text) = own.iter().find_map(course.slip) {
+        p.toast = Some(crate::Toast { text: text.to_string(), left: seconds(SLIP) });
+    }
     p.prev_input = *input;
     p.frame += 1;
     // What the practice does is heard; its day and its mastery are not the
@@ -349,7 +391,7 @@ pub fn place(world: &World, job: Job) -> Vec2 {
 pub fn whereabouts(job: Job) -> &'static str {
     match job {
         Job::Lines => "the pier's bollards",
-        Job::Fuel => "the pump, west on the pier",
+        Job::Fuel => "the yellow pump, by this shed",
         Job::Stores => "the chandler's shed, on the pier",
         Job::Lashing => "a coaster's locks, on the quay",
         Job::Forklift => "the forklift, east on the quay",
@@ -364,17 +406,62 @@ pub fn whereabouts(job: Job) -> &'static str {
         Job::Fitter => "a broken crane's ladder",
         Job::Clerk => "the gate house, by the road",
         Job::Fire => "the red cabinet, by the box yard",
-        Job::Ferry => "the ferry ramp, west of the pier",
+        Job::Ferry => "the ferry ramp, by the pump",
         Job::Fish => "the fish stall, on the pier",
         Job::Launch => "the launch's stair, on the pier",
-        Job::Shunter => "the yard engine, by the sidings",
+        Job::Shunter => "the yard engine, south of the pump",
     }
 }
 
-/// An unlearned job whose place you stand at, if any.
+/// Every place `job` is worked at now, at either berth: each lock of a
+/// coaster, each forklift and stacker, each box to plug in or look at. A
+/// fitter has none until a crane breaks.
+fn stations(world: &World, job: Job) -> Vec<Vec2> {
+    use crate::layout;
+    let east = if world.port.east_open() { Some((layout::east::DX, &world.east)) } else { None };
+    let berths: Vec<(f32, &crate::terminal::Terminal)> = std::iter::once((0.0, &world.terminal)).chain(east).collect();
+    let each = |at: &dyn Fn(&crate::terminal::Terminal) -> Vec<Vec2>| -> Vec<Vec2> {
+        berths.iter().flat_map(|(dx, t)| at(t).into_iter().map(move |p| p + vec2(*dx, 0.0))).collect()
+    };
+    let boxes = |t: &crate::terminal::Terminal, wanted: fn(&crate::terminal::Boxed) -> bool| -> Vec<Vec2> {
+        t.boxes.iter().filter(|b| wanted(b)).map(|b| crate::terminal::box_at(t, b)).collect()
+    };
+    match job {
+        Job::Lines => layout::BOLLARDS.to_vec(),
+        Job::Stores => layout::BINS.to_vec(),
+        Job::Lashing => layout::LOCKS.to_vec(),
+        Job::Forklift => world.quay.lifts().map(|(_, lift)| lift.pos).collect(),
+        Job::Crane => each(&|t| vec![t.crane.ladder()]),
+        Job::Fitter => each(&|t| t.crane.fault.iter().map(|_| t.crane.ladder()).collect()),
+        Job::Tractor => each(&|t| vec![t.tractor.pos]),
+        Job::Tug => each(&|t| vec![t.tug_stair()]),
+        Job::Reefer => each(&|t| boxes(t, |b| b.needs_power())),
+        Job::Customs => each(&|t| boxes(t, |b| b.held())),
+        Job::Stacker => each(&|t| t.stackers.iter().map(|s| s.pos).collect()),
+        Job::Clerk => each(&|_| vec![crate::checks::BOOTH]),
+        Job::Fire => each(&|_| vec![crate::fire::CABINET]),
+        Job::Fish => vec![layout::market::HATCH, layout::market::COUNTER],
+        Job::Shunter => vec![world.yard.step_at()],
+        Job::Fuel | Job::Pilot | Job::Bunker | Job::Ferry | Job::Launch => vec![place(world, job)],
+    }
+}
+
+/// An unlearned job you stand at, on foot, if any: the job whose place is
+/// nearest you, so a job you know beside it keeps its own words.
 pub fn untrained_here(world: &World) -> Option<Job> {
+    if world.worker.hands != Hands::Empty {
+        return None;
+    }
     let here = world.worker.pos;
-    waiting(world).into_iter().find(|job| place(world, *job).distance(here) <= FOUND_REACH)
+    let near = |job: &Job| stations(world, *job).into_iter().map(|at| at.distance(here)).min_by(f32::total_cmp);
+    let (job, _) = world
+        .port
+        .jobs()
+        .into_iter()
+        .filter_map(|job| near(&job).filter(|d| *d <= FOUND_REACH).map(|d| (job, d)))
+        // At one place, such as a broken crane's ladder, the unlearned first.
+        .min_by(|a, b| a.1.total_cmp(&b.1).then(world.training.knows(a.0).cmp(&world.training.knows(b.0))))?;
+    (!world.training.knows(job)).then_some(job)
 }
 
 /// What the arrow points at with the shed shut: the shed's door while a
