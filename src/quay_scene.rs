@@ -35,8 +35,8 @@ pub fn ground(world: &World, d: &mut DrawList) {
         ("drum", 1, at(626.0, 164.0)),
         ("crate", 0, at(616.0, 170.0)),
         ("reel", 0, at(350.0, 141.0)),
-        ("cone", 0, at(451.0, 125.0)),
-        ("cone", 0, at(509.0, 125.0)),
+        ("cone", 0, at(633.0, 127.0)),
+        ("cone", 0, at(633.0, 137.0)),
     ] {
         d.rect(Rect::new(at.x - 3.0, at.y - 1.0, 8.0, 2.0), pal::INK).blend(Blend::Darker);
         d.sprite(sprite, at).frame(frame);
@@ -291,8 +291,8 @@ pub fn warehouse(world: &World, d: &mut DrawList) {
     let high = (9.0 * open).round();
     if high > 0.0 {
         let inside = Rect::new(SHED.x + 39.0, SHED.y + 34.0 - high, 19.0, high);
-        d.rect(inside, pal::PLANK_DARK).tag("dock_door", 0);
-        d.rect(Rect::new(inside.x, inside.bottom() - 1.0, inside.w, 1.0), pal::PLANK).tag("dock_door", 0);
+        d.rect(inside, pal::INK).tag("dock_door", 0);
+        d.rect(Rect::new(inside.x, inside.bottom() - 3.0_f32.min(high), inside.w, 3.0_f32.min(high)), pal::PLANK_DARK).tag("dock_door", 0);
         if high > 6.0 {
             for k in 0..q.stock.len().min(3) {
                 let x = inside.x + 1.0 + 6.0 * k as f32;
@@ -311,7 +311,7 @@ pub fn warehouse(world: &World, d: &mut DrawList) {
     for k in 0..7 {
         d.rect(Rect::new(gap.x, gap.y + 2.0 * k as f32, gap.w, 1.0), pal::IRON).tag("door_frame", 0);
     }
-    d.rect(Rect::new(gap.x, gap.y, gap.w, (gap.h * ajar).round()), pal::PLANK_DARK).tag("door", 0);
+    d.rect(Rect::new(gap.x, gap.y + gap.h - (gap.h * ajar).round(), gap.w, (gap.h * ajar).round()), pal::NIGHT).tag("door", 0);
     for k in 0..4 {
         d.rect(Rect::new(DOOR.x + 6.0, DOOR.y - 9.0 + 4.0 * k as f32, 2.0, 2.0), pal::YELLOW).tag("door_mark", 0);
     }

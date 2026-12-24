@@ -25,7 +25,14 @@ fn channel(world: &World, x0: f32, x1: f32, d: &mut DrawList) {
     // The shallows outside the south bank, then the headland: a band of rocks,
     // a concrete wall along its top, and grass behind with the lighthouse.
     d.rect(Rect::new(x0, SOUTH_BANK + 6.0, w, QUAY_EDGE - SOUTH_BANK - 6.0), pal::SHALLOW).blend(Blend::Lighter);
-    let land = Rect::new(x0, QUAY_EDGE, w, world.bottom().max(crate::layout::gate::RAIL_BOTTOM) - QUAY_EDGE);
+    // With the truck gate, the road and what lies south of it run on east past
+    // the headland's foot.
+    let foot = if world.port.gate() {
+        crate::layout::gate::ROAD_Y - 10.0
+    } else {
+        world.bottom().max(crate::layout::gate::RAIL_BOTTOM)
+    };
+    let land = Rect::new(x0, QUAY_EDGE, w, foot - QUAY_EDGE);
     let light = vec2(x1 - 30.0, QUAY_EDGE + 52.0);
     d.rect(land, pal::GREEN_DARK).tag("headland", 0);
     turf(land, QUAY_EDGE + 17.0, light, world.frame, life::wind(world), d);
@@ -107,7 +114,9 @@ pub fn lighthouse(world: &World) -> Option<Vec2> {
 /// sandy footpath wandering along it out to the lighthouse at `light`.
 fn turf(land: Rect, top: f32, light: Vec2, frame: u64, wind: f32, d: &mut DrawList) {
     let (x0, w, bottom) = (land.x, land.w, land.bottom());
-    let mut y = top;
+    // Laid up from the foot, so the last row ends where the land does; the wall
+    // is drawn over whatever the first has to spare.
+    let mut y = bottom - 16.0 * ((bottom - top) / 16.0).ceil();
     while y < bottom {
         let mut x = x0;
         while x < x0 + w {
@@ -139,21 +148,45 @@ fn turf(land: Rect, top: f32, light: Vec2, frame: u64, wind: f32, d: &mut DrawLi
         }
     }
     // Gorse, clear of the path and the lighthouse.
-    for i in 0..(w / 30.0) as u32 {
+    let deep = (bottom - top - 18.0).max(1.0);
+    for i in 0..(w * deep / 900.0) as u32 {
+        let h = scene::hash(i, 151);
+        let at = vec2(x0 + (h % w as u32) as f32, top + 10.0 + ((h >> 11) as f32 % deep));
+        if (at.y - light.y).abs() < 7.0 || (at.x - light.x).abs() < 14.0 && (at.y - light.y).abs() < 14.0 {
+            continue;
+        }
+        if (h >> 5).is_multiple_of(3) {
+            let drift = scene::hash((at.x / 90.0) as u32, 157);
+            d.sprite("flowers", at).frame(drift % 4).tag("headland", 1);
+        } else {
+            d.sprite("tuft", at).frame((h >> 7) % 3).tag("headland", 1);
+        }
+    }
+    // Trees and gorse, what is further down the view in front.
+    let mut plants: Vec<(Vec2, u32, bool)> = Vec::new();
+    for i in 0..(w * deep / 1700.0) as u32 {
         let k = scene::hash(i, 59);
-        let at = vec2(x0 + (k % w as u32) as f32, top + 9.0 + ((k >> 10) % 54) as f32);
-        // One in three is a tree instead: behind the path, its crown over the
-        // wall's foot, or well below it.
+        let at = vec2(x0 + (k % w as u32) as f32, top + 9.0 + ((k >> 10) as f32 % (deep - 6.0)));
+        // One in three is a tree: behind the path, its crown over the wall's
+        // foot, or well below it.
         if (k >> 6).is_multiple_of(3) && (at.x - light.x).abs() > 26.0 {
             let foot = if at.y < light.y { light.y - 9.0 } else { at.y.max(light.y + 32.0) };
-            life::tree(d, vec2(at.x, foot), k, frame, wind);
+            plants.push((vec2(at.x, foot), k, true));
             continue;
         }
         if (at.y - light.y).abs() < 10.0 || (at.x - light.x).abs() < 18.0 && at.y < light.y + 8.0 {
             continue;
         }
-        d.sprite("gorse", at + vec2(1.0, 2.0)).frame((k >> 20) % 3).blend(Blend::Darker);
-        d.sprite("gorse", at).frame((k >> 20) % 3).tag("gorse", i);
+        plants.push((at, k, false));
+    }
+    plants.sort_by(|a, b| a.0.y.total_cmp(&b.0.y));
+    for (i, (at, k, tree)) in plants.into_iter().enumerate() {
+        if tree {
+            life::tree(d, at, k, frame, wind);
+        } else {
+            d.sprite("gorse", at + vec2(1.0, 2.0)).frame((k >> 20) % 3).blend(Blend::Darker);
+            d.sprite("gorse", at).frame((k >> 20) % 3).tag("gorse", i as u32);
+        }
     }
 }
 

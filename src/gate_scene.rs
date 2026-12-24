@@ -32,6 +32,21 @@ pub fn land(world: &World, d: &mut DrawList) {
         d.line(vec2(x, ROAD_Y), vec2(x + 6.0, ROAD_Y), pal::HULL_LIT);
         x += 14.0;
     }
+    walkway(x0 + 8.0, GATE_X - 28.0, d);
+    // Stores and gear set down out of the way.
+    for (sprite, frame, x, y) in [
+        ("reel", 0, 74.0, 214.0),
+        ("reel", 0, 90.0, 217.0),
+        ("drum", 0, 104.0, 216.0),
+        ("drum", 1, 112.0, 218.0),
+        ("nets", 0, 268.0, 216.0),
+        ("pots", 0, 286.0, 218.0),
+        ("crate", 0, 548.0, 216.0),
+        ("pallet", 0, 536.0, 217.0),
+        ("pallet", 0, 536.0, 211.0),
+    ] {
+        scene::thing(sprite, frame, vec2(x, y), d);
+    }
     // The meadow, the tracks if built, and a post and rail fence at the back
     // edge.
     rail_scene::meadow(world, road.bottom() + 1.0, bottom, d);
@@ -45,6 +60,44 @@ pub fn land(world: &World, d: &mut DrawList) {
         d.rect(Rect::new(x, bottom - 10.0, 1.0, 9.0), pal::PLANK_LIT).tag("fence", 1);
         x += 16.0;
     }
+}
+
+/// The painted way for people on foot, along the land north of the road from
+/// the west strip to the gate house: yellow edges, a walker now and then,
+/// broken for the warehouse's dock, where the ground is hatched to keep it
+/// clear for its truck.
+fn walkway(x0: f32, x1: f32, d: &mut DrawList) {
+    use crate::layout::warehouse::SHED;
+    let y = ROAD_Y - 24.0;
+    let dock = Rect::new(SHED.x + 4.0, SHED.bottom() + 5.0, SHED.w - 12.0, ROAD_Y - 11.0 - SHED.bottom() - 5.0);
+    let mut x = x0;
+    let mut k = 0u32;
+    while x < x1 {
+        let clear = x + 6.0 > dock.x - 6.0 && x < dock.right() + 6.0;
+        if !clear {
+            for edge in [y, y + 9.0] {
+                // Worn through here and there.
+                if !scene::hash(k, edge as u32).is_multiple_of(6) {
+                    d.rect(Rect::new(x, edge, 6.0, 1.0), pal::BRASS).tag("walkway", 0);
+                }
+            }
+            if k % 11 == 5 {
+                // The walker: a head, a body in stride, two legs.
+                let at = vec2(x, y + 2.0);
+                for (dx, dy, w, h) in [(2.0, 0.0, 1.0, 1.0), (1.0, 1.0, 3.0, 1.0), (2.0, 2.0, 1.0, 2.0), (1.0, 4.0, 1.0, 2.0), (3.0, 4.0, 1.0, 2.0)] {
+                    d.rect(Rect::new(at.x + dx, at.y + dy, w, h), pal::HULL_DARK).tag("walkway", 1);
+                }
+            }
+        }
+        x += 8.0;
+        k += 1;
+    }
+    let mut x = dock.x;
+    while x < dock.right() - dock.h {
+        d.line(vec2(x, dock.bottom() - 1.0), vec2(x + dock.h - 1.0, dock.y), pal::BRASS).tag("walkway", 2);
+        x += 7.0;
+    }
+    d.rect_outline(dock, pal::BRASS).tag("walkway", 2);
 }
 
 /// The berth's train, if one is in.

@@ -30,6 +30,7 @@ pub fn wind(world: &World) -> f32 {
 /// A flag `w` by `h` streaming east from `at`, the top of its staff: a wave
 /// runs out along it, higher and quicker the harder it blows, and in a light
 /// air it hangs. `paint` gives the color of a pixel of it.
+#[allow(clippy::too_many_arguments)]
 pub fn flag(d: &mut DrawList, at: Vec2, size: Vec2, frame: u64, wind: f32, tag: &'static str, id: u32, paint: impl Fn(u32, u32) -> Color) {
     let t = frame as f32 / 60.0;
     let (w, h) = (size.x as u32, size.y as u32);
@@ -384,7 +385,8 @@ pub fn lightning(world: &World) -> f32 {
 }
 
 /// The windows with someone in after dark: the buildings', each a warm pane
-/// laid over the dusk.
+/// laid over the dusk, but for those with someone, a sign or a crane's boom
+/// before them.
 pub fn windows(world: &World) -> Vec<Rect> {
     let s = layout::SHED;
     let mut all = vec![Rect::new(s.x + 47.0, s.y + 13.0, 4.0, 4.0), Rect::new(s.x + 52.0, s.y + 13.0, 4.0, 4.0), Rect::new(s.x + 7.0, s.y + 13.0, 6.0, 3.0)];
@@ -397,7 +399,7 @@ pub fn windows(world: &World) -> Vec<Rect> {
             all.push(Rect::new(w.x + x + 3.0, w.y + 11.0, 4.0, 4.0));
         }
     }
-    if world.port.gate() {
+    if world.port.gate() && crate::checks::held(&world.terminal).is_none() {
         let g = vec2(layout::gate::GATE_X - 12.0 - 13.0, layout::gate::ROAD_Y - 10.0 - 20.0);
         all.push(Rect::new(g.x + 3.0, g.y + 10.0, 4.0, 4.0));
         all.push(Rect::new(g.x + 8.0, g.y + 10.0, 4.0, 4.0));
@@ -406,6 +408,21 @@ pub fn windows(world: &World) -> Vec<Rect> {
         let p = layout::deep::PILOT_STATION + vec2(12.0, -2.0);
         all.push(Rect::new(p.x + 1.0, p.y - 6.0, 4.0, 3.0));
     }
+    // The cabins of the ships lying alongside, some of them lit.
+    for (t, dx) in [(&world.terminal, 0.0), (&world.east, layout::east::DX)] {
+        for f in t.feeders.iter().filter(|f| f.heading == 0.0) {
+            let h = f.class.half();
+            let aft = f.pos + vec2(dx - (h.x - 12.0) * if f.class.big() { -1.0 } else { 1.0 }, 2.0 - h.y);
+            for k in 0..12u32 {
+                let at = aft + vec2(-7.0 + 3.0 * (k % 4) as f32, -10.0 + 4.0 * (k / 4) as f32);
+                if hash(k, f.id).is_multiple_of(3) && (at.x - dx - t.crane.x).abs() > 9.0 {
+                    all.push(Rect::new(at.x.round(), at.y.round(), 2.0, 2.0));
+                }
+            }
+        }
+    }
+    let people: Vec<Vec2> = world.workers().iter().map(|w| w.pos).collect();
+    all.retain(|w| !people.iter().any(|p| w.right() > p.x - 5.0 && w.x < p.x + 5.0 && w.bottom() > p.y - 12.0 && w.y < p.y));
     all
 }
 

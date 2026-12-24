@@ -14,8 +14,19 @@ v0.3, dated today, and commits nothing. -->
 - Take your time in the training shed: ferries, tides, fires, trucks and reefers wait while you read, and a practice no longer ends with the day.
 - The shunter's course starts beside the yard engine and has a step for climbing on and one for setting the points. The tug's has a step for each push.
 
+## Look
+
+- The whole port is repainted: cast concrete round the pier and the quays, dark asphalt and worn paint in the box yards, a proper road, and puddles that fill in a storm.
+- New buildings and boats: the warehouse with roller doors that run up for its truck, the gate house and its swinging arm, the fish stall, the coal stage, the water crane, the car ferry, the yachts and the launch.
+- The port is alive: gulls that take off as you walk up, fish that jump, flags and trees in the wind, smoke from every funnel, turning radars, wakes, butterflies in the meadow and clouds passing over.
+- Rain splashes and lightning in a storm, a real blaze when a box burns, and lit windows, ships' cabins and a turning lighthouse after dark.
+- Hands haul on ropes, hold up what they carry as they walk and reach out to work, and no longer all look alike.
+- The road, the railway and the meadow run on past the lighthouse instead of stopping in the grass.
+
 ## Interface
 
+- Stars for mastery, ticks for jobs done, key caps in the hint line, and signs for the time of day and the weather.
+- News drops in from the top bar, and the board and the summary sit in timber frames.
 - In a practice the arrow always points at the exact spot: the bay the crane is after and the mark to set it on, the free lane on the ferry, the end of the ship the tug should push, the yacht's stern.
 - A slip in a practice says what went wrong. When it can't be passed any more, it ends and says why.
 - Pick up the wrong thing in a practice and it says so, and that X lets it go.

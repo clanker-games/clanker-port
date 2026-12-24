@@ -737,15 +737,20 @@ fn ground(frame: u64, tide: f32, d: &mut DrawList) {
         ("drum", 1, at(18.0, 154.0)),
         ("crate", 0, at(306.0, 166.0)),
         ("lifebuoy", 0, at(309.0, 141.0)),
-        ("pots", 0, at(-4.0, 131.0)),
+        ("pots", 0, at(8.0, 129.0)),
         ("pots", 1, at(208.0, 171.0)),
         ("bench", 0, at(84.0, 128.0)),
         ("lamp", 0, at(102.0, 127.0)),
         ("lamp", 0, at(218.0, 127.0)),
     ] {
-        d.rect(Rect::new(at.x - 3.0, at.y - 1.0, 8.0, 2.0), pal::INK).blend(Blend::Darker);
-        d.sprite(sprite, at).frame(frame);
+        thing(sprite, frame, at, d);
     }
+}
+
+/// One of the things standing about, on its shade.
+pub fn thing(sprite: &'static str, frame: u32, at: Vec2, d: &mut DrawList) {
+    d.rect(Rect::new(at.x - 3.0, at.y - 1.0, 8.0, 2.0), pal::INK).blend(Blend::Darker);
+    d.sprite(sprite, at).frame(frame);
 }
 
 fn boat_and_crew(world: &World, boat: &Boat, lift: f32, d: &mut DrawList) {
@@ -889,14 +894,10 @@ fn at_work(world: &World, w: &Worker) -> Option<u32> {
     if w.walked > 0 {
         return None;
     }
-    if let Some(boat) = world.boat()
-        && w.hands == Hands::Empty
+    if let Hands::Line { line } = w.hands
+        && world.boat().is_some_and(|b| matches!(b.lines[line].state, LineState::Wrapping { .. }))
     {
-        for (i, line) in boat.lines.iter().enumerate() {
-            if matches!(line.state, LineState::Wrapping { .. }) && w.pos.distance(BOLLARDS[i]) < 14.0 {
-                return Some(crate::idle::HEAVE[beat(22)]);
-            }
-        }
+        return Some(crate::idle::HEAVE[beat(22)]);
     }
     if w.hands == Hands::Nozzle && world.boat().is_some_and(|b| b.filling) {
         return Some(crate::idle::REACH[beat(30)]);
@@ -926,6 +927,13 @@ fn crane_driver(world: &World, d: &mut DrawList) {
     }
     if world.worker.hands == Hands::Crane && !world.worker.east {
         d.sprite("worker", at).frame(0).tag("worker", 0);
+    }
+    if world.crews().iter().any(|(w, _, _)| w.hands == Hands::Crane && !w.east) {
+        // The cab's front, over their legs.
+        d.rect(Rect::new(at.x - 5.0, at.y - 4.0, 10.0, 5.0), pal::INK).tag("crane_cab", 1);
+        d.rect(Rect::new(at.x - 5.0, at.y - 4.0, 10.0, 4.0), pal::HULL).tag("crane_cab", 1);
+        d.rect(Rect::new(at.x - 5.0, at.y - 4.0, 10.0, 1.0), pal::HULL_LIT).tag("crane_cab", 1);
+        d.rect(Rect::new(at.x + 4.0, at.y - 3.0, 1.0, 3.0), pal::HULL_DARK).tag("crane_cab", 1);
     }
 }
 

@@ -115,11 +115,10 @@ def asphalt(seed, kind="plain"):
             for x in range(32):
                 dx, dy = (x - 15) / 6.0, (y - 8) / 3.4
                 d = dx * dx + dy * dy + (mix(seed, x // 2, y, 224) - 0.5) * 0.5
-                if d < 0.3:
-                    c.px(x, y, "k")
-                elif d < 1 and dither(x, y, 0.5):
+                if d < 0.45 or d < 1 and dither(x, y, 0.55 * (1.1 - d)):
                     c.px(x, y, "M")
-        c.hline(12, 14, 7, "m")
+        c.hline(12, 16, 8, "K")
+        c.hline(13, 15, 7, "K")
     return c
 
 

@@ -91,7 +91,7 @@ fn hull(world: &World, f: &Ferry, d: &mut DrawList) {
     for (k, x) in [-7.0, 7.0].into_iter().enumerate() {
         life::funnel(d, f.pos + vec2(x, -17.0), vel, under, world, 600 + id * 2 + k as u32);
     }
-    life::radar(d, f.pos + vec2(0.0, -23.0), world.frame, id);
+    life::radar(d, f.pos + vec2(0.0, -27.0), world.frame, id);
     d.rect(Rect::new(f.pos.x, f.pos.y - 40.0, 1.0, 7.0), pal::IRON_LIT).tag("ferry_flag", id);
     life::flag(d, f.pos + vec2(0.0, -41.0), vec2(8.0, 5.0), world.frame, life::wind(world).max(if under { 0.9 } else { 0.0 }), "ferry_flag", id, |_, y| {
         if y == 2 { pal::HULL_LIT } else { pal::RED }

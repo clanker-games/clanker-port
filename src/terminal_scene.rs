@@ -56,6 +56,11 @@ pub fn ground(world: &World, d: &mut DrawList) {
     d.line(vec2(lane.x, lane.bottom() - 1.0), vec2(lane.right(), lane.bottom() - 1.0), pal::HULL_DARK).tag("lane", 0);
     let mut x = x0 + 8.0;
     while x < TERMINAL_W - 8.0 {
+        // Clear of the places boxes are set down.
+        if x > GROUND[0] - 14.0 && x < GROUND[GROUND.len() - 1] + 10.0 {
+            x += 12.0;
+            continue;
+        }
         d.line(vec2(x, LANE_Y), vec2(x + 5.0, LANE_Y), pal::YARD_LIT);
         x += 12.0;
     }
