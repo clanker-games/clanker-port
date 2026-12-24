@@ -39,6 +39,8 @@ v0.3, dated today, and commits nothing. -->
 
 - The crane, stacker, ferry and launch courses could not be passed by following their arrow.
 - Climbing off a machine in a practice with its load still on shows the way back to it.
+- Quitting in the evening keeps what you bought, hired or took on the board after the day was over.
+- Continuing a game goes on with the morning you would have had: buildings open on time, the day's contracts are offered, the weather is what was forecast and as many boats come as your name brings.
 
 # v0.13 · 2026-12-23
 

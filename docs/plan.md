@@ -475,7 +475,15 @@ After M41, each its own milestone if the yard plays well:
 - `Event::CoursePassed` has `first`, and `World::saves` takes one that is. `World::dawn` is what `kept` gave as the day began (a new game, a load, `start_day`), and passing a course adds its first clean work there. `World::saved` is the dawn with the courses known now while the day is worked, and `kept` once it is over; `save` and `summary` use it. The save's shape is unchanged, so older saves load, and older builds read the new ones.
 - Quitting then goes back to that morning: its clock, boats, money, crew and port as they began. What was bought on the evening's board, after the day was saved, is in the dawn too.
 - Checks: `tests/save.rs`, and once by hand the shipped player with its three slots, each closed after a course and opened again.
-- Seen and not changed: a game quit after a day ends goes back to a morning the port has not passed. A project building opens a morning later than for one who plays on, the morning brings no new contract offers, and what was bought on the evening's board is lost unless a course is passed or the next day ended.
+
+### Quitting in the evening is the same as playing on: done
+
+- Matthew asked on 2026-12-24 to fix the save bug: what was bought on the evening's board was lost by quitting there, a project building opened a morning late in a game continued, and the morning's offers were not made.
+- Two more came up in comparing the mornings: a game continued had clear weather whatever was forecast, and its boats came at the usual gaps whatever the port's name. Its boats were also drawn anew at each load.
+- `World::kept` in the evening is the next morning, the night passed on a copy (`Kept::rise`). A press on the evening's board that changes it pushes `Event::EveningChanged`, which saves. `World::set_out` lays a day out, for `start_day` and `load` alike. `Kept` has three new fields: `risen`, and `rng` and `ids` as the day begins.
+- Saves up to v0.13 were all written with the night still to come and have no `risen`, so `load` passes it. A save made by main between ea53db4 and this, never in a release, from passing a course has none either: a project building then opens a morning early.
+- Checks: `tests/save.rs` compares whole worlds, quit and continued against played on, as the day ends, on the summary, after every press the board takes and with it closed, from seven starts over two evenings each, and a whole day played after. The shipped player's three slots were tried by hand once more.
+- Not kept, as before: the arrow to the place of a course just passed, and the last bills on the board.
 
 ### After v0.13: a full pass on the art, with more that moves: done
 

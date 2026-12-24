@@ -1,6 +1,6 @@
 //! The working day: a clock from morning to evening, the schedule of boats
 //! due, the tide, and the summary when the last boat has gone. The game saves
-//! as each summary opens.
+//! as each summary opens, and again at each change made on its board.
 
 use std::f32::consts::TAU;
 

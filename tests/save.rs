@@ -1,12 +1,14 @@
 //! Saving: the game saves when a day ends, keeping the next day, the money and
 //! mastery, and a game loaded from it starts that morning. A course passed is
 //! saved at once, on its own: the game loaded is that same morning, the
-//! course known and the day's work not done.
+//! course known and the day's work not done. A game quit in the evening goes on
+//! with the very morning it would have had played on.
 
 mod common;
 
 use common::{A, at, play, play_until, press, walk_to};
 use engine::prelude::*;
+use port::board::{self, Act, Tab};
 use port::day::Stage;
 use port::layout::training::DOOR;
 use port::mastery::Job;
@@ -86,6 +88,7 @@ fn quitting_after_a_course_on_the_first_morning_keeps_the_course() {
     assert_eq!(back.training.passed, vec![Job::Lines]);
     assert_eq!(back.mastery.done[Job::Lines.index()], 1, "its first clean work, as the card said");
     assert_eq!(port::training::waiting(&back), vec![Job::Fuel, Job::Stores], "two still to learn");
+    assert_eq!(back.day.schedule, at("pier").day.schedule, "the same boats due");
     // The next course is saved on top of the first, in the game continued.
     let mut back = back;
     let events = pass_course(&mut back, Job::Fuel);
@@ -110,7 +113,8 @@ fn quitting_after_a_course_later_in_a_day_keeps_the_course_and_not_the_days_work
 
     let events = pass_course(&mut world, Job::Lashing);
     let back = quit_and_continue(&world, &events);
-    let mut expected = dawn.clone();
+    // As the morning began: the boats and ids drawn since are drawn again.
+    let mut expected = Kept { rng: back.kept().rng, ids: back.kept().ids, ..dawn.clone() };
     expected.trained.as_mut().unwrap().push(Job::Lashing);
     expected.mastery.done[Job::Lashing.index()] += 1;
     assert_eq!(back.kept(), expected, "that morning as it began, and the course");
@@ -145,7 +149,7 @@ fn the_end_of_the_day_still_saves_all_of_it_after_a_course() {
     let events = play_until(&mut world, 60 * 1200, port::autopilot::next_input, |w| !w.day.working());
     let back = quit_and_continue(&world, &events);
     assert_eq!(back.day.number, 2);
-    assert_eq!(back.kept(), world.kept(), "the day's money and mastery with the courses");
+    assert_eq!(back.saved(), world.saved(), "the day's money and mastery with the courses");
     assert!(back.ledger.money > 0);
 }
 
@@ -214,7 +218,7 @@ fn a_save_from_before_courses_were_saved_still_loads_and_saves_a_course() {
 
 #[test]
 fn a_save_of_day_zero_is_refused() {
-    let kept = Kept { day: 0, money: 10, mastery: Default::default(), crew: Vec::new(), port: Default::default(), trained: None };
+    let kept = Kept { day: 0, ..at("pier").kept() };
     assert!(World::load(1, Tuning::default(), &Save::of(&kept)).is_err());
 }
 
@@ -249,4 +253,169 @@ fn a_new_game_saved_at_once_loads_as_a_new_game() {
     assert_eq!(loaded.day.number, 1);
     assert!(loaded.training.passed.is_empty(), "the pier's courses still to take");
     assert!(port::hud::welcome_shown(&loaded));
+}
+
+/// The game quit now and continued, by another seed as the shipped player's
+/// clock gives, and the game played on to the next morning: both a second into
+/// it, from the same count of steps. What is only for show is left out: the last bills, the arrow to a
+/// course's place and the toast.
+fn quit_and_played_on(world: &World) -> (World, World) {
+    let mut back = World::load(999, world.tuning.clone(), &world.save().unwrap()).unwrap();
+    let mut on = world.clone();
+    on.board = None;
+    play(&mut on, 61, |_| Input::NONE);
+    press(&mut on, A);
+    assert!(on.day.working(), "the next morning");
+    for w in [&mut back, &mut on] {
+        // Where a hand strolls to while it waits goes by the count of steps.
+        w.frame = 0;
+        play(w, 60, |_| Input::NONE);
+        w.toast = None;
+        w.ledger.bills.clear();
+        w.training.unvisited.clear();
+    }
+    (back, on)
+}
+
+fn check_same_morning(world: &World, when: &str) {
+    let (back, on) = quit_and_played_on(world);
+    assert_eq!(back.port, on.port, "{when}: what is built, building and offered");
+    assert_eq!(back.ledger.money, on.ledger.money, "{when}: the money");
+    assert_eq!(back, on, "{when}: the morning");
+}
+
+/// Presses each row of the evening's board that changes the port, once, and
+/// checks after each that quitting there loses and gains nothing. Returns how
+/// many there were.
+fn work_the_evenings_board(world: &mut World) -> usize {
+    let mut pressed = 0;
+    for tab in [Tab::Ships, Tab::Crew, Tab::Build] {
+        for k in 0..board::rows(world, tab).len() {
+            let act = board::rows(world, tab).get(k).and_then(|row| row.act);
+            if matches!(act, None | Some(Act::How(_))) {
+                continue;
+            }
+            let mut open = board::Board::open(tab);
+            open.pick = k;
+            world.board = Some(open);
+            press(world, Input::NONE);
+            let before = world.kept();
+            let events = press(world, A);
+            let changed = world.kept() != before;
+            assert_eq!(events.iter().any(World::saves), changed, "{act:?} saves if it changed anything: {events:?}");
+            check_saves::<World>(world, &events).unwrap();
+            if changed {
+                pressed += 1;
+                check_same_morning(world, &format!("after {act:?}"));
+            }
+        }
+    }
+    world.board = None;
+    pressed
+}
+
+/// Lets the day run out, nobody at work.
+fn to_the_evening(world: &mut World) {
+    world.day.clock = port::day::Day::length(&world.tuning);
+    play_until(world, 60 * 600, |_| Input::NONE, |w| !w.day.working());
+}
+
+#[test]
+fn quitting_in_the_evening_is_the_same_as_playing_on() {
+    // From the first evening to a port with everything built.
+    let mut pressed = 0;
+    for start in ["pier", "training", "port_crew", "berth_crew", "deep_crew", "rail_crew", "full_port"] {
+        let mut world = at(start);
+        world.ledger.money += 200_000;
+        for evening in 0..2 {
+            to_the_evening(&mut world);
+            check_same_morning(&world, &format!("{start}, evening {evening}, as the day ends"));
+            play(&mut world, 90, |_| Input::NONE);
+            check_same_morning(&world, &format!("{start}, evening {evening}, on the summary"));
+            let here = work_the_evenings_board(&mut world);
+            println!("{start}, evening {evening}: {here} changes");
+            pressed += here;
+            check_same_morning(&world, &format!("{start}, evening {evening}, the board closed"));
+            play(&mut world, 61, |_| Input::NONE);
+            press(&mut world, A);
+        }
+    }
+    assert!(pressed > 40, "bought, hired, moved and taken: {pressed}");
+}
+
+#[test]
+fn a_building_bought_in_the_evening_is_paid_once_and_opens_on_its_morning() {
+    let mut world = at("building");
+    let events = press(&mut world, A);
+    assert!(events.contains(&Event::EveningChanged));
+    let money = world.ledger.money;
+    assert!(money < 5000, "paid for");
+    // Quit and come back every evening until it opens.
+    let days = world.tuning.build.quay_days;
+    for morning in 1..=days {
+        world = World::load(u64::from(morning), world.tuning.clone(), &world.save().unwrap()).unwrap();
+        assert_eq!(world.day.number, 1 + morning);
+        assert_eq!(world.ledger.money, money, "paid once");
+        assert_eq!(world.port.quay == port::port::Build::Done, morning == days, "morning {morning} of {days}");
+        // Coming back twice to the same morning passes no other night.
+        let again = World::load(5, world.tuning.clone(), &world.save().unwrap()).unwrap();
+        assert_eq!(again.port, world.port);
+        assert_eq!(again.day.number, world.day.number);
+        world.day.schedule.clear();
+        world.quay.due.clear();
+        to_the_evening(&mut world);
+    }
+}
+
+#[test]
+fn quitting_brings_no_other_offers_boats_or_weather() {
+    let mut world = at("full_port");
+    // To the evening before a storm: quitting does not calm it.
+    let storm = |day| port::weather::Weather::of_day(day, &Tuning::default()) == port::weather::Weather::Storm;
+    let day = (world.day.number + 1..).find(|day| storm(*day)).unwrap();
+    to_the_evening(&mut world);
+    world.day.number = day - 1;
+    let save = world.save().unwrap();
+    let mornings: Vec<World> = (0..5).map(|seed| World::load(seed, world.tuning.clone(), &save).unwrap()).collect();
+    for back in &mornings {
+        assert_eq!(back.terminal.weather, port::weather::Weather::Storm);
+        assert!(back.port.contracts.offer.is_some() && back.port.haulage.offer.is_some(), "the morning's offers");
+        assert_eq!(back.port, mornings[0].port);
+        assert_eq!(back.day.schedule, mornings[0].day.schedule, "the same boats due");
+        assert_eq!(back.toast.as_ref().map(|t| t.text.contains("storm")), Some(true), "and says so");
+    }
+}
+
+#[test]
+fn a_day_played_after_quitting_goes_as_it_would_have() {
+    // The same hand at work through the whole next day, quit or not.
+    let mut world = at("rail_crew");
+    to_the_evening(&mut world);
+    let (mut back, mut on) = quit_and_played_on(&world);
+    for w in [&mut back, &mut on] {
+        play_until(w, 60 * 900, port::autopilot::next_input, |w| !w.day.working());
+    }
+    assert!(on.day.stats.earned > 0);
+    assert_eq!(back.saved(), on.saved());
+}
+
+#[test]
+fn an_evening_saved_by_an_older_game_opens_the_next_morning() {
+    // v0.13 saved the evening as it stood: a building's morning not yet
+    // passed, and yesterday's offer still there.
+    let mut world = at("full_port");
+    to_the_evening(&mut world);
+    let mut old = world.kept();
+    (old.risen, old.rng, old.ids) = (false, None, Ids::new());
+    old.port = world.port.clone();
+    old.port.shunt = port::port::Build::Building { mornings: 1 };
+    let back = World::load(3, world.tuning.clone(), &Save::of(&old)).unwrap();
+    assert_eq!(back.day.number, world.day.number + 1);
+    assert_eq!(back.port.shunt, port::port::Build::Done);
+    let mut contracts = world.port.contracts.clone();
+    contracts.morning(back.day.number, &world.tuning);
+    assert_eq!(back.port.contracts, contracts);
+    // Saved again, it is the same morning and no other night has passed.
+    let again = World::load(4, world.tuning.clone(), &back.save().unwrap()).unwrap();
+    assert_eq!(again.kept(), back.kept());
 }

@@ -87,7 +87,7 @@ fn the_board_hires_for_a_job_mastered_to_the_top_only() {
     let mut world = at("hiring");
     // The board opens on the crew, the cursor on the linesman, mastered to the top.
     let events = press(&mut world, A);
-    assert_eq!(events, [Event::Hired { job: Job::Lines }]);
+    assert_eq!(events, [Event::Hired { job: Job::Lines }, Event::EveningChanged], "and the evening is saved again");
     assert_eq!(world.crew, [crew::candidate(Job::Lines, 1, &world.tuning)]);
     // Fuel is at level 2: no one to hire yet, only its guide to read.
     press(&mut world, Input { down: true, ..Input::NONE });
@@ -113,7 +113,7 @@ fn a_hand_can_be_let_go_on_the_board() {
     press(&mut world, A);
     play(&mut world, 1, |_| Input::NONE);
     let events = press(&mut world, A);
-    assert_eq!(events, [Event::Fired { job: Job::Lines }]);
+    assert_eq!(events, [Event::Fired { job: Job::Lines }, Event::EveningChanged]);
     assert!(world.crew.is_empty());
 }
 

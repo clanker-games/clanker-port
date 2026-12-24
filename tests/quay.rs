@@ -346,7 +346,8 @@ fn the_save_keeps_what_is_built_and_an_older_save_still_loads() {
     press(&mut world, A);
     let save = world.save().unwrap();
     let loaded = World::load(1, Tuning::default(), &save).unwrap();
-    assert_eq!(loaded.port.quay, Build::Building { mornings: world.tuning.build.quay_days });
+    // Loaded, the first of its mornings has passed, as for one who plays on.
+    assert_eq!(loaded.port.quay, Build::Building { mornings: world.tuning.build.quay_days - 1 });
 
     // A save from before the quay: three mastery counts and no port.
     #[derive(serde::Serialize)]

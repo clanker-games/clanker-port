@@ -1071,6 +1071,9 @@ pub enum Event {
     CourseStarted { job: Job },
     /// A course passed: its job done once cleanly in practice.
     CoursePassed { job: Job, first: bool },
+    /// Something was bought, hired or taken on the evening's board, after the
+    /// day was saved: it is saved again.
+    EveningChanged,
     /// A course's practice went wrong and can no longer pass.
     CourseFailed { job: Job },
     /// A ship waiting at anchor moved to the head of the queue.
@@ -1173,6 +1176,33 @@ pub struct Kept {
     /// training shed has none: it knows every job its port has.
     #[serde(default)]
     pub trained: Option<Vec<Job>>,
+    /// The night before `day` has passed: what was building is a morning
+    /// nearer, and the day's offers are made. Saves up to v0.13 were written
+    /// before it had, and `load` passes it for them.
+    #[serde(default)]
+    pub risen: bool,
+    /// The RNG and the ids as the day begins, so a game continued has the
+    /// morning a game played on has, the same boats due. An older save has
+    /// none: its boats are drawn anew.
+    #[serde(default)]
+    pub rng: Option<Rng>,
+    #[serde(default)]
+    pub ids: Ids,
+}
+
+impl Kept {
+    /// The night before `day` passes: the projects building come a morning
+    /// nearer, those due open, and new offers are made.
+    fn rise(&mut self, tuning: &Tuning, events: &mut Vec<Event>) {
+        self.port.morning(events);
+        if self.port.east_open() {
+            self.port.contracts.morning(self.day, tuning);
+        }
+        if self.port.rail() {
+            self.port.haulage.morning(self.day, tuning);
+        }
+        self.risen = true;
+    }
 }
 
 /// Who acts: you, or a hire by index.
@@ -1306,12 +1336,20 @@ impl World {
         self.day.tide(&self.tuning)
     }
 
-    /// What `save` keeps: once the day is over, the next day is the one to play.
+    /// The port as it stands, kept: on this day while it is worked, and once
+    /// it is over on the next, as its morning will be.
     pub fn kept(&self) -> Kept {
-        let day = match self.day.stage {
-            Stage::Working => self.day.number,
-            Stage::Summary { .. } => self.day.number + 1,
-        };
+        match self.day.stage {
+            Stage::Working => self.kept_on(self.day.number),
+            Stage::Summary { .. } => {
+                let mut kept = self.kept_on(self.day.number + 1);
+                kept.rise(&self.tuning, &mut Vec::new());
+                kept
+            }
+        }
+    }
+
+    fn kept_on(&self, day: u32) -> Kept {
         Kept {
             day,
             money: self.ledger.money,
@@ -1319,6 +1357,9 @@ impl World {
             crew: self.crew.clone(),
             port: self.port.clone(),
             trained: Some(self.training.passed.clone()),
+            risen: true,
+            rng: Some(self.rng.clone()),
+            ids: self.ids.clone(),
         }
     }
 
@@ -2315,19 +2356,27 @@ impl World {
         events.push(Event::DayEnded { day: self.day.number, earned: self.day.stats.earned });
     }
 
-    /// The next morning.
+    /// The morning of day `number`.
     fn start_day(&mut self, number: u32, events: &mut Vec<Event>) {
+        let mut dawn = self.kept_on(number);
+        dawn.rise(&self.tuning, events);
+        self.port = dawn.port.clone();
+        self.dawn = Some(dawn);
+        self.set_out(number);
+        events.push(Event::DayStarted { day: number });
+        if self.terminal.weather == Weather::Fog {
+            events.push(Event::Fog);
+        }
+    }
+
+    /// Sets the port out for the morning of day `number`, from what is kept:
+    /// its boats and ships due, its weather, you and the hands at your places.
+    /// A game played on and a game loaded both begin their day here.
+    fn set_out(&mut self, number: u32) {
         let gaps = reputation::gaps(self.port.reputation.0, &self.tuning);
         self.day = Day::new(number, &mut self.rng, gaps, &self.tuning);
         self.worker = Worker::at(layout::WORKER_START);
         self.hires = crew::turn_out(&self.crew, number);
-        self.port.morning(events);
-        if self.port.east_open() {
-            self.port.contracts.morning(number, &self.tuning);
-        }
-        if self.port.rail() {
-            self.port.haulage.morning(number, &self.tuning);
-        }
         self.quay = Quay::for_day(number, &self.port, &self.tuning);
         self.terminal = Terminal::for_day(number, &self.port, &self.tuning);
         self.east = Terminal::east_for_day(number, &self.port);
@@ -2335,11 +2384,6 @@ impl World {
         let weather = Weather::of_day(number, &self.tuning);
         self.terminal.weather = weather;
         self.east.weather = weather;
-        events.push(Event::DayStarted { day: number });
-        if weather == Weather::Fog {
-            events.push(Event::Fog);
-        }
-        self.dawn = Some(self.kept());
     }
 
     fn open_board(&mut self, tab: Tab, events: &mut Vec<Event>) {
@@ -2692,6 +2736,10 @@ impl Game for World {
             name => scenarios::build(&mut world, name),
         }
         world.dawn = Some(world.kept());
+        if start == "pier" {
+            // As the day began: before its boats were drawn.
+            world.dawn.iter_mut().for_each(|dawn| dawn.rng = Some(Rng::new(seed)));
+        }
         world
     }
 
@@ -2701,7 +2749,13 @@ impl Game for World {
             // In the training shed the port's day waits (M42).
             training::step(self, input, newly, events);
         } else if self.board.is_some() {
+            // The evening's board: a press that changes what is kept is saved.
+            let evening = !self.day.working() && (newly.a || newly.mouse_left);
+            let before = evening.then(|| self.kept());
             self.board_step(input, newly, events);
+            if before.is_some_and(|before| before != self.kept()) {
+                events.push(Event::EveningChanged);
+            }
         } else {
             match self.day.stage {
                 Stage::Working if newly.start => self.open_board(Tab::Ships, events),
@@ -3032,7 +3086,7 @@ impl Game for World {
     }
 
     fn saves(event: &Event) -> bool {
-        matches!(event, Event::DayEnded { .. } | Event::CoursePassed { first: true, .. })
+        matches!(event, Event::DayEnded { .. } | Event::EveningChanged | Event::CoursePassed { first: true, .. })
     }
 
     fn save(&self) -> Option<Save> {
@@ -3046,22 +3100,27 @@ impl Game for World {
     }
 
     fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<Self, String> {
-        let kept: Kept = save.read()?;
+        let mut kept: Kept = save.read()?;
         if kept.day == 0 {
             return Err("the save names day 0, and days start at 1".to_string());
         }
+        if !kept.risen {
+            kept.rise(&tuning, &mut Vec::new());
+        }
         let mut world = World::morning(seed, tuning, kept.day);
+        world.rng = kept.rng.unwrap_or_else(|| Rng::new(seed));
+        world.ids = kept.ids;
         world.ledger.money = kept.money;
         world.mastery = kept.mastery;
         world.crew = kept.crew;
-        world.hires = crew::turn_out(&world.crew, world.day.number);
         world.training.passed = kept.trained.unwrap_or_else(|| kept.port.jobs());
         world.port = kept.port;
-        world.quay = Quay::for_day(world.day.number, &world.port, &world.tuning);
-        world.terminal = Terminal::for_day(world.day.number, &world.port, &world.tuning);
-        world.east = Terminal::east_for_day(world.day.number, &world.port);
-        world.harbor = Harbor::for_day(world.day.number, &world.port, &world.tuning);
         world.dawn = Some(world.kept());
+        world.set_out(kept.day);
+        // The day's word, as a game played on has it: a storm due, say.
+        if kept.day > 1 {
+            world.toast_for(&[Event::DayStarted { day: kept.day }]);
+        }
         Ok(world)
     }
 }
