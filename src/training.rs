@@ -146,6 +146,8 @@ pub fn practice_of(job: Job, tuning: &Tuning) -> World {
     (course.setup)(&mut world);
     // Its day is long enough to think in: it never closes on a trainee.
     world.tuning.day.seconds = LONG_DAY;
+    // A practice is never saved.
+    world.dawn = None;
     world
 }
 
@@ -333,7 +335,7 @@ fn practise(course: &Course, p: &mut World, input: &Input, events: &mut Vec<Even
 /// The course passed: the job learned, the first time counted as its first
 /// clean work, and an arrow to its place.
 fn pass(world: &mut World, job: Job, first: bool, events: &mut Vec<Event>) {
-    events.push(Event::CoursePassed { job });
+    events.push(Event::CoursePassed { job, first });
     if !first {
         return;
     }
@@ -342,6 +344,10 @@ fn pass(world: &mut World, job: Job, first: bool, events: &mut Vec<Event>) {
     world.training.unvisited.push(job);
     let from = events.len();
     world.mastery.credit(job, 1, &world.tuning, events);
+    // Kept at once, without the rest of the day (`World::saved`).
+    if let Some(dawn) = &mut world.dawn {
+        dawn.mastery.credit(job, 1, &world.tuning, &mut Vec::new());
+    }
     for event in &events[from..] {
         if let Event::MasteryUp { job, level } = event {
             world.day.stats.mastered.push((*job, *level));

@@ -116,7 +116,7 @@ fn a_new_game_learns_the_pier_one_course_after_another_then_works_its_boat() {
         training::waiting(w).is_empty() && w.training.open.is_none()
     });
     for e in &events {
-        if let port::Event::CoursePassed { job } = e {
+        if let port::Event::CoursePassed { job, .. } = e {
             seen.push(*job);
         }
     }

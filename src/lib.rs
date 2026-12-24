@@ -1069,7 +1069,7 @@ pub enum Event {
     /// A course's practice began.
     CourseStarted { job: Job },
     /// A course passed: its job done once cleanly in practice.
-    CoursePassed { job: Job },
+    CoursePassed { job: Job, first: bool },
     /// A course's practice went wrong and can no longer pass.
     CourseFailed { job: Job },
     /// A ship waiting at anchor moved to the head of the queue.
@@ -1238,6 +1238,10 @@ pub struct World {
     /// open (M42).
     #[serde(default)]
     pub training: Training,
+    /// What the port was as this day began, with the first clean work of each
+    /// course passed since: what a save made during the day keeps.
+    #[serde(default)]
+    pub dawn: Option<Kept>,
     /// The input of the last step, for `newly_pressed`.
     pub prev_input: Input,
 }
@@ -1270,6 +1274,7 @@ impl World {
             moorings: launch::Moorings::default(),
             yard: shunt::Yard::default(),
             training: Training::default(),
+            dawn: None,
             prev_input: Input::NONE,
             tuning,
         }
@@ -1313,6 +1318,18 @@ impl World {
             crew: self.crew.clone(),
             port: self.port.clone(),
             trained: Some(self.training.passed.clone()),
+        }
+    }
+
+    /// What a save keeps now. The day's work is saved only once the day is
+    /// over; until then a save is this morning as it began, with the courses
+    /// passed since.
+    pub fn saved(&self) -> Kept {
+        match (&self.day.stage, &self.dawn) {
+            (Stage::Working, Some(dawn)) => {
+                Kept { trained: Some(self.training.passed.clone()), ..dawn.clone() }
+            }
+            _ => self.kept(),
         }
     }
 
@@ -2321,6 +2338,7 @@ impl World {
         if weather == Weather::Fog {
             events.push(Event::Fog);
         }
+        self.dawn = Some(self.kept());
     }
 
     fn open_board(&mut self, tab: Tab, events: &mut Vec<Event>) {
@@ -2671,6 +2689,7 @@ impl Game for World {
             "pier" => world.training = Training::new_game(),
             name => scenarios::build(&mut world, name),
         }
+        world.dawn = Some(world.kept());
         world
     }
 
@@ -3011,16 +3030,16 @@ impl Game for World {
     }
 
     fn saves(event: &Event) -> bool {
-        matches!(event, Event::DayEnded { .. })
+        matches!(event, Event::DayEnded { .. } | Event::CoursePassed { first: true, .. })
     }
 
     fn save(&self) -> Option<Save> {
-        Some(Save::of(&self.kept()))
+        Some(Save::of(&self.saved()))
     }
 
     /// A slot's line on the title screen: the day to play next and the money.
     fn summary(&self) -> Option<String> {
-        let kept = self.kept();
+        let kept = self.saved();
         Some(format!("Day {}, ${}", kept.day, kept.money))
     }
 
@@ -3040,6 +3059,7 @@ impl Game for World {
         world.terminal = Terminal::for_day(world.day.number, &world.port, &world.tuning);
         world.east = Terminal::east_for_day(world.day.number, &world.port);
         world.harbor = Harbor::for_day(world.day.number, &world.port, &world.tuning);
+        world.dawn = Some(world.kept());
         Ok(world)
     }
 }

@@ -467,7 +467,15 @@ After M41, each its own milestone if the yard plays well:
 - Steps: the tug has one for each push, its arrow at `deep::push_at`, which the autopilot uses too. The shunter starts on foot with the points set wrong, five steps. The practice arrow keeps clear of the top bars (`training_scene::BARS`).
 - `training::untrained_here` says "train first" at the nearest station of any unlearned job, not only its first one.
 - Checks: `tests/newcomer.rs` and eight more in `tests/training.rs`.
-- Not settled: how the pilot, the tug and the yard engine feel in a person's hands. The game saves only when a day ends, so courses passed on the first morning are lost if you quit before that evening.
+- Not settled: how the pilot, the tug and the yard engine feel in a person's hands.
+
+### A course is saved at once: done
+
+- The game saved only when a day ended, so courses passed on the first morning were lost if you quit before that evening. Matthew asked on 2026-12-24 to save that a tutorial was completed and not the whole day.
+- `Event::CoursePassed` has `first`, and `World::saves` takes one that is. `World::dawn` is what `kept` gave as the day began (a new game, a load, `start_day`), and passing a course adds its first clean work there. `World::saved` is the dawn with the courses known now while the day is worked, and `kept` once it is over; `save` and `summary` use it. The save's shape is unchanged, so older saves load, and older builds read the new ones.
+- Quitting then goes back to that morning: its clock, boats, money, crew and port as they began. What was bought on the evening's board, after the day was saved, is in the dawn too.
+- Checks: `tests/save.rs`, and once by hand the shipped player with its three slots, each closed after a course and opened again.
+- Seen and not changed: a game quit after a day ends goes back to a morning the port has not passed. A project building opens a morning later than for one who plays on, the morning brings no new contract offers, and what was bought on the evening's board is lost unless a course is passed or the next day ended.
 
 ## Open questions
 
