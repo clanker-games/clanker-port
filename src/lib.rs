@@ -33,6 +33,7 @@ pub mod harbor;
 pub mod hud;
 pub mod idle;
 pub mod layout;
+pub mod life;
 pub mod mastery;
 pub mod mooring;
 pub mod port;
@@ -2642,6 +2643,7 @@ impl Game for World {
 
     const ASSETS: &'static [AssetFile<'static>] = &[
         AssetFile { name: "palette.txt", bytes: include_bytes!("../assets/palette.txt") },
+        AssetFile { name: "people.sprites", bytes: include_bytes!("../assets/people.sprites") },
         AssetFile { name: "port.sprites", bytes: include_bytes!("../assets/port.sprites") },
         AssetFile { name: "scenery.sprites", bytes: include_bytes!("../assets/scenery.sprites") },
         AssetFile { name: "sounds.toml", bytes: include_bytes!("../assets/sounds.toml") },

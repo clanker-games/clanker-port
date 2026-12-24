@@ -723,12 +723,9 @@ pub fn draw(world: &World, board: &Board, d: &mut DrawList) {
     d.camera(Vec2::ZERO);
     let hover = target_at(world, world.prev_input.pointer);
     d.rect(Rect::new(0.0, 11.0, 320.0, 169.0), pal::INK).blend(Blend::Darker).tag("board", 0);
-    d.rect(Rect::new(PANEL.x + 2.0, PANEL.y + 2.0, PANEL.w, PANEL.h), pal::INK).blend(Blend::Darker).tag("board", 0);
-    d.rect(PANEL, pal::INK).tag("board", 0);
-    // A title band, and a frame: dark iron outside, a lit line inside.
-    d.rect(Rect::new(PANEL.x + 1.0, PANEL.y + 1.0, PANEL.w - 2.0, 11.0), pal::NIGHT).tag("board", 0);
-    d.rect_outline(PANEL, pal::IRON_DARK).tag("board", 0);
-    d.rect_outline(Rect::new(PANEL.x + 1.0, PANEL.y + 1.0, PANEL.w - 2.0, PANEL.h - 2.0), pal::PLANK).tag("board", 0);
+    crate::hud::frame(d, PANEL, "board", 0);
+    // A title band inside the frame.
+    d.rect(Rect::new(PANEL.x + 4.0, PANEL.y + 2.0, PANEL.w - 8.0, 10.0), pal::NIGHT).tag("board", 0);
     d.text(vec2(8.0, 15.0), "PORT BOARD", pal::YELLOW).tag("board", 1);
     reputation_stars(world, vec2(100.0, 15.0), d);
     let note = if world.day.working() { "Day paused" } else { "Day over" };
@@ -747,7 +744,7 @@ pub fn draw(world: &World, board: &Board, d: &mut DrawList) {
             d.rect(Rect::new(r.x, r.y, 2.0, r.h), pal::YELLOW).tag("board_pick", k as u32);
         }
         for (x, text, color) in &row.cells {
-            d.text(vec2(*x, r.y + 1.0), text, *color).tag("board_row", k as u32);
+            cell(d, vec2(*x, r.y + 1.0), text, *color, k as u32);
         }
         if !row.label.is_empty() {
             let over = hover == Some(Target::Button(k));
@@ -766,18 +763,30 @@ pub fn draw(world: &World, board: &Board, d: &mut DrawList) {
     }
 }
 
+/// A cell of a row: its text, but for the marks that have an icon, a level's
+/// stars, a goal met and the one you are on.
+fn cell(d: &mut DrawList, at: Vec2, text: &str, color: Color, id: u32) {
+    use crate::hud::{Icon, icon, star_row};
+    match text {
+        "+" => icon(d, Icon::Done, at, "board_row", id),
+        ">" => icon(d, Icon::Here, at, "board_row", id),
+        _ if text.starts_with('[') && text.ends_with(']') && text.len() == 5 => {
+            star_row(d, text.matches('#').count() as u8, at + vec2(8.0, 0.0), "board_row", id);
+        }
+        _ => d.text(at, text, color).tag("board_row", id),
+    }
+}
+
 /// A job's guide card: its hand's name, how the job is done, what counts as
 /// clean work, and how far your mastery has come.
 fn guide(world: &World, job: Job, hover: bool, d: &mut DrawList) {
     let r = CARD;
-    d.rect(Rect::new(r.x + 3.0, r.y + 3.0, r.w, r.h), pal::INK).blend(Blend::Darker).tag("guide", 0);
-    d.rect(r, pal::NIGHT).tag("guide", 0);
-    d.rect_outline(r, pal::PLANK_LIT).tag("guide", 0);
+    crate::hud::frame(d, r, "guide", 0);
+    d.rect(Rect::new(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0), pal::NIGHT).tag("guide", 0);
     let title = job.hand_name().to_uppercase();
     d.text(vec2(r.x + 8.0, r.y + 4.0), &title, pal::YELLOW).tag("guide", 1);
     let level = world.mastery.level(job, &world.tuning);
-    let stars = crate::hud::stars(level);
-    d.text(vec2(r.right() - 8.0 - 8.0 * stars.len() as f32, r.y + 4.0), &stars, pal::YELLOW).tag("guide", 1);
+    crate::hud::star_row(d, level, vec2(r.right() - 34.0, r.y + 5.0), "guide", 1);
     d.line(vec2(r.x + 8.0, r.y + 15.0), vec2(r.right() - 9.0, r.y + 15.0), pal::PLANK).tag("guide", 0);
     // The lines from "Counts:" on, what mastery counts, stand out.
     let lines = job.guide();
@@ -802,6 +811,13 @@ pub fn button(d: &mut DrawList, r: Rect, label: &str, on: bool, live: bool, hove
     let text = if live { pal::HULL_LIT } else { pal::YARD_DARK };
     d.rect(r, fill).tag("board_button", id);
     d.rect_outline(r, edge).tag("board_button", id);
+    if live {
+        // Raised: lit inside its top edge, in shade along its foot; the tab
+        // shown is pressed in, the other way about.
+        let (top, foot) = if on { (pal::PLANK_DARK, pal::PLANK_LIT) } else { (pal::IRON, pal::INK) };
+        d.line(vec2(r.x + 1.0, r.y + 1.0), vec2(r.right() - 2.0, r.y + 1.0), top).tag("board_button", id);
+        d.line(vec2(r.x + 1.0, r.bottom() - 1.0), vec2(r.right() - 2.0, r.bottom() - 1.0), foot).tag("board_button", id);
+    }
     let w = 8.0 * label.chars().count() as f32;
     d.text(vec2(r.x + ((r.w - w) / 2.0).round(), r.y + ((r.h - 8.0) / 2.0).round()), label, text)
         .tag("board_button", id);

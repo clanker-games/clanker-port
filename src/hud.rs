@@ -26,6 +26,9 @@ const H: f32 = CANVAS_H as f32;
 
 pub fn draw(world: &World, d: &mut DrawList) {
     d.camera(Vec2::ZERO);
+    if !matches!(world.day.stage, Stage::Summary { .. }) {
+        toast(world, d);
+    }
     top_bar(world, d);
     if let Stage::Summary { .. } = world.day.stage {
         summary(world, d);
@@ -58,14 +61,6 @@ pub fn draw(world: &World, d: &mut DrawList) {
     stacker_gauge(here, d);
     pilot_gauge(here, d);
     d.camera(Vec2::ZERO);
-    if let Some(toast) = &world.toast {
-        let w = 8.0 * toast.text.len() as f32 + 8.0;
-        let at = vec2((W - w) / 2.0, 24.0);
-        d.rect(Rect::new(at.x + 2.0, at.y + 2.0, w, 12.0), pal::INK).blend(Blend::Darker).tag("hud", 4);
-        d.rect(Rect::new(at.x, at.y, w, 12.0), pal::INK).tag("hud", 4);
-        d.rect_outline(Rect::new(at.x, at.y, w, 12.0), pal::PLANK).tag("hud", 4);
-        d.text(at + vec2(4.0, 2.0), &toast.text, pal::YELLOW).tag("hud", 4);
-    }
     if let Some(board) = &world.board {
         crate::board::draw(world, board, d);
     }
@@ -73,6 +68,60 @@ pub fn draw(world: &World, d: &mut DrawList) {
         welcome(d);
     }
     hint_bar(here, d);
+}
+
+/// An icon of the HUD's, by its place in `ICONS` in `art/craft.py`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Icon {
+    Coin,
+    Sun,
+    LowSun,
+    Moon,
+    Wind,
+    Fog,
+    Storm,
+    Anchor,
+    Rope,
+    Fuel,
+    Box,
+    Fish,
+    Done,
+    Star,
+    NoStar,
+    Lock,
+    Here,
+    Wheel,
+}
+
+/// Draws `icon`, its top left at `at`.
+pub fn icon(d: &mut DrawList, icon: Icon, at: Vec2, tag: &'static str, id: u32) {
+    d.sprite("icon", at).frame(icon as u32).tag(tag, id);
+}
+
+/// A level of mastery as three stars, those earned lit, 8 pixels apart.
+pub fn star_row(d: &mut DrawList, level: u8, at: Vec2, tag: &'static str, id: u32) {
+    for k in 0..TOP {
+        icon(d, if k < level { Icon::Star } else { Icon::NoStar }, at + vec2(8.0 * f32::from(k), 0.0), tag, id);
+    }
+}
+
+/// The news of the moment: it drops from under the top bar, stays to be read
+/// and goes back up.
+fn toast(world: &World, d: &mut DrawList) {
+    let Some(toast) = &world.toast else { return };
+    let whole = crate::seconds(2.5);
+    let (age, left) = (whole.saturating_sub(toast.left), toast.left);
+    let out = (age.min(left) as f32 / 9.0).min(1.0);
+    // Quick at first, easing into place.
+    let out = 1.0 - (1.0 - out) * (1.0 - out);
+    let w = 8.0 * toast.text.len() as f32 + 8.0;
+    let at = vec2((W - w) / 2.0, 6.0 + (18.0 * out).round());
+    d.rect(Rect::new(at.x + 2.0, at.y + 2.0, w, 12.0), pal::INK).blend(Blend::Darker).tag("hud", 4);
+    d.rect(Rect::new(at.x, at.y, w, 12.0), pal::INK).tag("hud", 4);
+    d.rect_outline(Rect::new(at.x, at.y, w, 12.0), pal::PLANK).tag("hud", 4);
+    d.line(vec2(at.x + 1.0, at.y), vec2(at.x + w - 2.0, at.y), pal::PLANK_LIT).tag("hud", 4);
+    d.text(at + vec2(4.0, 2.0), &toast.text, pal::YELLOW).tag("hud", 4);
 }
 
 /// The lines of the welcome card (M38), the first after the title.
@@ -135,7 +184,25 @@ fn hint_bar(world: &World, d: &mut DrawList) {
     let hint = hint(world);
     d.rect(Rect::new(0.0, H - 11.0, W, 11.0), pal::INK).tag("hud", 1);
     d.rect(Rect::new(0.0, H - 11.0, W, 1.0), pal::IRON_DARK).tag("hud", 1);
-    d.text(vec2(4.0, H - 9.0), &hint, pal::HULL_LIT).tag("hud", 1);
+    // The keys it names are drawn as key caps, sunk while they are held.
+    let held = &world.prev_input;
+    let bytes = hint.as_bytes();
+    let mut plain = String::with_capacity(hint.len());
+    for (k, c) in hint.char_indices() {
+        let first = k == 0 || bytes[k - 1] == b' ';
+        let colon = bytes.get(k + 1) == Some(&b':');
+        let key = first && matches!(c, 'Z' | 'X') && (colon || hint[..k].ends_with("Hold "));
+        let after = k > 0 && c == ':' && matches!(bytes[k - 1], b'Z' | b'X');
+        plain.push(if key || after { ' ' } else { c });
+        if key {
+            let sink = if if c == 'Z' { held.a } else { held.b } { 1.0 } else { 0.0 };
+            let x = 3.0 + 8.0 * k as f32;
+            d.rect(Rect::new(x, H - 10.0, 9.0, 10.0), pal::IRON).tag("hud", 1);
+            d.rect(Rect::new(x, H - 10.0 + sink, 9.0, 9.0), pal::HULL_LIT).tag("hud", 1);
+            d.text(vec2(x + 1.0, H - 9.0 + sink), &hint[k..=k], pal::INK).tag("hud", 1);
+        }
+    }
+    d.text(vec2(4.0, H - 9.0), plain, pal::HULL_LIT).tag("hud", 1);
 }
 
 /// Text right-aligned to the canvas's edge.
@@ -151,12 +218,25 @@ fn top_bar(world: &World, d: &mut DrawList) {
     let through = (world.day.clock as f32 / crate::day::Day::length(&world.tuning).max(1) as f32).clamp(0.0, 1.0);
     d.rect(Rect::new(0.0, 10.0, (W * through).round(), 1.0), pal::PLANK).tag("hud", 0);
     let money = format!("${}", world.ledger.money);
-    d.text(vec2(4.0, 2.0), &money, pal::YELLOW).tag("hud", 0);
+    icon(d, Icon::Coin, vec2(3.0, 2.0), "hud", 0);
+    d.text(vec2(12.0, 2.0), &money, pal::YELLOW).tag("hud", 0);
     let when = format!("DAY {} {}", world.day.number, world.day.time_text(&world.tuning));
-    d.text(vec2(72.0, 2.0), &when, pal::HULL_LIT).tag("hud", 0);
+    // The sky by the clock: the sun, the sun going down, the moon.
+    let dark = crate::dusk::dark(world);
+    let sky = if dark > 0.55 {
+        Icon::Moon
+    } else if dark > 0.0 {
+        Icon::LowSun
+    } else {
+        Icon::Sun
+    };
+    icon(d, sky, vec2(82.0, 2.0), "hud", 0);
+    d.text(vec2(92.0, 2.0), &when, pal::HULL_LIT).tag("hud", 0);
     let waiting = world.boats.iter().filter(|b| b.phase == Phase::Waiting).count() + world.harbor.anchored.len();
     if waiting > 0 {
-        right(d, 2.0, &format!("{waiting} AT ANCHOR"), pal::YELLOW, 0);
+        let text = format!("{waiting} AT ANCHOR");
+        icon(d, Icon::Anchor, vec2(W - 14.0 - 8.0 * text.len() as f32, 2.0), "hud", 0);
+        right(d, 2.0, &text, pal::YELLOW, 0);
     } else if world.day.working() && world.day.closing(&world.tuning) {
         right(d, 2.0, "CLOSING", pal::YARD_LIT, 0);
     } else if world.boat().is_none()
@@ -164,7 +244,21 @@ fn top_bar(world: &World, d: &mut DrawList) {
     {
         right(d, 2.0, &format!("+${}", bill.total), pal::GREEN, 0);
     } else if world.terminal.weather != Weather::Clear {
-        right(d, 2.0, world.terminal.weather.name(), pal::FOAM, 0);
+        let name = world.terminal.weather.name();
+        if let Some(look) = weather_icon(world.terminal.weather) {
+            icon(d, look, vec2(W - 14.0 - 8.0 * name.len() as f32, 2.0), "hud", 0);
+        }
+        right(d, 2.0, name, pal::FOAM, 0);
+    }
+}
+
+/// The weather's icon, on any day but a clear one.
+fn weather_icon(weather: Weather) -> Option<Icon> {
+    match weather {
+        Weather::Clear => None,
+        Weather::Wind => Some(Icon::Wind),
+        Weather::Fog => Some(Icon::Fog),
+        Weather::Storm => Some(Icon::Storm),
     }
 }
 
@@ -795,6 +889,10 @@ fn jobs_bar(world: &World, boat: &Boat, d: &mut DrawList) {
         let color = if done { pal::GREEN } else { pal::YARD_LIT };
         d.text(vec2(at, 12.0), label, color).tag("hud", 5);
         at += 8.0 * (label.len() as f32 + 1.0);
+        if done {
+            // A tick in the space after it.
+            icon(d, Icon::Done, vec2(at - 8.0, 12.0), "hud", 5);
+        }
     }
 }
 
@@ -835,13 +933,30 @@ fn gauges(world: &World, d: &mut DrawList) {
     }
 }
 
+/// A panel: dark, in a timber frame lit along its top, a brass stud at each
+/// corner.
+pub fn frame(d: &mut DrawList, r: Rect, tag: &'static str, id: u32) {
+    d.rect(Rect::new(r.x + 3.0, r.y + 3.0, r.w, r.h), pal::INK).blend(Blend::Darker).tag(tag, id);
+    d.rect(r, pal::INK).tag(tag, id);
+    d.rect_outline(r, pal::PLANK_DARK).tag(tag, id);
+    d.rect_outline(Rect::new(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0), pal::PLANK).tag(tag, id);
+    d.line(vec2(r.x, r.y), vec2(r.right() - 1.0, r.y), pal::PLANK_LIT).tag(tag, id);
+    d.line(vec2(r.x, r.y), vec2(r.x, r.bottom() - 1.0), pal::PLANK_LIT).tag(tag, id);
+    for x in [r.x + 1.0, r.right() - 4.0] {
+        for y in [r.y + 1.0, r.bottom() - 4.0] {
+            d.rect(Rect::new(x, y, 3.0, 3.0), pal::BRASS).tag(tag, id);
+            d.rect(Rect::new(x, y, 2.0, 2.0), pal::YELLOW).tag(tag, id);
+            d.rect(Rect::new(x, y, 1.0, 1.0), pal::HULL_LIT).tag(tag, id);
+        }
+    }
+}
+
 /// The end of the day: what it came to, and the mastery of each job and who
 /// is hired for it. The port board opens from here for hiring and building.
 fn summary(world: &World, d: &mut DrawList) {
     let panel = Rect::new(40.0, 14.0, 240.0, 162.0);
     d.rect(Rect::new(0.0, 11.0, W, H - 11.0), pal::INK).blend(Blend::Darker).tag("hud", 6);
-    d.rect(panel, pal::INK).tag("hud", 6);
-    d.rect_outline(panel, pal::PLANK_LIT).tag("hud", 6);
+    frame(d, panel, "hud", 6);
     let s = &world.day.stats;
     let x = panel.x + 12.0;
     let edge = panel.right() - 12.0;
@@ -851,7 +966,11 @@ fn summary(world: &World, d: &mut DrawList) {
     let next = Weather::of_day(world.day.number + 1, &world.tuning);
     if next != Weather::Clear {
         let text = format!("NEXT {}", next.name());
-        d.text(vec2(edge - 8.0 * text.len() as f32, y), text, pal::FOAM).tag("hud", 6);
+        let left = edge - 8.0 * text.len() as f32;
+        if let Some(look) = weather_icon(next) {
+            icon(d, look, vec2(left - 10.0, y), "hud", 6);
+        }
+        d.text(vec2(left, y), text, pal::FOAM).tag("hud", 6);
     }
     // Nine jobs, with the deep basin, leave less room under the title.
     let nine = world.port.jobs().len() > 7;
@@ -952,7 +1071,7 @@ fn mastery_list(world: &World, x: f32, edge: f32, mut y: f32, d: &mut DrawList) 
         let up = s.mastered.iter().any(|(j, _)| *j == job);
         let color = if up { pal::GREEN } else { pal::HULL_LIT };
         d.text(vec2(x, y), job.name(), color).tag("hud", 6);
-        d.text(vec2(x + 80.0, y), stars(level), pal::YELLOW).tag("hud", 6);
+        star_row(d, level, vec2(x + 88.0, y), "hud", 6);
         let (right, tone) = match world.crew.iter().find(|hand| hand.job == job) {
             Some(hand) => (hand.name.clone(), pal::GREEN),
             None => match world.mastery.progress(job, &world.tuning) {
@@ -991,8 +1110,11 @@ fn mastery_columns(world: &World, x: f32, edge: f32, mut y: f32, d: &mut DrawLis
         d.text(at, job.name(), name).tag("summary_job", job.index() as u32);
         let level = world.mastery.level(job, &world.tuning);
         let up = s.mastered.iter().any(|(j, _)| *j == job);
-        let marks = "#".repeat(usize::from(level.min(TOP))) + &"-".repeat(usize::from(TOP - level.min(TOP)));
-        d.text(at + vec2(72.0, 0.0), marks, if up { pal::GREEN } else { pal::YELLOW }).tag("hud", 6);
+        star_row(d, level, at + vec2(72.0, 0.0), if up { "hud_risen" } else { "hud" }, 6);
+        if up {
+            // It rose today: a green line under its stars.
+            d.line(at + vec2(72.0, 7.0), at + vec2(95.0, 7.0), pal::GREEN).tag("hud", 6);
+        }
     }
 }
 

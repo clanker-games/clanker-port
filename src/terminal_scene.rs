@@ -4,7 +4,7 @@
 
 use engine::prelude::*;
 
-use crate::{World, vehicles};
+use crate::{World, life, vehicles};
 use crate::layout::terminal::{
     BAY_Y, CRANE_MAX, CRANE_MIN, GROUND, LANE_Y, ROWS, SLOT_PITCH, SLOT_X0, SLOTS, TROLLEY_MIN, slot,
 };
@@ -28,6 +28,21 @@ pub fn ground(world: &World, d: &mut DrawList) {
     scene::fenders(x0 + 24.0, TERMINAL_W, d);
     scene::paving(x0, TERMINAL_W, QUAY_BOTTOM, d);
     d.rect(Rect::new(x0, QUAY_BOTTOM, w, 1.0), pal::NIGHT);
+    // The box yard's asphalt, from the lane to the road once there is one,
+    // with a pale line along its edge.
+    let foot = if world.port.gate() { crate::layout::gate::ROAD_Y - 9.0 } else { ROWS[1] + 14.0 };
+    let yard = Rect::new(x0 + 4.0, LANE_Y - 7.0, w - 8.0, foot - LANE_Y + 7.0);
+    scene::asphalt(yard, d);
+    // What the last tiles lay past its edges is concrete again.
+    scene::paving_edge(yard, x0, TERMINAL_W, world.port.gate(), d);
+    // The trucks' and the stackers' way between the rows and the bays.
+    if world.port.gate() {
+        let y = crate::layout::gate::BAY_Y - 26.0;
+        scene::tyre_marks(vec2(x0 + 20.0, y), vec2(TERMINAL_W - 20.0, y), pal::IRON_DARK, d);
+        for x in crate::layout::gate::BAYS {
+            scene::tyre_marks(vec2(x - 6.0, crate::layout::gate::BAY_Y + 14.0), vec2(x - 30.0, foot - 2.0), pal::IRON_DARK, d);
+        }
+    }
     // The crane's rails, on the quay and beyond the lane.
     for y in [104.0, down(144.0)] {
         let rail = Rect::new(CRANE_MIN - 14.0, y - 1.0, CRANE_MAX - CRANE_MIN + 28.0, 3.0);
@@ -36,22 +51,27 @@ pub fn ground(world: &World, d: &mut DrawList) {
     }
     // The truck lane, its asphalt dashed down the middle.
     let lane = Rect::new(x0 + 4.0, LANE_Y - 7.0, w - 8.0, 14.0);
-    d.noise(lane, &[pal::IRON_DARK, pal::YARD_DARK], 3, 23).tag("lane", 0);
-    d.line(vec2(lane.x, lane.y), vec2(lane.right(), lane.y), pal::YARD).tag("lane", 0);
-    d.line(vec2(lane.x, lane.bottom() - 1.0), vec2(lane.right(), lane.bottom() - 1.0), pal::INK).tag("lane", 0);
+    scene::road(lane, "lane", d);
+    d.line(vec2(lane.x, lane.y), vec2(lane.right(), lane.y), pal::YARD_LIT).tag("lane", 0);
+    d.line(vec2(lane.x, lane.bottom() - 1.0), vec2(lane.right(), lane.bottom() - 1.0), pal::HULL_DARK).tag("lane", 0);
     let mut x = x0 + 8.0;
     while x < TERMINAL_W - 8.0 {
+        // Clear of the places boxes are set down.
+        if x > GROUND[0] - 14.0 && x < GROUND[GROUND.len() - 1] + 10.0 {
+            x += 12.0;
+            continue;
+        }
         d.line(vec2(x, LANE_Y), vec2(x + 5.0, LANE_Y), pal::YARD_LIT);
         x += 12.0;
     }
     for (k, gx) in GROUND.iter().enumerate() {
-        d.rect_outline(Rect::centered(vec2(*gx, LANE_Y - 1.0), 18.0, 10.0), pal::HULL_LIT).tag("ground", k as u32);
+        d.sprite("slot_lane", vec2(*gx, LANE_Y - 1.0)).frame(k as u32 % 3).tag("ground", k as u32);
     }
     // The yard's rows, their slots painted, each row's letter at its end.
     for (row, y) in ROWS.iter().enumerate() {
         for s in 0..SLOTS {
             let at = slot(row, s);
-            d.rect_outline(Rect::centered(at - vec2(0.0, 1.0), 20.0, 10.0), pal::YELLOW).tag("box_slot", (row * SLOTS + s) as u32);
+            d.sprite("slot_box", at - vec2(0.0, 1.0)).frame((row * 7 + s * 5) as u32 % 3).tag("box_slot", (row * SLOTS + s) as u32);
         }
         let sign = vec2(SLOT_X0 - SLOT_PITCH + 2.0, *y - 4.0);
         d.rect(Rect::new(sign.x - 1.0, sign.y, 11.0, 10.0), pal::INK).blend(Blend::Darker);
@@ -95,6 +115,9 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
     // The bridge aft, raised: drawn up the screen from the deck.
     let aft = at(vec2(-(h.x - 12.0) * sign, -h.y + 2.0));
     d.sprite("bridge", aft).frame(look).tag("bridge", f.id);
+    let under = matches!(f.phase, Phase::Arriving | Phase::Departing) || f.vel.length() > 2.0;
+    life::radar(d, aft + vec2(-6.0, -25.0), world.frame, f.id);
+    life::funnel(d, aft + vec2(0.5, -26.0), f.vel, under, world, 1000 + f.id);
     // Each bay's hatch, and its boxes stacked on it, the top one last.
     let lift = BAY_Y - crate::layout::terminal::BERTH.y - 2.0;
     for k in 0..f.bays.len() {
@@ -105,12 +128,16 @@ fn feeder(world: &World, f: &Feeder, d: &mut DrawList) {
             container(at, look, f.id * 16 + k as u32, d);
         }
     }
-    if matches!(f.phase, Phase::Arriving | Phase::Departing) || f.vel.length() > 2.0 {
-        let wiggle = (world.frame / 6 % 2) as f32;
-        let stern = at(vec2(-h.x * sign, 0.0));
-        let back = -sign * 10.0;
-        d.line(stern + vec2(-2.0 * sign, -4.0 - wiggle), stern + vec2(back, -6.0), pal::FOAM);
-        d.line(stern + vec2(-2.0 * sign, 4.0 + wiggle), stern + vec2(back, 6.0), pal::FOAM);
+    if under {
+        // Its wake, at whichever end is trailing, and the water it shoulders
+        // aside at the other.
+        let along = vec2(cos, sin);
+        let speed = f.vel.length().max(if f.phase == Phase::Arriving || f.phase == Phase::Departing { 14.0 } else { 0.0 });
+        let going = if f.vel.length() > 1.0 && f.vel.dot(along) < 0.0 || f.vel.length() <= 1.0 && sign < 0.0 { -1.0 } else { 1.0 };
+        let ahead = along * going;
+        let end = |off: f32| at(vec2(off * going, 0.0));
+        life::wake(d, end(-h.x - 1.0), ahead * -1.0, h.y * 0.8, speed, world.frame, 1000 + f.id);
+        life::bow_wave(d, end(h.x), ahead, h.y, speed, world.frame, 1000 + f.id);
     }
 }
 
@@ -264,6 +291,20 @@ pub fn crane(world: &World, d: &mut DrawList) {
     }
     d.sprite("boom_tip", vec2(x, top)).tag("boom", 0);
     d.sprite("crane_house", vec2(x, down(152.0))).tag("boom", 0);
+    // Its drum turns as the trolley and the hoist run, its fan all day.
+    let drum = if c.hoist > 0 { world.frame as f32 * 0.4 } else { c.trolley * 0.5 };
+    for k in 0..3 {
+        let off = (drum + k as f32 * 2.0).rem_euclid(6.0).floor();
+        d.rect(Rect::new(x + 4.0, down(152.0) - 5.0 + off * 0.5, 3.0, 1.0), pal::IRON).tag("crane_drum", 0);
+    }
+    // A red lamp at the boom's tip comes and goes, and while the crane runs
+    // along its rails two amber ones flash at its feet in turn.
+    let glow = if world.frame % 90 < 30 { pal::RED_LIT } else { pal::RED_DARK };
+    d.rect(Rect::new(x - 1.0, top - 9.0, 2.0, 2.0), glow).tag("boom_lamp", u32::from(world.frame % 90 < 30));
+    if c.vx.abs() > 1.0 {
+        let side = if (world.frame / 10).is_multiple_of(2) { -1.0 } else { 1.0 };
+        d.rect(Rect::new(x + side * 14.0 - 1.0, down(144.0) - 5.0, 2.0, 2.0), pal::YELLOW).tag("travel_lamp", 0);
+    }
     // The cab, under the boom over the quay's edge.
     d.sprite("crane_cab", vec2(x + 8.0, CAB_Y)).tag("crane_cab", 0);
     // The trolley, and the cables down to the spreader.
@@ -303,20 +344,29 @@ pub fn fire(world: &World, d: &mut DrawList) {
     let f = world.frame as u32;
     // Scorch on the box, then smoke rising and drifting off it.
     d.rect(Rect::new(at.x - 9.0, at.y - 3.0, 18.0, 5.0), pal::INK).blend(Blend::Darker).tag("scorch", fire.id);
-    for k in 0..9u32 {
-        let rise = ((f / 2 + k * 7) % 28) as f32;
-        let x = at.x - 6.0 + ((k * 5) % 11) as f32 + rise / 4.0;
-        let size = 4.0 + rise / 5.0;
-        let color = if rise < 12.0 { pal::IRON_DARK } else { pal::IRON };
-        d.rect(Rect::new(x - size / 2.0, at.y - 9.0 - rise, size, size * 0.8), color).tag("smoke", fire.id);
+    // Smoke rolling up and away on the wind, thick and dark at the root.
+    let lean = 6.0 + 16.0 * life::wind(world);
+    for k in (0..11u32).rev() {
+        let age = ((f + k * 9) % 99) as f32 / 99.0;
+        let h = scene::hash(k, 311);
+        let p = at + vec2((h % 13) as f32 - 6.0 + age * lean, -10.0 - age * 46.0);
+        let size = 2.0 + 5.5 * age;
+        if age < 0.35 {
+            d.circle(p, size, pal::INK).tag("smoke", fire.id);
+        } else if age < 0.65 {
+            d.circle(p, size, pal::IRON_DARK).tag("smoke", fire.id);
+        } else {
+            d.circle(p, size, pal::IRON).tag("smoke", fire.id);
+        }
     }
-    // Flames licking up the box's length: red at the root, yellow tips.
-    for k in 0..7u32 {
-        let h = 4.0 + ((f / 3 + k * 7) % 6) as f32;
-        let x = at.x - 10.0 + k as f32 * 3.0;
-        let root = if (f / 5 + k).is_multiple_of(2) { pal::RED } else { pal::RED_LIT };
-        d.rect(Rect::new(x, at.y - 2.0 - h, 3.0, h + 2.0), root).tag("flame", fire.id);
-        d.rect(Rect::new(x + 1.0, at.y - 4.0 - h, 1.0, 3.0), pal::YELLOW).tag("flame", fire.id);
+    // Flames licking along the box, and embers blown off them.
+    d.sprite("flame", at + vec2(0.0, 1.0)).frame(f / 5 % 6).tag("flame", fire.id);
+    for k in 0..5u32 {
+        let age = ((f + k * 17) % 60) as f32 / 60.0;
+        let p = at + vec2((scene::hash(k, 313) % 19) as f32 - 9.0 + age * lean * 1.3, -12.0 - age * 34.0);
+        if age < 0.8 {
+            d.rect(Rect::new(p.x.round(), p.y.round(), 1.0, 1.0), if age < 0.4 { pal::YELLOW } else { pal::RED_LIT }).tag("ember", fire.id);
+        }
     }
     let burn = crate::seconds(world.tuning.fire.burn).max(1) as f32;
     let left = (1.0 - fire.burnt as f32 / burn).clamp(0.0, 1.0);
@@ -326,7 +376,15 @@ pub fn fire(world: &World, d: &mut DrawList) {
     for w in world.workers() {
         if w.hands == crate::worker::Hands::Extinguisher && w.near(at, world.tuning.fire.spray_reach) && fire.doused > 0 {
             let from = w.pos + vec2(0.0, -7.0);
-            d.line(from, at - vec2(0.0, 3.0), pal::FOAM).tag("spray", fire.id);
+            // A jet of powder, opening into a cloud as it reaches the box.
+            let to = at - vec2(0.0, 3.0);
+            for k in 0..14u32 {
+                let share = ((f + k * 3) % 21) as f32 / 21.0;
+                let h = scene::hash(k, f / 3);
+                let off = vec2((h % 7) as f32 - 3.0, ((h >> 4) % 5) as f32 - 2.0) * share;
+                let color = if (h >> 8).is_multiple_of(3) { pal::FOAM } else { pal::HULL_LIT };
+                d.circle(from + (to - from) * share + off, 0.6 + 1.8 * share, color).tag("spray", fire.id);
+            }
         }
     }
 }

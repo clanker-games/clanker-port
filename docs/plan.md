@@ -477,6 +477,17 @@ After M41, each its own milestone if the yard plays well:
 - Checks: `tests/save.rs`, and once by hand the shipped player with its three slots, each closed after a course and opened again.
 - Seen and not changed: a game quit after a day ends goes back to a morning the port has not passed. A project building opens a morning later than for one who plays on, the morning brings no new contract offers, and what was bought on the evening's board is lost unless a course is passed or the next day ended.
 
+### After v0.13: a full pass on the art, with more that moves: done
+
+- Matthew asked on 2026-12-24 for a full pass on the art, anything worth redoing, and more animation.
+- The ground: `art/craft.py` draws concrete, asphalt, grit, slot drains and puddles, on a new gray ramp (`yard`, the palette's last six colors, so it is full at 32). `scene::paving`, `asphalt`, `road`, `tyre_marks` and `puddles` lay them. The road, rails and meadow run on past the lighthouse, trees and gorse stand on the headland, and a hatched walkway with gear about it (`gate_scene::walkway`) fills the land between the yard and the gate.
+- Buildings and small craft, drawn anew: warehouse, gate house, fish stall, coal stage, water crane, lighthouse, car ferry, yachts, launch, mooring buoys.
+- People are in `assets/people.sprites`, by `art/people.py`: the player and four looks for hires, with frames for walking with a load, reaching and heaving on a line.
+- `src/life.rs` is everything that stirs by itself. It takes the frame and the world and only draws, so nothing new is saved or stepped.
+- Panels: an icon sheet (jobs, sky, weather, stars, ticks), key caps in the hint line, a toast that slides from the top bar, timber frames on the board and the summary.
+- Checks: `tests/life.rs`. Ten starts run as whole crews for about 6300 frames each end with the same world hash as main at 52a5923 (`port_crew`, `ulcv_crew`, `shunt_crew`, `ferry_crew`, `moorings_crew`, `storm_crew`, `fire_crew`, `market_crew`, `clerk_crew`, `full_port`), so the port plays as it did. Drawing takes 1 to 2 ms a frame more than before on a machine with no graphics card, 2 to 8 of the 16 it has.
+- Not settled: it was looked at only in headless shots, never in a window, on a graphics card or in the browser. Weakest still: the big ships' decks and bridges are plain, the fishing boat's and the coaster's hulls and the training shed were not redrawn, and the water reads as patches in calm weather.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

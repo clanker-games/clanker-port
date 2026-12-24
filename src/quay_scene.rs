@@ -4,7 +4,7 @@
 
 use engine::prelude::*;
 
-use crate::{World, vehicles};
+use crate::{World, life, vehicles};
 use crate::forklift::{self, FORKS, Spot};
 use crate::layout::warehouse::{DOOR, SHED};
 use crate::layout::{APRON, LOCKS, PORT_W, QUAY_BOTTOM, QUAY_EDGE, SCREEN_W, YARD_SLOTS, at};
@@ -21,7 +21,23 @@ pub fn ground(world: &World, d: &mut DrawList) {
     d.rect(Rect::new(SCREEN_W, QUAY_BOTTOM, PORT_W - SCREEN_W, 1.0), pal::NIGHT);
     // The seam between the pier's planks and the quay's concrete.
     d.rect(Rect::new(SCREEN_W, QUAY_EDGE, 2.0, QUAY_BOTTOM - QUAY_EDGE), pal::NIGHT);
-    for (sprite, frame, at) in [("lamp", 0, at(392.0, 127.0)), ("drum", 1, at(626.0, 164.0)), ("crate", 0, at(616.0, 170.0))] {
+    // The forklift's beat worn into the concrete, from the apron to the slots
+    // and round to where it parks.
+    for (a, b) in [
+        (vec2(480.0, 126.0), vec2(488.0, YARD_SLOTS[2].y - 6.0)),
+        (vec2(430.0, YARD_SLOTS[0].y + 9.0), vec2(596.0, YARD_SLOTS[5].y + 9.0)),
+        (vec2(500.0, 132.0), vec2(592.0, 146.0)),
+    ] {
+        scene::tyre_marks(a, b, pal::IRON, d);
+    }
+    for (sprite, frame, at) in [
+        ("lamp", 0, at(392.0, 127.0)),
+        ("drum", 1, at(626.0, 164.0)),
+        ("crate", 0, at(616.0, 170.0)),
+        ("reel", 0, at(350.0, 141.0)),
+        ("cone", 0, at(633.0, 127.0)),
+        ("cone", 0, at(633.0, 137.0)),
+    ] {
         d.rect(Rect::new(at.x - 3.0, at.y - 1.0, 8.0, 2.0), pal::INK).blend(Blend::Darker);
         d.sprite(sprite, at).frame(frame);
     }
@@ -113,8 +129,16 @@ fn coaster(world: &World, c: &Coaster, d: &mut DrawList) {
     let bob = if c.phase == Phase::Waiting { ((world.frame / 50 + u64::from(c.id)) % 2) as f32 } else { 0.0 };
     let p = c.pos + vec2(0.0, bob);
     // Its shadow on the water, then the hull, and the derrick's mast.
-    d.rect(Rect::new(p.x - 56.0, p.y + 8.0, 118.0, 4.0), pal::INK).blend(Blend::Darker);
+    d.rect(Rect::new(p.x - 52.0, p.y + 9.0, 112.0, 4.0), pal::INK).blend(Blend::Darker);
     d.sprite("coaster", p).tag("coaster", c.id);
+    let away = matches!(c.phase, Phase::Arriving | Phase::Departing);
+    // Its smoke, its radar turning, and the ensign at its stern.
+    life::radar(d, p + vec2(38.0, -31.0), world.frame, c.id);
+    d.rect(Rect::new(p.x + 59.0, p.y - 20.0, 1.0, 11.0), pal::IRON_LIT).tag("ensign", c.id);
+    life::flag(d, p + vec2(59.0, -20.0), vec2(8.0, 5.0), world.frame, life::wind(world).max(if away { 0.9 } else { 0.0 }), "ensign", c.id, |x, y| {
+        if x < 3 && y < 3 { pal::HULL_LIT } else { pal::RED }
+    });
+    life::funnel(d, p + vec2(47.0, -33.0), if away { vec2(-20.0, 0.0) } else { Vec2::ZERO }, away, world, 700 + c.id);
     let mast = p + vec2(-4.0, -36.0);
     d.rect(Rect::new(mast.x - 1.0, mast.y, 2.0, 27.0), pal::IRON_DARK).tag("derrick", c.id);
     d.line(mast + vec2(-1.0, 0.0), mast + vec2(-1.0, 26.0), pal::YARD_LIT).tag("derrick", c.id);
@@ -137,10 +161,15 @@ fn coaster(world: &World, c: &Coaster, d: &mut DrawList) {
     }
     if !c.alongside() {
         if matches!(c.phase, Phase::Arriving | Phase::Departing) {
-            let wiggle = (world.frame / 6 % 2) as f32;
-            let stern = p + vec2(60.0, 0.0);
-            d.line(stern + vec2(2.0, -4.0 - wiggle), stern + vec2(12.0, -6.0), pal::FOAM);
-            d.line(stern + vec2(2.0, 4.0 + wiggle), stern + vec2(12.0, 6.0), pal::FOAM);
+            // It goes bow first, to the west.
+            life::wake(d, p + vec2(58.0, 9.0), vec2(1.0, 0.0), 5.0, 24.0, world.frame, 700 + c.id);
+            for k in 0..14u32 {
+                // The water broken along its side and at its forefoot.
+                let h = scene::hash(k, 700 + (world.frame / 7) as u32);
+                let x = p.x - 58.0 + (k * 8) as f32 + (h % 4) as f32;
+                let color = if k < 3 { pal::HULL_LIT } else { pal::FOAM };
+                d.rect(Rect::new(x.round(), p.y + 10.0, 2.0 + ((h >> 4) % 3) as f32, 1.0), color).tag("bow_wave", 700 + c.id);
+            }
         }
         return;
     }
@@ -176,10 +205,10 @@ fn coaster(world: &World, c: &Coaster, d: &mut DrawList) {
 pub fn yard(world: &World, d: &mut DrawList) {
     if world.quay.yard_shown(&world.tuning) {
         for (k, at) in YARD_SLOTS.iter().enumerate() {
-            d.rect_outline(Rect::centered(*at - vec2(0.0, 3.0), 14.0, 9.0), pal::YELLOW).tag("slot", k as u32);
+            d.sprite("slot_pallet", *at - vec2(0.0, 3.0)).tag("slot", k as u32);
         }
     }
-    d.rect_outline(Rect::centered(APRON - vec2(0.0, 3.0), 14.0, 9.0), pal::HULL_LIT).tag("apron", 0);
+    d.sprite("slot_pallet", APRON - vec2(0.0, 3.0)).frame(1).tag("apron", 0);
     for p in &world.quay.pallets {
         let at = match p.spot {
             Spot::Apron => APRON,
@@ -249,24 +278,45 @@ pub fn warehouse(world: &World, d: &mut DrawList) {
     let q = &world.quay;
     let cap = q.capacity(&world.tuning);
     d.rect(Rect::new(SHED.x + 3.0, SHED.y + 3.0, SHED.w, SHED.h), pal::INK).blend(Blend::Darker);
-    // The dock: a concrete lip along the south wall, by the road.
-    d.rect(Rect::new(SHED.x + 8.0, SHED.bottom(), SHED.w - 16.0, 3.0), pal::YARD_LIT).tag("dock", 0);
-    // The roof, in red sheeting with its ridge along the middle.
-    d.rect(SHED, pal::RED_DARK).tag("warehouse", 0);
-    d.rect(Rect::new(SHED.x + 1.0, SHED.y + 1.0, SHED.w - 2.0, SHED.h / 2.0 - 1.0), pal::RED);
-    let mut x = SHED.x + 3.0;
-    while x < SHED.right() - 1.0 {
-        d.line(vec2(x, SHED.y + 1.0), vec2(x, SHED.bottom() - 2.0), pal::RED_DARK);
-        x += 4.0;
+    d.sprite("warehouse", vec2(SHED.x, SHED.y)).tag("warehouse", 0);
+    // The two vents on the ridge turn, quicker in a wind.
+    let round = (10.0 / life::wind(world).max(0.3)) as u64;
+    for (k, x) in [88.0, 98.0].into_iter().enumerate() {
+        let look = (world.frame / round.max(3) + k as u64 * 2) % 4;
+        d.sprite("cowl", vec2(SHED.x + x - 3.0, SHED.y + 5.0)).frame(look as u32).tag("cowl", k as u32);
     }
-    let ridge = SHED.y + SHED.h / 2.0;
-    d.line(vec2(SHED.x, ridge), vec2(SHED.right() - 1.0, ridge), pal::RED_LIT).tag("ridge", 0);
-    d.rect_outline(SHED, pal::INK);
-    // The door, open on the east wall, and the yellow mark before it.
-    d.rect(Rect::centered(vec2(SHED.right() - 1.0, DOOR.y - 2.0), 3.0, 12.0), pal::NIGHT).tag("door", 0);
-    d.rect(Rect::centered(DOOR + vec2(6.0, -2.0), 2.0, 10.0), pal::YELLOW).tag("door_mark", 0);
+    // The middle roller door runs up as the truck backs onto the dock, and
+    // shows the lit inside with whatever is stacked there.
+    let open = q.dock.as_ref().map_or(0.0, |t| ((26.0 - (t.pos.x - crate::warehouse::dock().x).abs()) / 14.0).clamp(0.0, 1.0));
+    let high = (9.0 * open).round();
+    if high > 0.0 {
+        let inside = Rect::new(SHED.x + 39.0, SHED.y + 34.0 - high, 19.0, high);
+        d.rect(inside, pal::INK).tag("dock_door", 0);
+        d.rect(Rect::new(inside.x, inside.bottom() - 3.0_f32.min(high), inside.w, 3.0_f32.min(high)), pal::PLANK_DARK).tag("dock_door", 0);
+        if high > 6.0 {
+            for k in 0..q.stock.len().min(3) {
+                let x = inside.x + 1.0 + 6.0 * k as f32;
+                d.rect(Rect::new(x, inside.bottom() - 6.0, 5.0, 5.0), pal::PLANK_LIT).tag("dock_door", 0);
+                d.rect(Rect::new(x, inside.bottom() - 6.0, 5.0, 1.0), pal::ROPE).tag("dock_door", 0);
+            }
+        }
+    }
+    // The east door, where the forklift sets pallets in: it runs up as one
+    // comes near. A yellow mark lies before it.
+    let near = q.lifts().map(|(_, f)| f.pos.distance(DOOR)).fold(f32::MAX, f32::min);
+    let ajar = ((44.0 - near) / 20.0).clamp(0.0, 1.0);
+    let gap = Rect::centered(vec2(SHED.right() + 1.0, DOOR.y - 2.0), 4.0, 14.0);
+    d.rect(Rect::new(gap.x, gap.y - 1.0, gap.w + 1.0, gap.h + 2.0), pal::INK).tag("door_frame", 0);
+    d.rect(gap, pal::IRON_LIT).tag("door_frame", 0);
+    for k in 0..7 {
+        d.rect(Rect::new(gap.x, gap.y + 2.0 * k as f32, gap.w, 1.0), pal::IRON).tag("door_frame", 0);
+    }
+    d.rect(Rect::new(gap.x, gap.y + gap.h - (gap.h * ajar).round(), gap.w, (gap.h * ajar).round()), pal::NIGHT).tag("door", 0);
+    for k in 0..4 {
+        d.rect(Rect::new(DOOR.x + 6.0, DOOR.y - 9.0 + 4.0 * k as f32, 2.0, 2.0), pal::YELLOW).tag("door_mark", 0);
+    }
     // How full: a board on the roof, a pip a pallet.
-    let board = Rect::new(SHED.x + 6.0, SHED.y + 4.0, 4.0 + cap as f32 * 3.0, 6.0);
+    let board = Rect::new(SHED.x + 6.0, SHED.y + 0.0, 4.0 + cap as f32 * 3.0, 6.0);
     d.rect(board, pal::INK).tag("stock_board", 0);
     for k in 0..cap {
         let color = if k < q.stock.len() { pal::YELLOW } else { pal::NIGHT };

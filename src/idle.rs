@@ -114,6 +114,13 @@ pub fn wait_at(hand: &Hand, k: usize, frame: u64, walk: Rect) -> (Vec2, Option<S
     }
 }
 
+/// Walking with something held up, the stride and the pass.
+pub const CARRY: [u32; 2] = [13, 14];
+/// Working something with an arm out, and the same a breath later.
+pub const REACH: [u32; 2] = [15, 16];
+/// Heaving on a rope: leaning back on it, then reaching out along it.
+pub const HEAVE: [u32; 2] = [17, 18];
+
 /// How an idle worker is drawn: the frame, whether it faces left and where.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Look {

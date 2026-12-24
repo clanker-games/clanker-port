@@ -15,6 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pixels import Canvas, Sheet, dither, mix  # noqa: E402
+import craft  # noqa: E402
 
 DARKER = {"H": "N", "N": "m", "m": "M", "M": "K", "K": "k", "h": "g", "g": "G", "G": "M",
           "W": "w", "w": "H", "q": "p", "p": "P", "P": "k", "E": "r", "r": "R", "R": "k",
@@ -281,59 +282,6 @@ def apron(seed):
         crack(c, seed, 4, 21)
     if mix(seed, 2) < 0.4:
         stain(c, seed, 6 + int(mix(seed, 3) * 26), 10 + int(mix(seed, 4) * 8), 4, 2)
-    return c
-
-
-def slab(seed, kind):
-    """A paving slab of the yard, 32 by 16: its joints right and below."""
-    c = Canvas(32, 16, "g")
-    speckle(c, seed, 0, 16, ("G", "h"), 0.08)
-    c.hline(0, 31, 15, "G")
-    c.vline(31, 0, 15, "G")
-    c.hline(0, 30, 0, "h")
-    c.vline(0, 0, 14, "h")
-    if kind == "crack":
-        crack(c, seed, 1, 14)
-    elif kind == "stain":
-        stain(c, seed, 8 + int(mix(seed, 5) * 14), 5 + int(mix(seed, 6) * 5), 5, 3)
-    elif kind == "drain":
-        c.rect(12, 5, 8, 5, "M")
-        c.rect(13, 6, 6, 3, "K")
-        for x in range(13, 19, 2):
-            c.vline(x, 6, 8, "m")
-        c.hline(12, 19, 10, "h")
-    elif kind == "tyres":
-        for y in (5, 9):
-            for x in range(32):
-                if mix(seed, x // 3, y, 7) < 0.55:
-                    c.px(x, y, "G")
-    return c
-
-
-def turf(seed):
-    """The headland's grass, 32 by 16 and seamless: dark turf, soft patches of
-    moss and of shade dithered into it, and blades lit at the tip."""
-    c = Canvas(32, 16, "l")
-
-    def patch(n, key, most):
-        for p in range(n):
-            cx, cy = mix(seed, p, n, 41) * 32, mix(seed, p, n, 42) * 16
-            rx, ry = 5 + mix(seed, p, n, 43) * 7, 2.5 + mix(seed, p, n, 44) * 3
-            for y in range(16):
-                for x in range(32):
-                    # Measured round the tile, so a patch at one edge carries on at the other.
-                    dx = min(abs(x - cx), 32 - abs(x - cx)) / rx
-                    dy = min(abs(y - cy), 16 - abs(y - cy)) / ry
-                    d = dx * dx + dy * dy + (mix(seed, x, y, p, 45) - 0.5) * 0.4
-                    if d < 1 and dither(x, y, most * (1 - d) + 0.06):
-                        c.g[y][x] = key
-
-    patch(3, "M", 0.34)
-    patch(2, "L", 0.24)
-    for b in range(9):
-        x, y = int(mix(seed, b, 46) * 32), int(mix(seed, b, 47) * 16)
-        c.px(x, (y + 1) % 16, "M")
-        c.px(x, y, "n" if mix(seed, b, 48) < 0.25 else "L")
     return c
 
 
@@ -1132,19 +1080,6 @@ def stacker():
     return rolling(34, 22, [(6, 18, 3), (12, 18, 3), (24, 18, 3), (29, 18, 3)], body)
 
 
-def gate_booth():
-    """The gate house beside the road: 14 by 16, its point 7, 15."""
-    c = Canvas(14, 16)
-    box(c, 0, 4, 14, 12, "w", "W", "H")
-    c.rect(0, 0, 14, 4, "R")
-    c.hline(0, 13, 0, "r")
-    c.hline(0, 13, 3, "k")
-    c.rect(3, 6, 8, 4, "L")
-    c.hline(3, 10, 6, "n")
-    c.rect(5, 11, 4, 5, "M")
-    return c
-
-
 # How a turned wheel's lit pixel and an engine's rod stand in each of a rail
 # vehicle's four frames, a quarter turn on each.
 QUARTERS = ((0, -1), (1, 0), (0, 1), (-1, 0))
@@ -1618,9 +1553,16 @@ def build():
         comment="The breakwater from above: armour stone and its concrete crest, its root at the origin.")
     add("deck", [deck(s) for s in (1, 2, 3, 4)], comment="The pier's planks, 32 wide, from the water's edge to the yard.")
     add("apron", [apron(s) for s in (1, 2, 3)], comment="A concrete quay's edge, 40 wide, with its steel coping.")
-    add("slab", [slab(1, "plain"), slab(2, "plain"), slab(3, "crack"), slab(4, "stain"), slab(5, "drain"), slab(6, "tyres")],
-        comment="The yard's paving, 32 by 16: plain, plain, cracked, stained, a drain, tyre marks.")
-    add("turf", [turf(s) for s in (1, 2, 3, 4)], comment="The headland's grass, 32 by 16, seamless.")
+    add("slab", [craft.concrete(s, k) for s, k in ((1, "plain"), (2, "plain"), (3, "plain"), (4, "crack"), (5, "stain"), (6, "drain"), (7, "patch"), (8, "weeds"))],
+        comment="The yard's concrete, 32 by 16, seamless: three plain, cracked, stained, a drain, a patch, weeds.")
+    add("asphalt", [craft.asphalt(s, k) for s, k in ((1, "plain"), (2, "plain"), (3, "worn"), (4, "tyres"), (5, "oil"))],
+        comment="The box yard's asphalt, 32 by 16, seamless: two plain, worn, tyre marks, oil.")
+    add("grit", [craft.grit(s) for s in (1, 2, 3)], comment="Specks over a road, 32 by 14.")
+    add("slot_box", [craft.slot(20, 10, "j", "J", s) for s in (1, 2, 3)], origin=(10, 5), comment="Places painted on the ground: a box's in the yard, one in the lane, a pallet's.")
+    add("slot_lane", [craft.slot(18, 10, "W", "H", s) for s in (4, 5, 6)], origin=(9, 5))
+    add("slot_pallet", [craft.slot(14, 9, "j", "J", 7), craft.slot(14, 9, "W", "H", 8)], origin=(7, 4))
+    add("puddle", [craft.puddle(s) for s in (1, 2)], origin=(11, 4), comment="A puddle standing on the concrete.")
+    add("turf", [meadow(s) for s in (11, 12, 13, 14)], comment="The headland's grass, 32 by 16, seamless.")
     add("meadow", [meadow(s) for s in (1, 2, 3, 4)], comment="The grass by the railway, 32 by 16, seamless.")
     add("tuft", [tuft(s) for s in (1, 2, 3)], origin=(4, 6), comment="Long grass and wild flowers in it: daisies, buttercups, poppies, bluebells.")
     add("flowers", [flowers(1, "W", "j"), flowers(2, "j", "J"), flowers(3, "r", "R"), flowers(4, "e", "f")], origin=(6, 6))
@@ -1657,7 +1599,7 @@ def build():
     add("tractor", tractor(), origin=(12, 10), outline="k", comment="The yard tractor and its trailer, facing right, in the forklift's frames.")
     add("truck", truck(), origin=(16, 12), outline="k", comment="A road truck and trailer, facing right, in the forklift's frames.")
     add("stacker", stacker(), origin=(17, 18), outline="k", comment="The reach stacker, facing right, boom up, in the forklift's frames.")
-    add("gate_booth", gate_booth(), origin=(7, 15), outline="k", comment="The gate house by the road.")
+    add("gate_booth", craft.gate_booth(), origin=(13, 20), outline="k", comment="The gate house by the road.")
     add("loco", [loco(t) for t in range(4)], origin=(15, 15), outline="k", comment="The freight train's engine, facing right. Rail vehicles' four frames turn their wheels a quarter on.")
     add("wagon", [wagon(t) for t in range(4)], origin=(13, 8), outline="k", comment="A flat wagon for one box.")
     add("tank_engine", [tank_engine(t) for t in range(4)], origin=(14, 17), outline="k", comment="The shunting yard's steam tank engine, facing right.")
@@ -1676,6 +1618,30 @@ def build():
         comment="Channel buoys: green, red, yellow.")
     add("lighthouse", lighthouse(), origin=(7, 34), outline="k")
     add("pilot_hut", pilot_hut(), origin=(8, 14), outline="k")
+    add("warehouse", craft.warehouse(), origin=(3, 3), outline="k", comment="The warehouse by the road: its rect starts at the origin.")
+    add("cowl", craft.cowl(), origin=(3, 5), comment="A turning vent on its roof.")
+    add("market", [craft.market(t) for t in range(3)], origin=(2, 1), outline="k", comment="The fish market's stall, its awning stirring.")
+    add("coal_stage", craft.coal_stage(), origin=(4, 41), outline="k", comment="The shunting yard's coal stage and water crane.")
+    add("water_crane", [craft.water_crane(False), craft.water_crane(True)], origin=(18, 38), outline="k")
+    add("ferry", craft.ferry(), origin=(16, 43), outline="k", comment="The car ferry from above, bow up.")
+    add("yacht", [craft.yacht("r", "E", "R"), craft.yacht("L", "n", "l"), craft.yacht("j", "W", "J"), craft.yacht("d", "e", "D")],
+        origin=(6, 17), outline="k", comment="A yacht from above, bow up, one frame to each owner's paint.")
+    add("launch", craft.launch(), origin=(9, 5), outline="k", comment="The launch, bow to the right.")
+    add("mooring_buoy", craft.mooring_buoy(), origin=(3, 4), outline="k")
+    add("stair", [craft.stair("m", "H", "M"), craft.stair("p", "T", "P")], origin=(6, 0), comment="A stair down a quay's face: iron, timber.")
+    add("bench", craft.bench(), origin=(8, 8), outline="k", comment="Things about the yards: a bench, a reel of cable, a cone, lobster pots.")
+    add("reel", craft.reel(), origin=(7, 14), outline="k")
+    add("cone", craft.cone(), origin=(3, 7), outline="k")
+    add("pots", [craft.pots(0), craft.pots(1)], origin=(8, 12), outline="k")
+    add("gull_fly", craft.gull_fly(), origin=(5, 4), comment="Gulls: flying, standing, sitting on the water.")
+    add("gull_stand", craft.gull_stand(), origin=(4, 6))
+    add("gull_float", craft.gull_float(), origin=(4, 3))
+    add("fish_jump", craft.fish_jump(), origin=(4, 6), comment="A fish leaping, and the ring it leaves.")
+    add("splash", craft.splash(), origin=(6, 3))
+    add("radar", craft.radar(), origin=(3, 2), comment="A turning radar scanner.")
+    add("flame", craft.flame(), origin=(12, 19), comment="Flames along a burning box, six frames.")
+    add("tree", [craft.tree(s, w) for s in (1, 2) for w in (0, 1, 2)], origin=(11, 27), comment="Trees: two, each upright and swayed by one and two pixels.")
+    add("icon", craft.icons(), comment="The HUD's icons, 7 by 7: see ICONS in art/craft.py.")
     return sheet, looks
 
 

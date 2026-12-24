@@ -32,7 +32,7 @@ M iron_dark  #3a3f4a
 m iron       #5c6370
 N iron_lit   #858d99
 
-ramp yard  G g h H
+ramp yard  K M G g h H
 ramp water K D d e f
 ramp wood  P p q
 ramp hull  H w W

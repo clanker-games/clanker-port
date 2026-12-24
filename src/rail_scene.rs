@@ -4,7 +4,7 @@
 
 use engine::prelude::*;
 
-use crate::World;
+use crate::{World, life};
 use crate::layout::gate::TRACKS;
 use crate::layout::shunt::*;
 use crate::layout::{SCREEN_W, WEST};
@@ -162,6 +162,7 @@ pub fn meadow(world: &World, top: f32, bottom: f32, d: &mut DrawList) {
             at.x > r.x0 - 10.0 && at.x < r.x1 + 10.0 && at.y > y - 8.0 && at.y - high < y + 5.0
         })
     };
+    let wind = life::wind(world);
     // Growing in order down the view, so what is nearer stands in front.
     let mut foot = top + 9.0;
     let mut row = 0u32;
@@ -179,12 +180,16 @@ pub fn meadow(world: &World, top: f32, bottom: f32, d: &mut DrawList) {
             // Bushes keep to the fence, but for the odd one out in the grass.
             let bushes = if at.y > bottom - 20.0 { 3 } else { u32::from((h >> 20).is_multiple_of(3)) };
             match look {
+                0 if at.y > bottom - 20.0 && at.y > top + 28.0 && clear(at, 24.0) => life::tree(d, at, h, world.frame, wind),
                 _ if look < bushes && clear(at, 13.0) && at.y > top + 16.0 => {
                     d.sprite("bush", at + vec2(1.0, 1.0)).frame(frame % 3).blend(Blend::Darker);
                     d.sprite("bush", at).frame(frame % 3).tag("bush", k);
                 }
                 3..=6 if clear(at, 7.0) => {
-                    d.sprite("tuft", at).frame(frame % 3).tag("tuft", k);
+                    // The long grass leans as each gust runs along the meadow.
+                    let gust = engine::trig::sin(world.frame as f32 / 60.0 * (1.0 + wind) - at.x * 0.03);
+                    let lean = if gust > 1.0 - 0.7 * wind { 1.0 } else { 0.0 };
+                    d.sprite("tuft", at + vec2(lean, 0.0)).frame(frame % 3).tag("tuft", k);
                 }
                 7..=12 if !drift.is_multiple_of(3) && clear(at, 7.0) => {
                     d.sprite("flowers", at).frame((drift >> 4) % 4).tag("flowers", k);
@@ -195,4 +200,5 @@ pub fn meadow(world: &World, top: f32, bottom: f32, d: &mut DrawList) {
         foot += 8.0;
         row += 1;
     }
+    life::butterflies(world, top, bottom, d);
 }

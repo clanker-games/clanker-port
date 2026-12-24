@@ -1,0 +1,652 @@
+# The people of the port, facing right, the origin between the feet.
+# Written by art/people.py: change that, not this file. It says what each frame is.
+
+sprite worker
+origin 4 11
+shade topleft
+outline ramp k
+
+part head
+..jjjj..
+.jjjjjj.
+..sssks.
+..ssss..
+
+part body
+..oooo..
+.oooooo.
+.soooos.
+..bbbb..
+
+part arms_up
+.s....s.
+.oooooo.
+.oooooo.
+..bbbb..
+
+part stand
+..b..b..
+..b..b..
+.kk..kk.
+
+part stride
+.bb..bb.
+.b....b.
+kk....kk
+
+part pass
+...bb...
+...bb...
+..kkk...
+
+part swing
+..oooo..
+soooooo.
+..oooos.
+..bbbb..
+
+part crossed
+..oooo..
+.oooooo.
+.osssso.
+..bbbb..
+
+part hips
+..oooo..
+oooooooo
+.soooos.
+..bbbb..
+
+part sip
+..oooo..
+.oooooo.
+.soooo..
+..bbbb..
+
+part mug
+w
+s
+
+part lean_head
+...jjjj.
+..jjjjjj
+...sssks
+...ssss.
+
+part lean_body
+...oooo.
+..oooooo
+..osssso
+...bbbb.
+
+part lean_legs
+...b.b..
+..b.b...
+.kk.kk..
+
+part sit
+..bbbbbb
+......bk
+
+part reach
+..oooo..
+.oooooss
+.ooooo..
+..bbbb..
+
+part heave_head
+.jjjj...
+jjjjjj..
+.sssks..
+.ssss...
+
+part heave_body
+.oooo...
+.oooosss
+..oooo..
+..bbbb..
+
+part heave_legs
+..bb.b..
+..b...b.
+.kk...kk
+
+pose stand 0 8 body 0 4 head 0 0
+pose stride 0 8 swing 0 5 head 0 1
+pose pass 0 8 body 0 4 head 0 0
+pose stand 0 8 arms_up 0 4 head 0 0
+pose stand 0 8 body 0 5 head 0 1
+pose stand 0 8 crossed 0 4 head 0 0
+pose stand 0 8 crossed 0 5 head 0 1
+pose stand 0 8 hips 0 4 head 0 0
+pose stand 0 8 sip 0 4 head 0 0 mug 6 2
+pose lean_legs 0 8 lean_body 0 4 lean_head 0 0
+pose lean_legs 0 8 lean_body 0 5 lean_head 0 1
+pose sit 0 9 body 0 6 head 0 2
+pose sit 0 9 crossed 0 6 head 0 2
+pose stride 0 8 arms_up 0 5 head 0 1
+pose pass 0 8 arms_up 0 4 head 0 0
+pose stand 0 8 reach 0 4 head 0 0
+pose stand 0 8 reach 0 5 head 0 1
+pose heave_legs 0 8 heave_body 0 4 heave_head 0 0
+pose stand 0 8 reach 0 5 head 0 1
+
+sprite hire
+origin 4 11
+shade topleft
+outline ramp k
+
+part head
+..wwww..
+.wwwwww.
+..sssks.
+..ssss..
+
+part body
+..rrrr..
+.rrrrrr.
+.srrrrs.
+..bbbb..
+
+part arms_up
+.s....s.
+.rrrrrr.
+.rrrrrr.
+..bbbb..
+
+part stand
+..b..b..
+..b..b..
+.kk..kk.
+
+part stride
+.bb..bb.
+.b....b.
+kk....kk
+
+part pass
+...bb...
+...bb...
+..kkk...
+
+part swing
+..rrrr..
+srrrrrr.
+..rrrrs.
+..bbbb..
+
+part crossed
+..rrrr..
+.rrrrrr.
+.rssssr.
+..bbbb..
+
+part hips
+..rrrr..
+rrrrrrrr
+.srrrrs.
+..bbbb..
+
+part sip
+..rrrr..
+.rrrrrr.
+.srrrr..
+..bbbb..
+
+part mug
+w
+s
+
+part lean_head
+...wwww.
+..wwwwww
+...sssks
+...ssss.
+
+part lean_body
+...rrrr.
+..rrrrrr
+..rssssr
+...bbbb.
+
+part lean_legs
+...b.b..
+..b.b...
+.kk.kk..
+
+part sit
+..bbbbbb
+......bk
+
+part reach
+..rrrr..
+.rrrrrss
+.rrrrr..
+..bbbb..
+
+part heave_head
+.wwww...
+wwwwww..
+.sssks..
+.ssss...
+
+part heave_body
+.rrrr...
+.rrrrsss
+..rrrr..
+..bbbb..
+
+part heave_legs
+..bb.b..
+..b...b.
+.kk...kk
+
+pose stand 0 8 body 0 4 head 0 0
+pose stride 0 8 swing 0 5 head 0 1
+pose pass 0 8 body 0 4 head 0 0
+pose stand 0 8 arms_up 0 4 head 0 0
+pose stand 0 8 body 0 5 head 0 1
+pose stand 0 8 crossed 0 4 head 0 0
+pose stand 0 8 crossed 0 5 head 0 1
+pose stand 0 8 hips 0 4 head 0 0
+pose stand 0 8 sip 0 4 head 0 0 mug 6 2
+pose lean_legs 0 8 lean_body 0 4 lean_head 0 0
+pose lean_legs 0 8 lean_body 0 5 lean_head 0 1
+pose sit 0 9 body 0 6 head 0 2
+pose sit 0 9 crossed 0 6 head 0 2
+pose stride 0 8 arms_up 0 5 head 0 1
+pose pass 0 8 arms_up 0 4 head 0 0
+pose stand 0 8 reach 0 4 head 0 0
+pose stand 0 8 reach 0 5 head 0 1
+pose heave_legs 0 8 heave_body 0 4 heave_head 0 0
+pose stand 0 8 reach 0 5 head 0 1
+
+sprite hire_b
+origin 4 11
+shade topleft
+outline ramp k
+
+part head
+..wwww..
+.wwwwww.
+..qqkkq.
+..qqqq..
+
+part body
+..rrrr..
+.rrrrrr.
+.qrrrrq.
+..mmmm..
+
+part arms_up
+.q....q.
+.rrrrrr.
+.rrrrrr.
+..mmmm..
+
+part stand
+..m..m..
+..m..m..
+.kk..kk.
+
+part stride
+.mm..mm.
+.m....m.
+kk....kk
+
+part pass
+...mm...
+...mm...
+..kkk...
+
+part swing
+..rrrr..
+qrrrrrr.
+..rrrrq.
+..mmmm..
+
+part crossed
+..rrrr..
+.rrrrrr.
+.rqqqqr.
+..mmmm..
+
+part hips
+..rrrr..
+rrrrrrrr
+.qrrrrq.
+..mmmm..
+
+part sip
+..rrrr..
+.rrrrrr.
+.qrrrr..
+..mmmm..
+
+part mug
+w
+q
+
+part lean_head
+...wwww.
+..wwwwww
+...qqkkq
+...qqqq.
+
+part lean_body
+...rrrr.
+..rrrrrr
+..rqqqqr
+...mmmm.
+
+part lean_legs
+...m.m..
+..m.m...
+.kk.kk..
+
+part sit
+..mmmmmm
+......mk
+
+part reach
+..rrrr..
+.rrrrrqq
+.rrrrr..
+..mmmm..
+
+part heave_head
+.wwww...
+wwwwww..
+.qqkkq..
+.qqqq...
+
+part heave_body
+.rrrr...
+.rrrrqqq
+..rrrr..
+..mmmm..
+
+part heave_legs
+..mm.m..
+..m...m.
+.kk...kk
+
+pose stand 0 8 body 0 4 head 0 0
+pose stride 0 8 swing 0 5 head 0 1
+pose pass 0 8 body 0 4 head 0 0
+pose stand 0 8 arms_up 0 4 head 0 0
+pose stand 0 8 body 0 5 head 0 1
+pose stand 0 8 crossed 0 4 head 0 0
+pose stand 0 8 crossed 0 5 head 0 1
+pose stand 0 8 hips 0 4 head 0 0
+pose stand 0 8 sip 0 4 head 0 0 mug 6 2
+pose lean_legs 0 8 lean_body 0 4 lean_head 0 0
+pose lean_legs 0 8 lean_body 0 5 lean_head 0 1
+pose sit 0 9 body 0 6 head 0 2
+pose sit 0 9 crossed 0 6 head 0 2
+pose stride 0 8 arms_up 0 5 head 0 1
+pose pass 0 8 arms_up 0 4 head 0 0
+pose stand 0 8 reach 0 4 head 0 0
+pose stand 0 8 reach 0 5 head 0 1
+pose heave_legs 0 8 heave_body 0 4 heave_head 0 0
+pose stand 0 8 reach 0 5 head 0 1
+
+sprite hire_c
+origin 4 11
+shade topleft
+outline ramp k
+
+part head
+..wwww..
+.wwwwww.
+..ppkkp.
+..pppp..
+
+part body
+..rrrr..
+.rrrrrr.
+.prrrrp.
+..bbbb..
+
+part arms_up
+.p....p.
+.rrrrrr.
+.rrrrrr.
+..bbbb..
+
+part stand
+..b..b..
+..b..b..
+.kk..kk.
+
+part stride
+.bb..bb.
+.b....b.
+kk....kk
+
+part pass
+...bb...
+...bb...
+..kkk...
+
+part swing
+..rrrr..
+prrrrrr.
+..rrrrp.
+..bbbb..
+
+part crossed
+..rrrr..
+.rrrrrr.
+.rppppr.
+..bbbb..
+
+part hips
+..rrrr..
+rrrrrrrr
+.prrrrp.
+..bbbb..
+
+part sip
+..rrrr..
+.rrrrrr.
+.prrrr..
+..bbbb..
+
+part mug
+w
+p
+
+part lean_head
+...wwww.
+..wwwwww
+...ppkkp
+...pppp.
+
+part lean_body
+...rrrr.
+..rrrrrr
+..rppppr
+...bbbb.
+
+part lean_legs
+...b.b..
+..b.b...
+.kk.kk..
+
+part sit
+..bbbbbb
+......bk
+
+part reach
+..rrrr..
+.rrrrrpp
+.rrrrr..
+..bbbb..
+
+part heave_head
+.wwww...
+wwwwww..
+.ppkkp..
+.pppp...
+
+part heave_body
+.rrrr...
+.rrrrppp
+..rrrr..
+..bbbb..
+
+part heave_legs
+..bb.b..
+..b...b.
+.kk...kk
+
+pose stand 0 8 body 0 4 head 0 0
+pose stride 0 8 swing 0 5 head 0 1
+pose pass 0 8 body 0 4 head 0 0
+pose stand 0 8 arms_up 0 4 head 0 0
+pose stand 0 8 body 0 5 head 0 1
+pose stand 0 8 crossed 0 4 head 0 0
+pose stand 0 8 crossed 0 5 head 0 1
+pose stand 0 8 hips 0 4 head 0 0
+pose stand 0 8 sip 0 4 head 0 0 mug 6 2
+pose lean_legs 0 8 lean_body 0 4 lean_head 0 0
+pose lean_legs 0 8 lean_body 0 5 lean_head 0 1
+pose sit 0 9 body 0 6 head 0 2
+pose sit 0 9 crossed 0 6 head 0 2
+pose stride 0 8 arms_up 0 5 head 0 1
+pose pass 0 8 arms_up 0 4 head 0 0
+pose stand 0 8 reach 0 4 head 0 0
+pose stand 0 8 reach 0 5 head 0 1
+pose heave_legs 0 8 heave_body 0 4 heave_head 0 0
+pose stand 0 8 reach 0 5 head 0 1
+
+sprite hire_d
+origin 4 11
+shade topleft
+outline ramp k
+
+part head
+..wwww..
+.wwwwww.
+..sspks.
+..ssss..
+
+part body
+..rrrr..
+.rrrrrr.
+.srrrrs.
+..llll..
+
+part arms_up
+.s....s.
+.rrrrrr.
+.rrrrrr.
+..llll..
+
+part stand
+..l..l..
+..l..l..
+.kk..kk.
+
+part stride
+.ll..ll.
+.l....l.
+kk....kk
+
+part pass
+...ll...
+...ll...
+..kkk...
+
+part swing
+..rrrr..
+srrrrrr.
+..rrrrs.
+..llll..
+
+part crossed
+..rrrr..
+.rrrrrr.
+.rssssr.
+..llll..
+
+part hips
+..rrrr..
+rrrrrrrr
+.srrrrs.
+..llll..
+
+part sip
+..rrrr..
+.rrrrrr.
+.srrrr..
+..llll..
+
+part mug
+w
+s
+
+part lean_head
+...wwww.
+..wwwwww
+...sspks
+...ssss.
+
+part lean_body
+...rrrr.
+..rrrrrr
+..rssssr
+...llll.
+
+part lean_legs
+...l.l..
+..l.l...
+.kk.kk..
+
+part sit
+..llllll
+......lk
+
+part reach
+..rrrr..
+.rrrrrss
+.rrrrr..
+..llll..
+
+part heave_head
+.wwww...
+wwwwww..
+.sspks..
+.ssss...
+
+part heave_body
+.rrrr...
+.rrrrsss
+..rrrr..
+..llll..
+
+part heave_legs
+..ll.l..
+..l...l.
+.kk...kk
+
+pose stand 0 8 body 0 4 head 0 0
+pose stride 0 8 swing 0 5 head 0 1
+pose pass 0 8 body 0 4 head 0 0
+pose stand 0 8 arms_up 0 4 head 0 0
+pose stand 0 8 body 0 5 head 0 1
+pose stand 0 8 crossed 0 4 head 0 0
+pose stand 0 8 crossed 0 5 head 0 1
+pose stand 0 8 hips 0 4 head 0 0
+pose stand 0 8 sip 0 4 head 0 0 mug 6 2
+pose lean_legs 0 8 lean_body 0 4 lean_head 0 0
+pose lean_legs 0 8 lean_body 0 5 lean_head 0 1
+pose sit 0 9 body 0 6 head 0 2
+pose sit 0 9 crossed 0 6 head 0 2
+pose stride 0 8 arms_up 0 5 head 0 1
+pose pass 0 8 arms_up 0 4 head 0 0
+pose stand 0 8 reach 0 4 head 0 0
+pose stand 0 8 reach 0 5 head 0 1
+pose heave_legs 0 8 heave_body 0 4 heave_head 0 0
+pose stand 0 8 reach 0 5 head 0 1
