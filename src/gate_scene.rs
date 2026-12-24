@@ -22,8 +22,10 @@ pub fn land(world: &World, d: &mut DrawList) {
     let top = QUAY_BOTTOM + 16.0 * ((crate::layout::LAND_H - QUAY_BOTTOM) / 16.0).ceil();
     scene::paving_to(x0, w, top, LAND_BOTTOM, d);
     let road = Rect::new(x0, ROAD_Y - 9.0, w - x0, 18.0);
-    d.noise(road, &[pal::IRON_DARK, pal::YARD_DARK], 3, 41).tag("road", 0);
-    d.line(vec2(x0, road.y), vec2(w, road.y), pal::YARD_LIT).tag("road", 0);
+    scene::road(road, "road", d);
+    // A kerb along its far side.
+    d.line(vec2(x0, road.y - 1.0), vec2(w, road.y - 1.0), pal::HULL_DARK).tag("road", 0);
+    d.line(vec2(x0, road.y), vec2(w, road.y), pal::INK).tag("road", 0);
     d.line(vec2(x0, road.bottom()), vec2(w, road.bottom()), pal::INK).tag("road", 0);
     let mut x = x0 + 4.0;
     while x < w {
@@ -74,14 +76,31 @@ fn train(train: &Train, track: usize, frame: u64, d: &mut DrawList) {
 /// The gate house and barrier, and the berth's bays marked under its yard.
 pub fn bays(world: &World, d: &mut DrawList) {
     let t = &world.terminal;
-    let up = t.trucks.iter().any(|truck| truck.phase != Phase::Parked && (truck.pos.x - GATE_X).abs() < 24.0);
+    // The arm swings up as a truck comes to it with leave to go through, and
+    // down behind it.
+    let held = crate::checks::held(t);
+    let share = t
+        .trucks
+        .iter()
+        .enumerate()
+        .filter(|(k, truck)| truck.phase != Phase::Parked && Some(*k) != held && (truck.pos.y - ROAD_Y).abs() < 14.0)
+        .map(|(_, truck)| ((44.0 - (truck.pos.x - GATE_X).abs()) / 16.0).clamp(0.0, 1.0))
+        .fold(0.0, f32::max);
+    d.rect(Rect::new(GATE_X - 24.0, ROAD_Y - 11.0, 22.0, 3.0), pal::INK).blend(Blend::Darker);
     d.sprite("gate_booth", vec2(GATE_X - 12.0, ROAD_Y - 10.0)).tag("gate", 0);
-    let arm = if up {
-        (vec2(GATE_X, ROAD_Y + 8.0), vec2(GATE_X + 4.0, ROAD_Y - 10.0))
-    } else {
-        (vec2(GATE_X, ROAD_Y + 8.0), vec2(GATE_X, ROAD_Y - 9.0))
-    };
-    d.line(arm.0, arm.1, pal::RED).tag("barrier", u32::from(up));
+    // Its post on the kerb by the booth, and the arm across the road from it,
+    // banded red and white.
+    let pivot = vec2(GATE_X, ROAD_Y - 11.0);
+    d.rect(Rect::new(pivot.x - 2.0, pivot.y - 3.0, 4.0, 6.0), pal::YELLOW).tag("barrier_post", 0);
+    d.rect(Rect::new(pivot.x - 2.0, pivot.y + 1.0, 4.0, 2.0), pal::INK).tag("barrier_post", 0);
+    let (sin, cos) = engine::trig::sin_cos(std::f32::consts::FRAC_PI_2 * (1.0 - 0.94 * share));
+    let up = u32::from(share > 0.5);
+    for k in 0..19 {
+        let p = pivot + vec2(cos, sin) * (k as f32 + 1.0);
+        // Raised, it stands up out of the ground, so it rises up the view.
+        let p = vec2(p.x.round(), (p.y - share * k as f32 * 0.8).round());
+        d.rect(Rect::new(p.x, p.y, 2.0, 1.0), if k / 3 % 2 == 0 { pal::RED } else { pal::HULL_LIT }).tag("barrier", up);
+    }
     for (k, x) in BAYS.iter().enumerate() {
         let r = Rect::centered(vec2(*x, BAY_Y - 1.0), 48.0, 18.0);
         d.rect_outline(r, pal::HULL_LIT).tag("bay", k as u32);

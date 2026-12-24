@@ -136,6 +136,23 @@ pub fn draw(world: &World, d: &mut DrawList) {
         let head = crate::quay_scene::HARBOUR_LIGHT - vec2(0.0, 12.0);
         lamp(d, head, t.ship_radius, crate::scene::pal::GREEN_LIT, "harbour_glow", 0);
     }
+    // The lighthouse's beam, going round over the channel.
+    if let Some(lens) = crate::deep_scene::lighthouse(world) {
+        let turn = (world.frame % crate::deep_scene::LENS) as f32 / crate::deep_scene::LENS as f32;
+        let way = std::f32::consts::TAU * turn + std::f32::consts::FRAC_PI_2;
+        for back in [0.0, std::f32::consts::PI] {
+            d.light(lens, 170.0 * grow, t.lamp_color).bands(4).dither().cone(way + back, 0.16).tag("lighthouse_beam", 0);
+        }
+    }
+    // A fire lights the yard round it, and flickers.
+    for (term, dx) in [(&world.terminal, 0.0), (&world.east, layout::east::DX)] {
+        if term.fire.is_some()
+            && let Some(at) = crate::fire::burning_at(term)
+        {
+            let flick = 1.0 + 0.08 * trig::sin(world.frame as f32 * 0.31) + 0.05 * trig::sin(world.frame as f32 * 0.77);
+            lamp(d, at + vec2(dx, -6.0), 46.0 * flick, pal::VEST, "fire_glow", 0);
+        }
+    }
     lamp(d, world.focus(), t.lantern_radius, t.lamp_color, "lantern", 0);
     // Each running vehicle's headlights ahead of it, and the yard machines'
     // beacons as they flash.
@@ -170,6 +187,11 @@ pub fn draw(world: &World, d: &mut DrawList) {
     // The lamps themselves, drawn after the layer so they burn at full
     // brightness once the light has gone far enough to show them.
     if dark > 0.25 {
+        // Lit windows, a warm pane each with its brighter middle.
+        for (i, w) in crate::life::windows(world).into_iter().enumerate() {
+            d.rect(w, pal::VEST).tag("window", i as u32);
+            d.rect(Rect::new(w.x + 1.0, w.y + 1.0, w.w - 1.0, w.h - 1.0), pal::YELLOW).tag("window", i as u32);
+        }
         for (i, at) in ships.into_iter().enumerate() {
             d.rect(Rect::new(at.x.round() - 1.0, at.y.round() - 1.0, 2.0, 2.0), t.ship_color).tag("ship_lamp", i as u32);
         }

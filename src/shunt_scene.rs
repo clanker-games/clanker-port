@@ -158,7 +158,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     let cab = e + vec2(-9.0, -6.0);
     for (k, hire) in world.hires.iter().enumerate() {
         if hire.worker.hands == Hands::Shunter {
-            d.sprite("hire", cab).frame(0).flip_x(left).tag("hire", k as u32);
+            d.sprite(crate::scene::hire_sprite(&hire.hand), cab).frame(0).flip_x(left).tag("hire", k as u32);
         }
     }
     if world.worker.hands == Hands::Shunter {
@@ -227,24 +227,22 @@ fn smoke(world: &World, manned: bool, d: &mut DrawList) {
 fn coal_stage(world: &World, d: &mut DrawList) {
     let y = EAST_Y;
     let coaling = world.yard.filling == Some(Supply::Coal);
-    for x in [1.0, 7.0] {
-        d.rect(Rect::new(x, y - 24.0, 2.0, 31.0), pal::PLANK_DARK).tag("coal_stage", 0);
-    }
-    d.line(vec2(2.0, y + 4.0), vec2(8.0, y - 20.0), pal::PLANK_DARK).tag("coal_stage", 0);
-    d.rect(Rect::new(0.0, y - 27.0, 12.0, 3.0), pal::PLANK).tag("coal_stage", 0);
-    d.rect(Rect::new(0.0, y - 27.0, 12.0, 1.0), pal::PLANK_LIT).tag("coal_stage", 0);
-    // The heap on the deck.
-    d.rect(Rect::new(1.0, y - 30.0, 9.0, 3.0), pal::INK).tag("coal", 0);
-    d.rect(Rect::new(3.0, y - 32.0, 5.0, 2.0), pal::INK).tag("coal", 0);
-    d.rect(Rect::new(4.0, y - 32.0, 1.0, 1.0), pal::IRON).tag("coal", 0);
+    d.sprite("coal_stage", vec2(0.0, y + 7.0)).tag("coal_stage", 0);
     // The chute: up, or down over the cab with coal running from it.
-    let end = if coaling { vec2(COAL_X - 9.0, y - 21.0) } else { vec2(15.0, y - 31.0) };
-    d.line(vec2(11.0, y - 26.0), end, pal::IRON_LIT).tag("coal_chute", 0);
-    d.line(vec2(11.0, y - 25.0), end + vec2(0.0, 1.0), pal::IRON_DARK).tag("coal_chute", 0);
+    let end = if coaling { vec2(COAL_X - 7.0, y - 21.0) } else { vec2(20.0, y - 32.0) };
+    d.line(vec2(15.0, y - 25.0), end, pal::HULL_DARK).tag("coal_chute", 0);
+    d.line(vec2(15.0, y - 24.0), end + vec2(0.0, 1.0), pal::IRON).tag("coal_chute", 0);
+    d.line(vec2(15.0, y - 23.0), end + vec2(0.0, 2.0), pal::INK).tag("coal_chute", 0);
     if coaling {
-        for k in 0..3 {
-            let fall = ((world.frame / 3 + k * 2) % 5) as f32;
-            d.rect(Rect::new(end.x + (k as f32 - 1.0), end.y + 1.0 + fall, 1.0, 1.0), pal::INK).tag("coal", 1);
+        for k in 0..6u64 {
+            let fall = ((world.frame / 2 + k * 3) % 8) as f32;
+            let lump = Rect::new(end.x - 1.0 + (k % 3) as f32, end.y + 2.0 + fall, 1.0 + (k % 2) as f32, 1.0);
+            d.rect(lump, if k % 3 == 0 { pal::IRON } else { pal::INK }).tag("coal", 1);
+        }
+        // The dust it raises.
+        for k in 0..3u64 {
+            let t = ((world.frame + k * 11) % 33) as f32 / 33.0;
+            d.circle(end + vec2(k as f32 * 3.0 - 3.0 + t * 4.0, 8.0 - t * 9.0), 1.0 + t * 1.5, pal::IRON_DARK).tag("coal_dust", 1);
         }
     }
 }
@@ -256,24 +254,16 @@ fn water_crane(world: &World, d: &mut DrawList) {
     let y = EAST_Y;
     let post = WATER_X + 17.0;
     let watering = world.yard.filling == Some(Supply::Water);
-    d.rect(Rect::new(post - 2.0, y + 4.0, 5.0, 3.0), pal::IRON_DARK).tag("water_crane", 0);
-    d.rect(Rect::new(post - 1.0, y - 25.0, 3.0, 30.0), pal::IRON).tag("water_crane", 0);
-    d.rect(Rect::new(post - 1.0, y - 25.0, 1.0, 30.0), pal::IRON_LIT).tag("water_crane", 0);
-    d.rect(Rect::new(post - 2.0, y - 27.0, 5.0, 2.0), pal::IRON_DARK).tag("water_crane", 0);
-    let top = vec2(post, y - 26.0);
+    d.sprite("water_crane", vec2(post, y + 7.0)).frame(u32::from(watering)).tag("water_crane", 0);
     if watering {
-        // Swung over the tank's filler, the bag hanging into it.
-        let over = vec2(WATER_X + 2.0, y - 24.0);
-        d.line(top - vec2(0.0, 1.0), over - vec2(0.0, 1.0), pal::IRON_LIT).tag("water_arm", 0);
-        d.line(top, over, pal::INK).tag("water_arm", 0);
-        d.line(over, over + vec2(0.0, 9.0), pal::PLANK_DARK).tag("water_bag", 0);
-        d.line(over + vec2(1.0, 1.0), over + vec2(1.0, 9.0), pal::PLANK).tag("water_bag", 0);
+        // Water running from the bag into the tank, and spilling over.
+        let over = vec2(post - 15.0, y - 14.0);
         let k = (world.frame / 4 % 3) as f32;
-        d.rect(Rect::new(over.x - 1.0 + k, over.y + 10.0, 1.0, 1.0), pal::FOAM).tag("water_splash", 0);
-    } else {
-        // Swung back along the track, its bag tied up.
-        d.line(top - vec2(0.0, 1.0), top + vec2(9.0, -3.0), pal::IRON_LIT).tag("water_arm", 0);
-        d.line(top, top + vec2(9.0, -2.0), pal::INK).tag("water_arm", 0);
-        d.line(top + vec2(9.0, -2.0), top + vec2(9.0, 3.0), pal::PLANK_DARK).tag("water_bag", 0);
+        d.rect(Rect::new(over.x, over.y, 2.0, 5.0), pal::FOAM).tag("water_run", 0);
+        d.rect(Rect::new(over.x, over.y + k, 1.0, 2.0), pal::HULL_LIT).tag("water_run", 0);
+        d.sprite("splash", over + vec2(1.0, 5.0)).frame(world.frame as u32 / 6 % 2).tag("water_splash", 0);
+    } else if world.frame % 150 < 20 {
+        // A drip off the tied bag.
+        d.rect(Rect::new(post + 9.0, y - 18.0 + (world.frame % 150) as f32, 1.0, 1.0), pal::FOAM).tag("water_drip", 0);
     }
 }

@@ -9,7 +9,7 @@ use crate::layout::{BINS, BOLLARDS, at, FUEL_POINT, FUEL_SPOT, HANDOFF, PUMP, QU
 use crate::stores::Item;
 use crate::weather::Weather;
 use crate::worker::{Hands, Worker};
-use crate::{World, deep_scene, gate_scene, quay_scene, seconds, terminal_scene};
+use crate::{World, deep_scene, gate_scene, life, quay_scene, seconds, terminal_scene};
 
 /// The palette's colors that code draws with, by their keys in palette.txt.
 pub mod pal {
@@ -108,11 +108,13 @@ pub fn draw(world: &World, d: &mut DrawList) {
             crate::shunt_scene::draw(world, d);
         }
     }
+    life::fish(world, d);
     let ferries = world.port.ferries() || !world.ferries.idle();
     if ferries {
         crate::ferry_scene::ground(world, d);
         crate::ferry_scene::ferry(world, d);
     }
+    puddles(world, d);
     crate::dusk::draw_masts(world, d);
     if world.port.moorings() || !world.moorings.idle() {
         moorings(world, d);
@@ -176,6 +178,7 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if world.port.bunkers() {
         barge(world, d);
     }
+    life::gulls(world, d);
     worker(world, d);
     if world.port.moorings() {
         launch_rider(world, d);
@@ -191,6 +194,9 @@ pub fn draw(world: &World, d: &mut DrawList) {
     if quay {
         quay_scene::load_on_forks(world, d);
     }
+    life::litter(world, d);
+    life::wheeling(world, d);
+    life::clouds(world, d);
     weather(world, d);
     crate::dusk::draw(world, d);
 }
@@ -223,14 +229,27 @@ fn storm(world: &World, view: Rect, d: &mut DrawList) {
     if gale != Gale::Blowing {
         return;
     }
+    life::rain_splashes(world, d);
+    let flash = life::lightning(world);
+    if flash > 0.0 {
+        d.rect(view, pal::HULL_LIT.with_alpha((70.0 * flash) as u8)).blend(Blend::Add).tag("lightning", 0);
+    }
     let t = world.frame as f32;
+    // The far rain first, thin and slow, then the near.
+    for k in 0..60u32 {
+        let (x0, y0) = ((k * 71 % 337) as f32, (k * 43 % 187) as f32);
+        let speed = 2.2 + (k % 3) as f32 * 0.4;
+        let x = view.x + (x0 + t * speed * 0.5).rem_euclid(view.w + 20.0) - 10.0;
+        let y = view.y + (y0 + t * speed).rem_euclid(view.h + 10.0) - 5.0;
+        d.line(vec2(x, y), vec2(x + 1.0, y + 2.0), pal::SHALLOW).tag("rain", 100 + k);
+    }
     for k in 0..70u32 {
         let x0 = (k * 97 % 331) as f32;
         let y0 = (k * 59 % 181) as f32;
         let speed = 3.0 + (k % 4) as f32;
         let x = view.x + (x0 + t * speed * 0.5).rem_euclid(view.w + 20.0) - 10.0;
         let y = view.y + (y0 + t * speed).rem_euclid(view.h + 10.0) - 5.0;
-        d.line(vec2(x, y), vec2(x + 2.0, y + 5.0), pal::FOAM.with_alpha(140)).tag("rain", k);
+        d.line(vec2(x, y), vec2(x + 3.0, y + 7.0), pal::FOAM.with_alpha(150)).tag("rain", k);
     }
 }
 
@@ -336,28 +355,22 @@ fn market_stall(world: &World, d: &mut DrawList) {
     use crate::layout::market::{COUNTER, STALL};
     let s = STALL;
     d.rect(Rect::new(s.x + 3.0, s.y + 3.0, s.w, s.h), pal::INK).blend(Blend::Darker);
-    // Back wall and posts.
-    d.rect(Rect::new(s.x, s.y + 6.0, s.w, s.h - 6.0), pal::PLANK_DARK).tag("market", 0);
-    d.rect(Rect::new(s.x + 1.0, s.y + 6.0, 2.0, s.h - 6.0), pal::IRON).tag("market", 0);
-    d.rect(Rect::new(s.x + s.w - 3.0, s.y + 6.0, 2.0, s.h - 6.0), pal::IRON).tag("market", 0);
-    // The striped awning.
-    for k in 0..7 {
-        let colour = if k % 2 == 0 { pal::RED } else { pal::HULL_LIT };
-        d.rect(Rect::new(s.x + k as f32 * 6.0, s.y, 6.0, 7.0), colour).tag("market", 0);
-        d.rect(Rect::new(s.x + k as f32 * 6.0 + 1.0, s.y + 7.0, 4.0, 1.0), colour).tag("market", 0);
-    }
-    d.line(vec2(s.x, s.y + 7.0), vec2(s.x + s.w - 1.0, s.y + 7.0), pal::RED_DARK).tag("market", 0);
+    // The stall, its awning stirring in the wind.
+    let slow = (26.0 / life::wind(world).max(0.3)) as u64;
+    d.sprite("market", vec2(s.x, s.y)).frame([0, 1, 2, 1][(world.frame / slow.max(8) % 4) as usize]).tag("market", 0);
     // The counter: ice with fish on it, the more sold the fewer left.
-    let top = s.y + s.h - 8.0;
-    d.rect(Rect::new(s.x + 4.0, top, s.w - 8.0, 6.0), pal::FOAM).tag("market_counter", 0);
-    d.rect(Rect::new(s.x + 4.0, top + 6.0, s.w - 8.0, 2.0), pal::IRON_DARK).tag("market_counter", 0);
+    let top = s.y + 15.5;
     let shown = 2 + (world.day.stats.crates.min(4) as usize) * 2;
     for k in 0..shown.min(10) {
-        let x = s.x + 6.0 + k as f32 * 3.0;
-        let y = top + 1.0 + (k % 2) as f32 * 2.0;
-        let colour = if k % 3 == 1 { pal::RED_LIT } else { pal::IRON };
-        d.rect(Rect::new(x, y, 3.0, 1.0), colour).tag("market_fish", k as u32);
-        d.rect(Rect::new(x + 2.0, y - 1.0, 1.0, 3.0), colour).tag("market_fish", k as u32);
+        // A fish on the ice: its body, its lit back, its tail and its eye.
+        let x = s.x + 3.0 + k as f32 * 3.7;
+        let y = (top + 1.0 + (k % 2) as f32 * 2.0).round();
+        let (colour, lit) = if k % 3 == 1 { (pal::RED, pal::RED_LIT) } else { (pal::IRON, pal::IRON_LIT) };
+        d.rect(Rect::new(x, y, 4.0, 1.0), lit).tag("market_fish", k as u32);
+        d.rect(Rect::new(x, y + 1.0, 3.0, 1.0), colour).tag("market_fish", k as u32);
+        d.rect(Rect::new(x + 4.0, y - 1.0, 1.0, 1.0), colour).tag("market_fish", k as u32);
+        d.rect(Rect::new(x + 4.0, y + 1.0, 1.0, 1.0), colour).tag("market_fish", k as u32);
+        d.rect(Rect::new(x, y, 1.0, 1.0), pal::INK).tag("market_fish", k as u32);
     }
     // Where the porter stands to sell: a yellow mark when they carry fish.
     let carrying = world.workers().iter().any(|w| matches!(w.hands, Hands::Crate { .. }));
@@ -489,27 +502,151 @@ pub fn paving(x0: f32, x1: f32, top: f32, d: &mut DrawList) {
     paving_to(x0, x1, top, crate::layout::LAND_H, d);
 }
 
-/// Paving from `top` down to `bottom`.
+/// Where the concrete's joints run: every this many pixels across, and down
+/// from the quay's yard edge.
+const BAY: Vec2 = vec2(64.0, 32.0);
+
+/// Paving from `top` down to `bottom`: concrete cast in broad bays, its
+/// surface in seamless tiles, the joints between the bays ruled over them.
 pub fn paving_to(x0: f32, x1: f32, top: f32, bottom: f32, d: &mut DrawList) {
-    let mut row = 0u32;
     let mut y = top;
     while y < bottom {
-        // Every other row sits half a slab along, as laid.
-        let mut x = x0 - if row % 2 == 1 { 16.0 } else { 0.0 };
+        let mut x = x0;
         while x < x1 {
-            let k = hash(x as u32 / 16, y as u32) % 20;
+            let k = hash((x + 1024.0) as u32 / 16, y as u32) % 32;
             let frame = match k {
-                0..=10 => k % 2,
-                11..=13 => 2,
-                14..=16 => 3,
-                17 => 4,
-                _ => 5,
+                0..=20 => k % 3,
+                21..=23 => 3,
+                24..=26 => 4,
+                27 => 5,
+                28 | 29 => 6,
+                _ => 7,
             };
             d.sprite("slab", vec2(x, y)).frame(frame);
             x += 32.0;
         }
         y += 16.0;
-        row += 1;
+    }
+    let mut y = QUAY_BOTTOM + BAY.y * ((top - QUAY_BOTTOM) / BAY.y).ceil();
+    while y < bottom {
+        if y > QUAY_BOTTOM {
+            d.line(vec2(x0, y), vec2(x1 - 1.0, y), pal::IRON).tag("joint", 0);
+        }
+        y += BAY.y;
+    }
+    let mut x = BAY.x * (x0 / BAY.x).ceil();
+    while x < x1 {
+        d.line(vec2(x, top), vec2(x, bottom - 1.0), pal::IRON).tag("joint", 1);
+        x += BAY.x;
+    }
+}
+
+/// Asphalt over `r`, laid in tiles, its edge cut straight with a line of
+/// light concrete round it.
+pub fn asphalt(r: Rect, d: &mut DrawList) {
+    let mut y = r.y;
+    while y < r.bottom() {
+        let mut x = r.x;
+        while x < r.right() {
+            let k = hash((x + 1024.0) as u32 / 8, y as u32 ^ 0x31) % 16;
+            let frame = match k {
+                0..=8 => k % 2,
+                9..=11 => 2,
+                12..=14 => 3,
+                _ => 4,
+            };
+            d.sprite("asphalt", vec2(x, y)).frame(frame);
+            x += 32.0;
+        }
+        y += 16.0;
+    }
+}
+
+/// The concrete round the asphalt `r`, between `x0` and `x1`: a pale line
+/// along its sides, and at its foot too unless it runs on to the `road`.
+pub fn paving_edge(r: Rect, x0: f32, x1: f32, road: bool, d: &mut DrawList) {
+    let side = Rect::new(r.right(), r.y, x1 - r.right(), r.h);
+    d.rect(side, pal::YARD).tag("yard_edge", 0);
+    if !road {
+        let below = Rect::new(r.x, r.bottom(), r.w, 16.0);
+        paving_to(x0, x1, below.y, crate::layout::LAND_H.max(below.bottom()), d);
+        d.line(vec2(r.x, r.bottom() - 1.0), vec2(r.right() - 1.0, r.bottom() - 1.0), pal::HULL_DARK).tag("yard_edge", 0);
+    }
+    for x in [r.x, r.right() - 1.0] {
+        d.line(vec2(x, r.y), vec2(x, r.bottom() - 1.0), pal::HULL_DARK).tag("yard_edge", 0);
+    }
+}
+
+/// Two worn wheel tracks from `a` to `b`, broken where the rubber wore thin.
+pub fn tyre_marks(a: Vec2, b: Vec2, color: Color, d: &mut DrawList) {
+    let along = b - a;
+    let long = along.length().max(1.0);
+    let dir = along * (1.0 / long);
+    let side = vec2(-dir.y, dir.x);
+    let mut out = 0.0;
+    let mut k = 0u32;
+    while out < long {
+        let h = hash(k, (a.x + a.y * 7.0) as u32);
+        let len = 5.0 + (h % 9) as f32;
+        for s in [-3.0f32, 3.0] {
+            if (h >> (s + 6.0) as u32).is_multiple_of(4) {
+                continue;
+            }
+            let from = a + dir * out + side * s;
+            d.line(from, from + dir * len.min(long - out), color).tag("tyre_marks", k);
+        }
+        out += len + 1.0 + ((h >> 12) % 4) as f32;
+        k += 1;
+    }
+}
+
+/// A road's surface over `r`: dark, with specks of worn stone.
+pub fn road(r: Rect, tag: &'static str, d: &mut DrawList) {
+    d.rect(r, pal::IRON_DARK).tag(tag, 0);
+    let mut x = r.x;
+    while x < r.right() {
+        let k = hash((x + 1024.0) as u32 / 32, r.y as u32);
+        d.sprite("grit", vec2(x, r.y + 1.0)).frame(k % 3);
+        x += 32.0;
+    }
+}
+
+/// Where water stands on the concrete: hollows clear of the buildings and
+/// the marks, each at its place in the port. More of them fill in a storm.
+const PUDDLES: [Vec2; 9] = [
+    vec2(96.0, 176.0),
+    vec2(204.0, 184.0),
+    vec2(8.0, 192.0),
+    vec2(372.0, 176.0),
+    vec2(560.0, 150.0),
+    vec2(520.0, 194.0),
+    vec2(330.0, 206.0),
+    vec2(588.0, 214.0),
+    vec2(150.0, 158.0),
+];
+
+/// The puddles standing about, the sky moving in them, and in the rain rings
+/// opening on them.
+pub fn puddles(world: &World, d: &mut DrawList) {
+    let storm = world.terminal.weather == Weather::Storm;
+    let rain = world.gale() == crate::storm::Gale::Blowing;
+    let end = if world.port.quay_open() { crate::layout::PORT_W } else { W };
+    for (k, at) in PUDDLES.iter().enumerate() {
+        let k = k as u32;
+        if at.x > end || !storm && !k.is_multiple_of(3) {
+            continue;
+        }
+        d.sprite("puddle", *at).frame(k % 2).tag("puddle", k);
+        let t = (world.frame / 24 + u64::from(k) * 5) % 9;
+        if t < 5 {
+            let x = at.x - 5.0 + t as f32 * 2.0;
+            d.line(vec2(x, at.y - 1.0), vec2(x + 2.0, at.y - 1.0), pal::SHALLOW).tag("puddle", k);
+        }
+        if rain {
+            let beat = (world.frame / 5 + u64::from(k) * 3) % 4;
+            let off = vec2((hash(k, (world.frame / 20) as u32) % 9) as f32 - 4.0, 0.0);
+            d.sprite("splash", *at + off).frame(beat as u32 % 2).tag("ring", k);
+        }
     }
 }
 
@@ -586,18 +723,23 @@ fn ground(frame: u64, tide: f32, d: &mut DrawList) {
     // The yard, paved, and a yellow safety line along the quay.
     paving(x0, W, QUAY_BOTTOM, d);
     d.rect(Rect::new(x0, QUAY_BOTTOM, W - x0, 1.0), pal::NIGHT);
+    d.rect(Rect::new(x0, QUAY_BOTTOM + 1.0, W - x0, 1.0), pal::YARD_LIT);
     let mut x = x0;
     while x < W {
         d.rect(Rect::new(x, QUAY_BOTTOM + 4.0, 6.0, 1.0), pal::YELLOW);
         x += 10.0;
     }
-    // Things about the yard: nets drying, drums, a crate, a lifebuoy and lamps.
+    // Things about the yard: nets drying, drums, a crate, a lifebuoy, lamps, a
+    // bench for the view, a reel of cable and stacked lobster pots.
     for (sprite, frame, at) in [
         ("nets", 0, at(20.0, 168.0)),
         ("drum", 0, at(10.0, 152.0)),
         ("drum", 1, at(18.0, 154.0)),
         ("crate", 0, at(306.0, 166.0)),
         ("lifebuoy", 0, at(309.0, 141.0)),
+        ("pots", 0, at(-4.0, 131.0)),
+        ("pots", 1, at(208.0, 171.0)),
+        ("bench", 0, at(84.0, 128.0)),
         ("lamp", 0, at(102.0, 127.0)),
         ("lamp", 0, at(218.0, 127.0)),
     ] {
@@ -635,13 +777,15 @@ fn boat_and_crew(world: &World, boat: &Boat, lift: f32, d: &mut DrawList) {
     }
     let boat_pos = pos;
     if boat.phase != Phase::AtBerth {
-        // A wake fanning out behind the stern.
-        let stern = boat_pos - ahead * 29.0;
-        let wiggle = (frame / 6 % 2) as f32;
-        for side in [-1.0, 1.0] {
-            let from = stern + across * (side * (4.0 + wiggle));
-            d.line(from - ahead * 2.0, from - ahead * 10.0 + across * (side * 2.0), pal::FOAM);
-        }
+        // Its wake, and the water curling off its bow.
+        let speed = 26.0;
+        life::wake(d, boat_pos - ahead * 28.0, ahead * -1.0, 8.0, speed, frame, boat.id);
+        life::bow_wave(d, boat_pos + ahead * 28.0, ahead, 8.0, speed, frame, boat.id);
+    }
+    if !boat.moored() {
+        // Its exhaust, from the pipe abaft the wheelhouse.
+        let under = boat.phase != Phase::AtBerth;
+        life::funnel(d, boat_pos - ahead * 10.0 + across * 4.0, if under { ahead * 22.0 } else { Vec2::ZERO }, under, world, boat.id);
     }
     if boat.phase == Phase::AtBerth && boat.moored() && !boat.stores_left().is_empty() {
         // A deckhand at the rail, waiting for the stores.
@@ -726,9 +870,50 @@ fn hose(world: &World, d: &mut DrawList) {
 fn worker(world: &World, d: &mut DrawList) {
     for (k, hire) in world.hires.iter().enumerate() {
         let (_, spot) = crate::idle::wait_at(&hire.hand, k, world.frame, world.walk());
-        figure(&hire.worker, "hire", "hire", k as u32, spot, d);
+        figure(world, &hire.worker, hire_sprite(&hire.hand), "hire", k as u32, spot, d);
     }
-    figure(&world.worker, "worker", "worker", 0, None, d);
+    figure(world, &world.worker, "worker", "worker", 0, None, d);
+}
+
+/// Which of the hires' four looks a hand has: their own, by their name.
+pub fn hire_sprite(hand: &crate::crew::Hand) -> &'static str {
+    let h = hand.name.bytes().fold(7u32, |h, b| h.wrapping_mul(31).wrapping_add(u32::from(b)));
+    ["hire", "hire_b", "hire_c", "hire_d"][(hash(h, 5) % 4) as usize]
+}
+
+/// What a worker standing still is busy at, as the frame to draw them in:
+/// heaving a line round its bollard, or an arm out to a tank, a fire, a box
+/// under inspection or a crane being mended.
+fn at_work(world: &World, w: &Worker) -> Option<u32> {
+    let beat = |steps: u64| ((world.frame / steps) % 2) as usize;
+    if w.walked > 0 {
+        return None;
+    }
+    if let Some(boat) = world.boat()
+        && w.hands == Hands::Empty
+    {
+        for (i, line) in boat.lines.iter().enumerate() {
+            if matches!(line.state, LineState::Wrapping { .. }) && w.pos.distance(BOLLARDS[i]) < 14.0 {
+                return Some(crate::idle::HEAVE[beat(22)]);
+            }
+        }
+    }
+    if w.hands == Hands::Nozzle && world.boat().is_some_and(|b| b.filling) {
+        return Some(crate::idle::REACH[beat(30)]);
+    }
+    let (t, dx) = world.berth_of(w);
+    if w.hands == Hands::Extinguisher && t.fire.is_some_and(|f| f.doused > 0) {
+        return Some(crate::idle::REACH[beat(6)]);
+    }
+    let here = w.pos - vec2(dx, 0.0);
+    if w.hands == Hands::Empty {
+        let looking = t.boxes.iter().any(|b| b.held() && b.looked > 0 && crate::terminal::box_at(t, b).distance(here) < 14.0);
+        let mending = t.crane.fault.is_some() && t.crane.ladder().distance(here) < 10.0;
+        if looking || mending {
+            return Some(crate::idle::REACH[beat(14)]);
+        }
+    }
+    None
 }
 
 /// Whoever drives the crane, in its cab, drawn over the crane.
@@ -736,7 +921,7 @@ fn crane_driver(world: &World, d: &mut DrawList) {
     let at = terminal_scene::cab(world);
     for (k, hire) in world.hires.iter().enumerate() {
         if hire.worker.hands == Hands::Crane && !hire.worker.east {
-            d.sprite("hire", at).frame(0).tag("hire", k as u32);
+            d.sprite(hire_sprite(&hire.hand), at).frame(0).tag("hire", k as u32);
         }
     }
     if world.worker.hands == Hands::Crane && !world.worker.east {
@@ -747,7 +932,8 @@ fn crane_driver(world: &World, d: &mut DrawList) {
 /// A worker on the pier: you in a yellow hard hat, a hire in white and red.
 /// On the forklift they sit in its cab. Idle, they lean or sit at `spot` if
 /// they are on it, and otherwise pass the time where they stand.
-fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, spot: Option<crate::idle::Spot>, d: &mut DrawList) {
+#[allow(clippy::too_many_arguments)]
+fn figure(world: &World, w: &Worker, sprite: &'static str, tag: &'static str, id: u32, spot: Option<crate::idle::Spot>, d: &mut DrawList) {
     if matches!(w.hands, Hands::Crane | Hands::Car { .. } | Hands::Shunter) {
         return;
     }
@@ -760,13 +946,24 @@ fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, spot: Op
         d.sprite(sprite, w.pos + vec2(2.0, 1.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
         return;
     }
-    if matches!(w.hands, Hands::Forklift | Hands::Tractor | Hands::Tug | Hands::Barge) {
+    if matches!(w.hands, Hands::Tug | Hands::Barge) {
+        // At the wheel, in the lee of the wheelhouse.
+        d.sprite(sprite, w.pos + vec2(if w.facing_left { 2.0 } else { -2.0 }, 1.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
+        return;
+    }
+    if matches!(w.hands, Hands::Forklift | Hands::Tractor) {
         d.sprite(sprite, w.pos - vec2(0.0, 6.0)).frame(0).flip_x(w.facing_left).tag(tag, id);
         return;
     }
     let busy = matches!(w.hands, Hands::Line { .. } | Hands::Item { .. } | Hands::Crate { .. });
-    let frame = if w.walked > 0 {
-        [1, 2, 1, 0][(w.walked / 8 % 4) as usize]
+    let step = (w.walked / 8 % 4) as usize;
+    let frame = if let Some(frame) = at_work(world, w) {
+        frame
+    } else if w.walked > 0 && busy {
+        // The arms stay up under a load.
+        [crate::idle::CARRY[0], crate::idle::CARRY[1], crate::idle::CARRY[0], 3][step]
+    } else if w.walked > 0 {
+        [1, 2, 1, 0][step]
     } else if busy {
         3
     } else {
@@ -774,15 +971,18 @@ fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, spot: Op
     };
     // Idle: the routine's frame, facing and place.
     let seed = if tag == "hire" { id + 1 } else { 0 };
-    let look = crate::idle::look(w, seed, spot).unwrap_or(crate::idle::Look { frame, left: w.facing_left, at: w.pos });
+    let look = if at_work(world, w).is_some() { None } else { crate::idle::look(w, seed, spot) };
+    let look = look.unwrap_or(crate::idle::Look { frame, left: w.facing_left, at: w.pos });
     // A shadow under the feet, then the figure.
     d.rect(Rect::new(look.at.x - 3.0, look.at.y - 1.0, 7.0, 2.0), pal::INK).blend(Blend::Darker);
     d.sprite(sprite, look.at).frame(look.frame).flip_x(look.left).tag(tag, id);
     if let Hands::Item { item } = w.hands {
-        draw_item(item, w.pos - vec2(0.0, 14.0), d);
+        let bob = if w.walked > 0 && step.is_multiple_of(2) { 1.0 } else { 0.0 };
+        draw_item(item, w.pos - vec2(0.0, 14.0 - bob), d);
     }
     if let Hands::Crate { .. } = w.hands {
-        fish_crate(w.pos - vec2(0.0, 15.0), d);
+        let bob = if w.walked > 0 && step.is_multiple_of(2) { 1.0 } else { 0.0 };
+        fish_crate(w.pos - vec2(0.0, 15.0 - bob), d);
     }
     if w.hands == Hands::Extinguisher {
         let side = if w.facing_left { -6.0 } else { 3.0 };
@@ -798,10 +998,7 @@ fn figure(w: &Worker, sprite: &'static str, tag: &'static str, id: u32, spot: Op
 pub fn barge(world: &World, d: &mut DrawList) {
     use crate::bunker::{self, Bunker, HOME, STAIR};
     let edge = crate::layout::QUAY_EDGE;
-    for k in 0..3 {
-        let y = edge + 1.0 + k as f32 * 2.0;
-        d.line(vec2(STAIR.x - 4.0, y), vec2(STAIR.x + 4.0, y), pal::IRON_DARK).tag("barge_stair", 0);
-    }
+    d.sprite("stair", vec2(STAIR.x, edge - 1.0)).tag("barge_stair", 0);
     // Its mooring: a fuel post on the quay with a yellow band.
     let post = vec2(HOME.x + 14.0, edge + 3.0);
     d.rect(Rect::new(post.x - 1.0, post.y - 7.0, 3.0, 8.0), pal::IRON).tag("barge_post", 0);
@@ -811,20 +1008,20 @@ pub fn barge(world: &World, d: &mut DrawList) {
         for ship in t.feeders.iter().filter(|s| s.bunker == Bunker::Wants) {
             // A pennant on a short staff off the manifold, waving.
             let at = bunker::point(ship, dx) + vec2(0.0, bunker::HALF.y);
-            let wave = (world.frame / 12 % 2) as f32;
-            d.rect(Rect::new(at.x, at.y - 8.0, 1.0, 7.0), pal::IRON_DARK).tag("bunker_flag", ship.id);
-            d.rect(Rect::new(at.x + 1.0, at.y - 8.0 + wave, 4.0, 3.0), pal::YELLOW).tag("bunker_flag", ship.id);
+            d.rect(Rect::new(at.x, at.y - 11.0, 1.0, 10.0), pal::IRON_DARK).tag("bunker_flag", ship.id);
+            life::flag(d, at - vec2(0.0, 11.0), vec2(7.0, 5.0), world.frame, 0.9, "bunker_flag", ship.id, |_, y| {
+                if y < 4 { pal::YELLOW } else { pal::BRASS }
+            });
         }
     }
     let b = &world.barge;
     let f = if b.facing_left { -1.0 } else { 1.0 };
     d.sprite("barge", b.pos + vec2(1.0, 2.0)).flip_x(b.facing_left).blend(Blend::Darker);
     d.sprite("barge", b.pos).flip_x(b.facing_left).tag("barge", 0);
-    if b.speed() > 2.0 {
-        let wiggle = (world.frame / 6 % 2) as f32;
-        let stern = b.pos + vec2(-11.0 * f, 0.0);
-        d.line(stern, stern + vec2(-5.0 * f, -2.0 - wiggle), pal::FOAM);
-        d.line(stern, stern + vec2(-5.0 * f, 2.0 + wiggle), pal::FOAM);
+    life::wake(d, b.pos + vec2(-11.0 * f, 0.0), vec2(-f, 0.0), 6.0, b.speed(), world.frame, 300);
+    life::bow_wave(d, b.pos + vec2(12.0 * f, 0.0), vec2(f, 0.0), 6.0, b.speed(), world.frame, 300);
+    if world.workers().iter().any(|w| w.hands == Hands::Barge) {
+        life::funnel(d, b.pos + vec2(-9.0 * f, -4.0), vec2(b.speed() * f, 0.0), b.speed() > 2.0, world, 300);
     }
     if !b.full {
         // Empty: the tanks show dark until it fills again.
@@ -854,38 +1051,33 @@ fn moorings(world: &World, d: &mut DrawList) {
         if m.yachts.iter().any(|y| y.buoy == k && y.phase == Phase::Moored) {
             continue;
         }
-        d.circle(*at + vec2(0.0, bob), 2.0, pal::RED).tag("buoy", k as u32);
-        d.rect(Rect::new(at.x, at.y - 2.0 + bob, 1.0, 1.0), pal::RED_LIT).tag("buoy", k as u32);
+        d.sprite("mooring_buoy", *at + vec2(0.0, bob)).tag("buoy", k as u32);
     }
-    // The stair: three treads down the pier's face, a post either side.
-    for k in 0..3 {
-        let y = STAIR.y - 12.0 + k as f32 * 3.0;
-        d.line(vec2(STAIR.x - 4.0, y), vec2(STAIR.x + 4.0, y), pal::PLANK_LIT).tag("launch_stair", 0);
-    }
-    for dx in [-5.0, 5.0] {
-        d.rect(Rect::new(STAIR.x + dx, STAIR.y - 13.0, 1.0, 9.0), pal::PLANK_DARK).tag("launch_stair", 0);
-    }
+    // The stair down the pier's face.
+    d.sprite("stair", vec2(STAIR.x, STAIR.y - 13.0)).frame(1).tag("launch_stair", 0);
     let paints = [pal::RED, pal::GREEN, pal::YELLOW, pal::DEEP];
     for y in &m.yachts {
         let p = y.pos;
-        // A white hull, bow to the north, with a stripe in the owner's paint.
-        let paint = paints[y.paint as usize % 4];
-        d.rect(Rect::new(p.x - 4.0, p.y - 9.0, 10.0, 20.0), pal::INK).blend(Blend::Darker);
-        d.rect(Rect::new(p.x - 4.0, p.y - 9.0, 9.0, 18.0), pal::HULL_LIT).tag("yacht", y.id);
-        d.rect(Rect::new(p.x - 3.0, p.y - 12.0, 7.0, 3.0), pal::HULL_LIT).tag("yacht", y.id);
-        d.rect(Rect::new(p.x - 2.0, p.y - 14.0, 5.0, 2.0), pal::HULL_LIT).tag("yacht", y.id);
-        d.rect(Rect::new(p.x - 1.0, p.y - 15.0, 3.0, 1.0), pal::HULL_LIT).tag("yacht", y.id);
-        // The rubbing strake in the owner's paint, the deck and cabin top.
-        d.rect(Rect::new(p.x - 4.0, p.y - 9.0, 1.0, 18.0), paint).tag("yacht", y.id);
-        d.rect(Rect::new(p.x + 4.0, p.y - 9.0, 1.0, 18.0), paint).tag("yacht", y.id);
-        d.rect(Rect::new(p.x - 2.0, p.y - 6.0, 5.0, 7.0), pal::FOAM).tag("yacht", y.id);
-        d.rect(Rect::new(p.x - 2.0, p.y + 2.0, 5.0, 5.0), pal::PLANK).tag("yacht", y.id);
-        // The mast and the furled sail along the boom, seen from above.
-        d.line(p + vec2(0.0, -7.0), p + vec2(0.0, 4.0), pal::IRON_LIT).tag("yacht", y.id);
-        d.circle(p + vec2(0.0, -7.0), 1.0, pal::IRON_DARK).tag("yacht", y.id);
+        // On its buoy it swings and lifts a little with the swell.
+        let t = world.frame as f32 / 60.0 + y.id as f32;
+        let moored = y.phase == Phase::Moored;
+        let p = p + if moored { vec2(0.0, (engine::trig::sin(t * 1.4) * 0.8).round()) } else { Vec2::ZERO };
+        if !moored {
+            let back = if y.phase == Phase::Going { 1.0 } else { -1.0 };
+            life::wake(d, p + vec2(0.0, 13.0 * back), vec2(0.0, back), 5.0, 18.0, world.frame, 500 + y.id);
+        }
+        let look = u32::from(y.paint) % 4;
+        d.sprite("yacht", p + vec2(2.0, 2.0)).frame(look).blend(Blend::Darker);
+        d.sprite("yacht", p).frame(look).tag("yacht", y.id);
+        // The burgee at its stern, in the owner's paint.
+        let paint = paints[look as usize];
+        d.rect(Rect::new(p.x + 4.0, p.y + 8.0, 1.0, 6.0), pal::IRON_LIT).tag("yacht", y.id);
+        life::flag(d, p + vec2(4.0, 8.0), vec2(6.0, 4.0), world.frame, life::wind(world).max(0.6), "yacht", y.id, |x, y| {
+            if x < 2 && y < 2 { pal::HULL_LIT } else { paint }
+        });
         if y.phase == Phase::Moored {
-            d.line(p + vec2(0.0, -15.0), p + vec2(0.0, -18.0), pal::ROPE).tag("yacht", y.id);
-            d.circle(p + vec2(0.0, -20.0 + bob), 2.0, pal::RED).tag("buoy", y.buoy as u32);
+            d.line(p + vec2(0.0, -16.0), p + vec2(0.0, -19.0), pal::ROPE).tag("yacht", y.id);
+            d.sprite("mooring_buoy", p + vec2(0.0, -21.0 + bob)).tag("buoy", y.buoy as u32);
         }
         match y.owner {
             Owner::Aboard | Owner::Home => {
@@ -903,18 +1095,11 @@ fn moorings(world: &World, d: &mut DrawList) {
     }
     let l = &m.launch;
     let f = if l.facing_left { -1.0 } else { 1.0 };
-    // A small varnished boat with a red canopy, its bow the way it faces.
-    d.rect(Rect::new(l.pos.x - 6.0, l.pos.y - 1.0, 13.0, 6.0), pal::INK).blend(Blend::Darker);
-    d.rect(Rect::new(l.pos.x - 6.0, l.pos.y - 3.0, 12.0, 6.0), pal::PLANK).tag("launch", 0);
-    d.rect(Rect::new(l.pos.x + 6.0 * f - if f < 0.0 { 0.0 } else { 1.0 }, l.pos.y - 2.0, 2.0, 4.0), pal::PLANK).tag("launch", 0);
-    d.rect(Rect::new(l.pos.x - 6.0, l.pos.y - 3.0, 12.0, 1.0), pal::PLANK_LIT).tag("launch", 0);
-    d.rect(Rect::new(l.pos.x - 2.0 - 2.0 * f, l.pos.y - 2.0, 5.0, 4.0), pal::RED).tag("launch", 0);
-    if l.speed() > 2.0 {
-        let wiggle = (world.frame / 6 % 2) as f32;
-        let stern = l.pos + vec2(-7.0 * f, 0.0);
-        d.line(stern, stern + vec2(-4.0 * f, -2.0 - wiggle), pal::FOAM);
-        d.line(stern, stern + vec2(-4.0 * f, 2.0 + wiggle), pal::FOAM);
-    }
+    // A small varnished boat, its bow the way it faces.
+    d.sprite("launch", l.pos + vec2(1.0, 2.0)).flip_x(l.facing_left).blend(Blend::Darker);
+    d.sprite("launch", l.pos).flip_x(l.facing_left).tag("launch", 0);
+    life::wake(d, l.pos + vec2(-9.0 * f, 0.0), vec2(-f, 0.0), 4.0, l.speed(), world.frame, 400);
+    life::bow_wave(d, l.pos + vec2(10.0 * f, 0.0), vec2(f, 0.0), 5.0, l.speed(), world.frame, 400);
     let on = world.workers().iter().any(|w| w.hands == Hands::Launch);
     if on {
         let target = m.destination().or_else(|| {
@@ -932,7 +1117,10 @@ fn launch_rider(world: &World, d: &mut DrawList) {
     let m = &world.moorings;
     let l = &m.launch;
     // The launch's near gunwale, over the boatman's legs.
-    d.rect(Rect::new(l.pos.x - 6.0, l.pos.y + 1.0, 12.0, 2.0), pal::PLANK_DARK).tag("launch", 0);
+    let f = if l.facing_left { -1.0 } else { 1.0 };
+    let side = l.pos.x - if f > 0.0 { 8.0 } else { 3.0 };
+    d.rect(Rect::new(side, l.pos.y + 2.0, 12.0, 1.0), pal::PLANK_LIT).tag("launch", 0);
+    d.rect(Rect::new(side, l.pos.y + 3.0, 12.0, 1.0), pal::PLANK_DARK).tag("launch", 0);
     let Some(id) = l.rider else { return };
     let paints = [pal::RED, pal::GREEN, pal::YELLOW, pal::DEEP];
     let paint = m.yacht(id).map_or(pal::RED, |y| paints[y.paint as usize % 4]);
