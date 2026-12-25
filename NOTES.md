@@ -11,6 +11,16 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Look
+
+## Interface
+
+## Fixes
+
+# v0.14 · 2026-12-25
+
+## Gameplay
+
 - A course you pass is saved at once. Quit before the day is over and you go back to that morning, with every course you passed still learned.
 - Take your time in the training shed: ferries, tides, fires, trucks and reefers wait while you read, and a practice no longer ends with the day.
 - The shunter's course starts beside the yard engine and has a step for climbing on and one for setting the points. The tug's has a step for each push.
