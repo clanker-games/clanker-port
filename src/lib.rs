@@ -35,6 +35,7 @@ pub mod idle;
 pub mod layout;
 pub mod life;
 pub mod mastery;
+pub mod menu;
 pub mod mooring;
 pub mod port;
 pub mod quay;
@@ -2679,6 +2680,7 @@ impl World {
 impl Game for World {
     const NAME: &'static str = "port";
     const TITLE: &'static str = "Port";
+    const MENU: MenuLook = menu::LOOK;
     const ICON: Option<&'static [u8]> = Some(include_bytes!("../icon.png"));
     const POINTER: bool = true;
     /// Three save slots: the shipped game opens on the engine's title
@@ -2804,6 +2806,10 @@ impl Game for World {
         training_scene::marker(self, d);
         hud::draw(self, d);
         training_scene::card(self, d);
+    }
+
+    fn draw_menu(&self, _seat: u32, menu: &MenuView, d: &mut DrawList) {
+        menu::draw(self, menu, d);
     }
 
     fn draw_cursor(&self, _seat: u32, pointer: Option<(i32, i32)>, d: &mut DrawList) {

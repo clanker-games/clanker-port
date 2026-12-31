@@ -8,6 +8,8 @@ Not checked yet: playing any of it in the window with `cargo play` (only headles
 
 M14, the long run, found the pace right and every day paying, and the money piling up once everything was built; M15 gave it three upgrades to buy. See below. Matthew picked the harbor master work on 2026-12-12 and asked for a warehouse with trucks or trains the same day. On 2026-12-14 he asked for a trainyard as late-game work; M41, the shunting yard, is its first piece and is done. What could follow it is listed after M41. On 2026-12-15 he asked for a training shed where each new job is learned before it is worked, the day standing still inside; that is M42, done. On 2026-12-17 he picked coal and water for the yard engine, the first of those; that is M43, done.
 
+On 2026-12-31 he picked the menu's own look from two mockups, the box stack. `src/menu.rs` draws the menu Esc opens; `tests/menu.rs` checks it. Not seen in a real window yet.
+
 ## Milestones
 
 Each one ends with `cargo test` and `cargo lint` passing and a sheet of a run looked at.

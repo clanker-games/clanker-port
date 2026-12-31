@@ -15,6 +15,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- The menu is a stack of boxes under the quay crane, which holds the one you are on, beside a board with the day, the money and what the port has worked today: boats, pallets or boxes.
+
 ## Fixes
 
 # v0.15 · 2026-12-31
