@@ -15,9 +15,13 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
-- The launcher shows how long you have played, without the menu, the title screen, the day's summary and the card at the end of a course. It counts from this version on.
-
 ## Fixes
+
+# v0.15 · 2026-12-31
+
+## Interface
+
+- The launcher shows how long you have played, without the menu, the title screen, the day's summary and the card at the end of a course. It counts from this version on.
 
 # v0.14 · 2026-12-25
 
