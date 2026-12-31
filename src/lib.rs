@@ -2810,6 +2810,20 @@ impl Game for World {
         board::cursor(pointer, d);
     }
 
+    /// The launcher's time played (the engine's A226) leaves out the day's
+    /// summary and the card a practice ends on, passed or not, which wait for
+    /// a press with nothing played. The board, in the evening too, and the
+    /// shed's courses are play.
+    fn in_play(&self, _seat: u32) -> bool {
+        let course_over = self
+            .training
+            .open
+            .as_ref()
+            .is_some_and(|shed| matches!(shed.stage, training::Stage::Passed { .. } | training::Stage::Failed { .. }));
+        let summary = self.board.is_none() && matches!(self.day.stage, Stage::Summary { .. });
+        !course_over && !summary
+    }
+
     fn set_tuning(&mut self, tuning: Tuning) {
         self.tuning = tuning;
     }

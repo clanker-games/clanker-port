@@ -496,6 +496,12 @@ After M41, each its own milestone if the yard plays well:
 - Checks: `tests/life.rs`. Ten starts run as whole crews for about 6300 frames each end with the same world hash as main at 52a5923 (`port_crew`, `ulcv_crew`, `shunt_crew`, `ferry_crew`, `moorings_crew`, `storm_crew`, `fire_crew`, `market_crew`, `clerk_crew`, `full_port`), so the port plays as it did. Drawing takes 1 to 2 ms a frame more than before on a machine with no graphics card, 2 to 8 of the 16 it has.
 - Not settled: it was looked at only in headless shots, never in a window, on a graphics card or in the browser. Weakest still: the big ships' decks and bridges are plain, the fishing boat's and the coaster's hulls and the training shed were not redrawn, and the water reads as patches in calm weather.
 
+### The time played: done
+
+- Matthew asked on 2026-12-30, of every game in the launcher (the engine's A226): "can we show time played for each game? i don't want just how long it was opened, because if i pause a game or i am in the menu, it should not count that as play time", and "Do the rest" once Logger had it.
+- The engine counts it, and leaves out its own menu and title screen and the window behind another. The game leaves out the day's summary and the card a practice ends on, passed or not, which wait for a press (`Game::in_play`). The port board, in the evening too, and the shed's list, cards and practices are play.
+- Checks: `tests/day.rs` and `tests/training.rs`.
+
 ## Open questions
 
 See the table at the end of `docs/design.md`: each has the default the work follows until Matthew says otherwise.

@@ -309,6 +309,44 @@ fn a_practice_that_goes_wrong_stops_and_offers_it_again() {
 }
 
 #[test]
+fn the_card_a_practice_ends_on_is_no_time_played() {
+    let mut world = at("training");
+    walk_to(&mut world, DOOR);
+    assert!(world.in_play(0));
+    tap(&mut world, A);
+    assert_eq!(stage(&world), "list");
+    assert!(world.in_play(0), "choosing a course is play");
+    tap(&mut world, B);
+    open_course(&mut world, Job::Lashing);
+    assert!(world.in_play(0), "and so is reading how");
+    tap(&mut world, A);
+    assert_eq!(stage(&world), "practice");
+    assert!(world.in_play(0));
+    play_until(&mut world, 60 * 60, trainee, |w| stage(w) == "passed");
+    assert!(!world.in_play(0));
+    play(&mut world, 40, |_| Input::NONE);
+    assert!(!world.in_play(0), "it waits for a press");
+    tap(&mut world, A);
+    assert_eq!(stage(&world), "brief");
+    assert!(world.in_play(0));
+
+    // One that went wrong waits under its card too.
+    let mut world = at("full_port");
+    world.training = training::Training::pier_known();
+    open_course(&mut world, Job::Bunker);
+    tap(&mut world, A);
+    practice_mut(&mut world).barge.bumped = true;
+    press(&mut world, Input::NONE);
+    assert_eq!(stage(&world), "failed");
+    assert!(!world.in_play(0));
+    play(&mut world, 40, |_| Input::NONE);
+    assert!(!world.in_play(0));
+    tap(&mut world, A);
+    assert_eq!(stage(&world), "practice");
+    assert!(world.in_play(0), "tried again");
+}
+
+#[test]
 fn the_pier_courses_fail_on_a_spill_or_a_wrong_item() {
     for (job, spoil) in [
         (Job::Fuel, (|p: &mut World| p.boats.iter_mut().for_each(|b| b.spilled = 1.0)) as fn(&mut World)),

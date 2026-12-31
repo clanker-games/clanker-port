@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{A, at, play, play_until, press};
+use common::{A, B, at, play, play_until, press};
 use engine::prelude::*;
 use port::autopilot::next_input;
 use port::boat::Phase;
@@ -120,6 +120,33 @@ fn the_summary_waits_a_moment_then_z_starts_the_next_morning() {
     assert!(!world.day.schedule.is_empty());
     assert_eq!(world.ledger.money, 412, "money carries over");
     assert_eq!(world.day.stats.served, 0, "the new day's summary starts empty");
+}
+
+#[test]
+fn the_summary_is_no_time_played_and_the_board_is() {
+    const ENTER: Input = Input { start: true, ..Input::NONE };
+    let mut world = at("pier");
+    assert!(world.in_play(0));
+    press(&mut world, ENTER);
+    assert!(world.board.is_some());
+    assert!(world.in_play(0), "the board is play");
+
+    let mut world = at("summary");
+    assert!(!world.in_play(0));
+    play(&mut world, seconds(1.0) + 1, |_| Input::NONE);
+    assert!(!world.in_play(0));
+    // The evening's board: hiring and building.
+    press(&mut world, ENTER);
+    assert!(world.board.is_some());
+    assert!(world.in_play(0));
+    press(&mut world, Input::NONE);
+    press(&mut world, B);
+    assert!(world.board.is_none());
+    assert!(!world.in_play(0), "back on the summary");
+    press(&mut world, Input::NONE);
+    press(&mut world, A);
+    assert!(world.day.working());
+    assert!(world.in_play(0), "the next morning");
 }
 
 #[test]
